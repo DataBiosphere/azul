@@ -40,6 +40,7 @@ import attrs
 from furl import (
     furl,
 )
+import urllib3
 
 from azul import (
     CatalogName,
@@ -824,6 +825,7 @@ class MirrorWorkerService(MirrorService, HasCachedHttpClient):
             # the actions are close to each other in the queue, increasing the
             # probability that they are handled concurrently.
             log.info('File is already mirrored, skipping upload: %r', a.file)
+            self._check_file_object(a.file)
             self._update_info(a.file, mark=a.mark)
         elif self._file_exists(a.file):
             assert False, R('File object is already present', a.file)
@@ -910,6 +912,7 @@ class MirrorWorkerService(MirrorService, HasCachedHttpClient):
             storage = self._storage_for_file(a.file)
             storage.abort_multipart_upload(object_key=object_key,
                                            upload_id=a.upload.upload_id)
+            self._check_file_object(a.file)
             self._update_info(a.file, mark=True)
         else:
             # Some upload field values are mutable so we should make a copy
@@ -936,9 +939,49 @@ class MirrorWorkerService(MirrorService, HasCachedHttpClient):
             log.info('Discarding redundant upload %r of %r', a.upload.upload_id, a.file)
             storage.abort_multipart_upload(object_key=object_key,
                                            upload_id=a.upload.upload_id)
+            self._check_file_object(a.file)
         self._create_or_update_info(a.file)
         log.info('Successfully mirrored file via multi-part upload: %r', a.file)
         return iter(())
+
+    def _check_file_object(self, file: File):
+        """
+        Log a warning if the file object for the given file is absent, or if
+        its size differs from that of the file according to the metadata. Use
+        this method for file objects that weren't uploaded by the current
+        action. The size of those that were is checked during the download.
+        """
+        # FIXME: Mirror should check the file size against the metadata
+        #        https://github.com/DataBiosphere/azul/issues/7279
+        object_key = self._file_object_key(file)
+        storage = self._storage_for_file(file)
+        try:
+            object_size = storage.head_object(object_key)['ContentLength']
+        except StorageObjectNotFound:
+            log.warning('File object %r not found for %r', object_key, file)
+        else:
+            if object_size != file.size:
+                log.warning('Size of file object %r (%d) differs from that in the metadata of %r',
+                            object_key, object_size, file)
+
+    def _check_source_size(self, file: File, response: urllib3.BaseHTTPResponse):
+        """
+        Log a warning if the size of the given file in the repository differs
+        from that of the file according to the metadata. The size in the
+        repository is taken from the given response to a request for the
+        contents of the file, or a part thereof.
+        """
+        # FIXME: Mirror should check the file size against the metadata
+        #        https://github.com/DataBiosphere/azul/issues/7279
+        if response.status == 200:
+            source_size = response.headers.get('Content-Length')
+        else:
+            # The total size follows the slash, and is `*` if unknown
+            content_range = response.headers.get('Content-Range', '/*')
+            source_size = content_range.rpartition('/')[2]
+        if source_size not in (None, '*') and int(source_size) != file.size:
+            log.warning('Size of file in repository (%s) differs from that in the metadata of %r',
+                        source_size, file)
 
     def _info(self, file: File, old_info: JSON | None = None) -> JSON:
         content_types: set[str] = set()
@@ -1044,6 +1087,10 @@ class MirrorWorkerService(MirrorService, HasCachedHttpClient):
                                              preload_content=False)
         try:
             if response.status == expected_status:
+                # Every part's response reports the size of the whole file, so
+                # checking the first one suffices
+                if part is None or part.index == 0:
+                    self._check_source_size(file, response)
                 content = read_large_http_response(response, size)
                 log.info('Downloaded %d bytes in %.3fs from file %r',
                          len(content), time.time() - start, file)
