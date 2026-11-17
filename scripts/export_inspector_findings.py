@@ -23,17 +23,24 @@ from more_itertools import (
     one,
 )
 
+from azul import (
+    Deployment,
+)
 from azul.args import (
     AzulArgumentHelpFormatter,
 )
 from azul.deployment import (
     aws,
 )
+from azul.docker import (
+    lambda_image_repository_name,
+)
 from azul.http import (
     HttpClient,
     http_client,
 )
 from azul.lib import (
+    R,
     cached_property,
 )
 from azul.lib.types import (
@@ -93,7 +100,8 @@ class ParseInspectorFindings:
         parser.add_argument('--all-images', '-a',
                             default=False, action='store_true',
                             help='Fetch findings for all images, including those'
-                                 ' outside the security boundary.')
+                                 ' outside the security boundary and the app'
+                                 ' images of sandbox and personal deployments.')
         parser.add_argument('--json', '-j',
                             default=False, action='store_true',
                             help='Dump findings to a JSON file.')
@@ -154,7 +162,9 @@ class ParseInspectorFindings:
         parsed_findings: defaultdict[str, list[Summary]] = defaultdict(list)
         for finding in findings:
             vulnerability, summary = self.parse_finding(finding)
-            parsed_findings[vulnerability].append(summary)
+            # A finding whose images are all excluded would yield an empty row
+            if summary['resources']:
+                parsed_findings[vulnerability].append(summary)
         log.info('Found %i unique vulnerabilities', len(parsed_findings))
         log.info('Generating CSV output')
         self.write_to_csv(parsed_findings)
@@ -193,9 +203,10 @@ class ParseInspectorFindings:
             image_details = json_mapping(resource_details['awsEcrContainerImage'])
             repo = json_str(image_details['repositoryName'])
             for tag in json_element_strings(image_details['imageTags']):
-                image = f'{repo}/{tag}'
-                summary['resources'].add(image)
-                self.images.add(image)
+                if not self.is_excluded_image(repo, tag):
+                    image = f'{repo}/{tag}'
+                    summary['resources'].add(image)
+                    self.images.add(image)
         elif resource_type == 'AWS_EC2_INSTANCE':
             resource_details = json_mapping(resource['details'])
             instance_details = json_mapping(resource_details['awsEc2Instance'])
@@ -208,6 +219,19 @@ class ParseInspectorFindings:
         else:
             assert False, resource
         return vulnerability, summary
+
+    def is_excluded_image(self, repo: str, tag: str) -> bool:
+        if self.args.all_images or repo != lambda_image_repository_name():
+            return False
+        else:
+            # Sandbox and personal deployments push their app images to the
+            # same repository as their main deployment, but only the findings
+            # for main deployments are representative of stable deployments.
+            # The tag starts with the deployment name, which can't contain a
+            # hyphen (see lambda_image_uri).
+            deployment, separator, _ = tag.partition('-')
+            assert separator, R('Malformed app image tag', tag)
+            return not Deployment(deployment).is_main
 
     def column_alpha(self, col: int) -> str:
         assert col > 0, col
