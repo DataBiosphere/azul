@@ -360,7 +360,6 @@ class RepositoryController(ServiceController):
                 'Location': location
             }
         else:
-            assert file.drs_uri is None, file
             raise NotFoundError(f'File {file_uuid!r} with version {file_version!r} '
                                 f'was found in catalog {catalog!r}, however no download is currently available')
 

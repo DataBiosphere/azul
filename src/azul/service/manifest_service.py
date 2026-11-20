@@ -1192,19 +1192,15 @@ class ManifestGenerator(metaclass=ABCMeta):
     def _azul_file_url(self,
                        file: JSON,
                        args: Mapping = frozendict()
-                       ) -> str | None:
+                       ) -> str:
         # FIXME: Redundant implementations of file URLs and mirror URIs
         #        https://github.com/DataBiosphere/azul/issues/8042
-        if file['drs_uri'] is None:
-            # To download a file we need its DRS URI
-            return None
-        else:
-            special_fields = self.metadata_plugin.special_fields
-            return str(self.file_url_func(catalog=self.catalog,
-                                          file_uuid=json_str(file[special_fields.file_uuid.name_in_hit]),
-                                          version=json_str(file['version']),
-                                          fetch=False,
-                                          **args))
+        special_fields = self.metadata_plugin.special_fields
+        return str(self.file_url_func(catalog=self.catalog,
+                                      file_uuid=json_str(file[special_fields.file_uuid.name_in_hit]),
+                                      version=json_str(file['version']),
+                                      fetch=False,
+                                      **args))
 
     def _azul_mirror_uri(self, source: SourceRef, file: JSON) -> str | None:
         # FIXME: Redundant implementations of file URLs and mirror URIs
@@ -1628,7 +1624,6 @@ class CurlManifestGenerator(PagedManifestGenerator):
                       output: IO[str]
                       ) -> ManifestPartition:
         special_fields = self.metadata_plugin.special_fields
-        file_uuid_field = special_fields.file_uuid.name_in_hit
         file_size_field = special_fields.file_size.name_in_hit
 
         def _write(outer_file: JSON, inner_file: JSON, is_related: bool = False):
@@ -1644,16 +1639,12 @@ class CurlManifestGenerator(PagedManifestGenerator):
             assert not is_related, R('Download of related file', inner_file)
 
             file_url = self._azul_file_url(inner_file)
-            if file_url is None:
-                output.write(f"# File {inner_file[file_uuid_field]!r}, version {inner_file['version']!r} "
-                             f"is currently not available in catalog {self.catalog!r}.\n\n")
-            else:
-                # What sets two files of the same name apart differs between
-                # catalogs, so the path is left to the metadata plugin
-                download_path = self.metadata_plugin.download_path(outer_file, inner_file)
-                download_path = self._sanitize_path(download_path)
-                output.write(f'url={self._option(file_url)}\n'
-                             f'output={self._option(download_path)}\n\n')
+            # What sets two files of the same name apart differs between
+            # catalogs, so the path is left to the metadata plugin
+            download_path = self.metadata_plugin.download_path(outer_file, inner_file)
+            download_path = self._sanitize_path(download_path)
+            output.write(f'url={self._option(file_url)}\n'
+                         f'output={self._option(download_path)}\n\n')
 
         if partition.page_index == 0:
             curl_options = [

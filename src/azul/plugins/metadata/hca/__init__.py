@@ -553,23 +553,12 @@ class HCAFile(File):
                    s3_etag=optional(json_str, hit.get('s3_etag')))
 
     @classmethod
-    def _parse_drs_uri(cls, file_id: str | None, descriptor: JSON) -> str | None:
-        if file_id is None:
-            try:
-                drs_uri = descriptor['drs_uri']
-            except KeyError:
-                assert False, R(
-                    '`file_id` is null and `drs_uri` is not set in file descriptor',
-                    descriptor)
-            else:
-                assert drs_uri is None, R(
-                    'Non-null `drs_uri` in file descriptor', drs_uri)
-                return None
-        else:
+    def _parse_drs_uri(cls, file_id: str | None) -> str | None:
+        if file_id is not None:
             parsed = HostBasedDRSURI.parse(file_id)
             assert parsed.server == config.tdr_service_url.netloc, R(
                 'DRS URI must point to TDR as the server', file_id)
-            return file_id
+        return file_id
 
     @classmethod
     def from_metadata(cls,
@@ -583,7 +572,7 @@ class HCAFile(File):
         # FIXME: Move validation of descriptor to the metadata API
         #        https://github.com/DataBiosphere/azul/issues/6299
         api.Entity.validate_described_by(descriptor)
-        drs_uri = cls._parse_drs_uri(drs_uri, descriptor)
+        drs_uri = cls._parse_drs_uri(drs_uri)
         content_type = json_str(descriptor['content_type'])
         # FIXME: Obsolete MIME parameter in file content types
         #        https://github.com/HumanCellAtlas/dcp2/issues/73

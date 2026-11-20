@@ -3806,22 +3806,16 @@ class TestResponseWithHCADCP2Cans(DCP2ResponseTestCase):
             self.assertEqual(self.source.ref, source)
 
     def test_file_urls(self):
-        with self.subTest(phantom=False):
-            file = self.get_file('507d2814-1688-54e7-b73e-2f831aa34368')
-            expected_url = str(self.base_url.set(path='/repository/files/519ee493-0984-5b54-95ec-85452d506b00',
-                                                 args=dict(catalog=self.catalog,
-                                                           version='2019-09-24T09:35:06.958773Z')))
-            expected_drs_uri = str(furl(scheme='drs',
-                                        netloc=self.mock_tdr_service_url.netloc,
-                                        path=f'v1_{self.source.ref.id}_9d6f268f-f484-5381-9095-f0998fa0c961'))
+        file = self.get_file('507d2814-1688-54e7-b73e-2f831aa34368')
+        expected_url = str(self.base_url.set(path='/repository/files/519ee493-0984-5b54-95ec-85452d506b00',
+                                             args=dict(catalog=self.catalog,
+                                                       version='2019-09-24T09:35:06.958773Z')))
+        expected_drs_uri = str(furl(scheme='drs',
+                                    netloc=self.mock_tdr_service_url.netloc,
+                                    path=f'v1_{self.source.ref.id}_9d6f268f-f484-5381-9095-f0998fa0c961'))
 
-            self.assertEqual(expected_url, file['azul_url'])
-            self.assertEqual(expected_drs_uri, file['drs_uri'])
-
-        with self.subTest(phantom=True):
-            file = self.get_file('c343a47d-683f-571d-99c4-1331841b4e63')
-            self.assertIsNone(file['azul_url'])
-            self.assertIsNone(file['drs_uri'])
+        self.assertEqual(expected_url, file['azul_url'])
+        self.assertEqual(expected_drs_uri, file['drs_uri'])
 
     def test_contributed_analyses_matrix(self):
         self.maxDiff = None

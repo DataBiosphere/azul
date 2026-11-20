@@ -84,17 +84,13 @@ class SearchResponseStage(IndexResponseStage[ResponseTriple, MutableJSON],
     service: IndexService
     file_url_func: FileUrlFunc
 
-    def _file_url(self, *, uuid: str, version: str, drs_uri: str | None) -> str | None:
+    def _file_url(self, *, uuid: str, version: str) -> str:
         # FIXME: Redundant implementations of file URLs and mirror URIs
         #        https://github.com/DataBiosphere/azul/issues/8042
-        if drs_uri is None:
-            # To download a file we need its DRS URI
-            return None
-        else:
-            return str(self.file_url_func(catalog=self.catalog,
-                                          fetch=False,
-                                          file_uuid=uuid,
-                                          version=version))
+        return str(self.file_url_func(catalog=self.catalog,
+                                      fetch=False,
+                                      file_uuid=uuid,
+                                      version=version))
 
     def _file_mirror_uri(self, source: SourceRef, file: JSON) -> str | None:
         # FIXME: Redundant implementations of file URLs and mirror URIs

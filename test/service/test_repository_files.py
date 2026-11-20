@@ -13,7 +13,6 @@ from unittest.mock import (
     patch,
 )
 
-import attr
 import certifi
 from furl import (
     furl,
@@ -176,14 +175,6 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                         else:
                             response = dict(response.headers)
                             self.assertUrlEqual(pre_signed_gs, response['Location'])
-
-        file = attr.evolve(file, drs_uri=None)
-        with self.subTest('phantom'):
-            with patch.object(IndexService,
-                              'get_data_file',
-                              return_value=file):
-                response = client.request('GET', str(azul_url), redirect=False)
-            self.assertEqual(response.status, 404)
 
 
 class TestRepositoryFilesWithDSS(DCP1TestCase,
