@@ -556,13 +556,15 @@ class HCAFile(File):
     def _parse_drs_uri(cls, file_id: str | None, descriptor: JSON) -> str | None:
         if file_id is None:
             try:
-                external_drs_uri = optional(json_str, descriptor['drs_uri'])
+                drs_uri = descriptor['drs_uri']
             except KeyError:
                 assert False, R(
                     '`file_id` is null and `drs_uri` is not set in file descriptor',
                     descriptor)
             else:
-                return external_drs_uri
+                assert drs_uri is None, R(
+                    'Non-null `drs_uri` in file descriptor', drs_uri)
+                return None
         else:
             parsed = HostBasedDRSURI.parse(file_id)
             assert parsed.server == config.tdr_service_url.netloc, R(
