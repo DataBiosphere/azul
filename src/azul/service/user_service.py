@@ -819,11 +819,7 @@ class UserService:
         at_auth = self.verify_access_token(uat_auth)
 
         def callback(user: User) -> int:
-            self._prune_sessions(user)
-            session = user['sessions'][self._session_id(user, at_auth)]
-            if self._is_past_limit(session):
-                log.warning('Cannot mint APAT with %s, the user needs to log in again', at_auth)
-                raise ReauthorizationLimitError
+            self._session(user, at_auth)
             jti = user['max_jti']
             user['max_jti'] = jti + 1
             return jti
@@ -1021,44 +1017,6 @@ class UserService:
         """
         at_auth = self.verify_access_token(uat_auth)
 
-        def callback(user: User) -> TokenResponse:
-            self._prune_sessions(user)
-            session = user['sessions'][self._session_id(user, at_auth)]
-            newest = session['access_tokens'][-1]
-            newest_expires_in = newest['expiration'] - self._now()
-            if self._is_past_limit(session):
-                log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
-                raise ReauthorizationLimitError
-            elif newest_expires_in > self.reauthorization_window:
-                # Another request has already obtained a fresh access token in
-                # the same session
-                log.info('No need to reauthorize %s, reusing access token %r',
-                         at_auth, redact_json(newest['access_token']))
-                response = TokenResponse(
-                    access_token=newest['access_token'],
-                    expires_in=newest_expires_in,
-                    scope=None,  # type: ignore[typeddict-item]
-                    token_type='Bearer'
-                )
-            else:
-                response = self._oauth_client.token_for_refresh(
-                    refresh_token=user['refresh_token'],
-                    client_id=self._client_id,
-                    client_secret=self._client_secret
-                )
-                at_reauth = AccessTokenAuthentication(
-                    token=response['access_token'],
-                    identity=self._identity(user),
-                    expiration=self._now() + response['expires_in']
-                )
-                assert at_reauth.identity() == at_auth.identity()
-                log.info('Reauthorized %s as %s', at_auth, at_reauth)
-                self._register_access_token(at_reauth)
-                access_token = StoredAccessToken(access_token=at_reauth.token,
-                                                 expiration=at_reauth.expiration)
-                session['access_tokens'].append(access_token)
-            return response
-
         expires_in = at_auth.expiration - self._now()
         if expires_in > self.reauthorization_window:
             log.info('No need to reauthorize %s, it is still fresh', at_auth)
@@ -1071,7 +1029,91 @@ class UserService:
                 token_type='Bearer'
             )
         else:
+            def callback(user: User) -> TokenResponse:
+                session = self._session(user, at_auth)
+                response = self._reused_access_token(session, at_auth)
+                if response is None:
+                    response = self._refreshed_session_token(user, session, at_auth)
+                return response
+
             user, response = self._update_user(at_auth.identity(), callback)
+        return response
+
+    def _session(self, user: User, at_auth: AccessTokenAuthentication) -> Session:
+        """
+        Return the session of the given user that the given access token belongs
+        to, excluding the APAT session, after dropping expired access tokens and
+        sessions from the user.
+
+        :raise UnknownSessionError: if there is no such session
+
+        :raise ReauthorizationLimitError: if the authorization that started the
+                                          session is longer than
+                                          :attr:`Config.reauthorization_limit`
+                                          seconds ago
+        """
+        self._prune_sessions(user)
+        session = user['sessions'][self._session_id(user, at_auth)]
+        if self._is_past_limit(session):
+            log.warning('The session of %s is past the reauthorization limit, '
+                        'the user needs to log in again', at_auth)
+            raise ReauthorizationLimitError
+        else:
+            return session
+
+    def _reused_access_token(self,
+                             session: Session,
+                             at_auth: AccessTokenAuthentication
+                             ) -> TokenResponse | None:
+        """
+        Return the newest access token in the given session, in place of the
+        given one, if it remains valid for longer than
+        :attr:`reauthorization_window`, or None otherwise.
+        """
+        newest = session['access_tokens'][-1]
+        expires_in = newest['expiration'] - self._now()
+        if expires_in > self.reauthorization_window:
+            # Another request has already obtained a fresh access token in the
+            # same session
+            log.info('No need to reauthorize %s, reusing access token %r',
+                     at_auth, redact_json(newest['access_token']))
+            return TokenResponse(
+                access_token=newest['access_token'],
+                expires_in=expires_in,
+                scope=None,  # type: ignore[typeddict-item]
+                token_type='Bearer'
+            )
+        else:
+            return None
+
+    def _refreshed_session_token(self,
+                                 user: User,
+                                 session: Session,
+                                 at_auth: AccessTokenAuthentication
+                                 ) -> TokenResponse:
+        """
+        Obtain a fresh access token for the given user, in place of the given
+        one, register it and add it to the given session of the user.
+
+        :raise InvalidRefreshTokenError: if the authorization server rejects
+                                         the user's refresh token
+        """
+        response = self._oauth_client.token_for_refresh(
+            refresh_token=user['refresh_token'],
+            client_id=self._client_id,
+            client_secret=self._client_secret
+        )
+        at_reauth = AccessTokenAuthentication(
+            token=response['access_token'],
+            identity=self._identity(user),
+            expiration=self._now() + response['expires_in']
+        )
+        assert at_reauth.identity() == at_auth.identity()
+        log.info('Reauthorized %s as %s', at_auth, at_reauth)
+        self._register_access_token(at_reauth)
+        access_token = StoredAccessToken(access_token=at_reauth.token,
+                                         expiration=at_reauth.expiration)
+        session['access_tokens'].append(access_token)
         return response
 
     def revoke_personal_access_tokens(self,
