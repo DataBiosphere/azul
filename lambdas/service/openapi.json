@@ -14244,7 +14244,7 @@
                     }
                 },
                 "summary": "Revoke all personal access tokens",
-                "description": "\nRevoke all personal access tokens (APATs) for the\nauthenticated user. The user must provide a valid OAuth 2.0\naccess token in the `Authorization` header as a Bearer\ntoken. Afterwards, none of the user's access tokens can be\nexchanged at the `/user/reauthorize` endpoint or used to\nobtain an APAT, until the user authorizes this application\nagain. Access tokens obtained before the revocation remain\nvalid until they expire.\n",
+                "description": "\nRevoke all personal access tokens (APATs) for the\nauthenticated user. The user must provide a valid OAuth 2.0\naccess token in the `Authorization` header as a Bearer\ntoken. Afterwards, none of the access tokens the user\nobtained from this application before the revocation can be\nused with this application, including the one passed to\nthis endpoint. The user must authorize this application\nagain.\n",
                 "tags": [
                     "User"
                 ]

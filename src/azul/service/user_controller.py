@@ -283,11 +283,11 @@ class UserController(Controller):
                     Revoke all personal access tokens (APATs) for the
                     authenticated user. The user must provide a valid OAuth 2.0
                     access token in the `Authorization` header as a Bearer
-                    token. Afterwards, none of the user's access tokens can be
-                    exchanged at the `/user/reauthorize` endpoint or used to
-                    obtain an APAT, until the user authorizes this application
-                    again. Access tokens obtained before the revocation remain
-                    valid until they expire.
+                    token. Afterwards, none of the access tokens the user
+                    obtained from this application before the revocation can be
+                    used with this application, including the one passed to
+                    this endpoint. The user must authorize this application
+                    again.
                 '''),
                 'tags': ['User'],
                 'responses': {

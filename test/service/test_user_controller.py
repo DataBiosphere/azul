@@ -1183,6 +1183,11 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                    'The user must authorize this application again.'
     }
 
+    _unregistered_body = {
+        'Code': 'UnauthorizedError',
+        'Message': 'Valid access token required'
+    }
+
     _past_limit_body = {
         'Code': 'UnauthorizedError',
         'Message': 'The user authorized this application too long ago. '
@@ -1356,26 +1361,19 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_revoke_ends_sessions(self):
         apat = self._authorize_and_mint()
         with self._mock_token_for_refresh():
-            self._service.exchange_token(apat)
-        now = self._service._now()
-        due = now + 3600 - UserService.reauthorization_window
+            apat_session_token = self._service.exchange_token(apat).token
         with self._mock_token_info():
             response = self._revoke(self._mock_access_token)
             self.assertEqual(204, response.status)
             self.assertEqual({}, self._session_tokens())
-            with (
-                patch.object(UserService, '_now', return_value=due),
-                self._mock_token_for_refresh() as token_for_refresh
-            ):
-                # The token remains valid, but can't be used to extend access
-                response = self._get_user(self._mock_access_token)
-                self.assertEqual(200, response.status)
-                for response in [
-                    self._reauthorize(self._mock_access_token),
-                    self._get_token(self._mock_access_token)
-                ]:
-                    self.assertEqual(401, response.status)
-                    self.assertEqual(self._session_ended_body, json.loads(response.data))
+            with self._mock_token_for_refresh() as token_for_refresh:
+                # The access tokens of the ended sessions were unregistered, so
+                # they are rejected, even though the authorization server still
+                # considers them valid
+                for token in [self._mock_access_token, apat_session_token]:
+                    for response in self._token_responses(token):
+                        self.assertEqual(401, response.status)
+                        self.assertEqual(self._unregistered_body, json.loads(response.data))
                 # Authorizing again starts a new session without reviving the
                 # old ones
                 new_token = 'ya29.new_access_token'
@@ -1385,8 +1383,6 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 response = self._reauthorize(self._mock_access_token)
                 self.assertEqual(401, response.status)
                 token_for_refresh.assert_not_called()
-            # Minting under a mock time in the future would yield an APAT that
-            # isn't valid yet
             response = self._get_token(new_token)
             self.assertEqual(200, response.status)
 
@@ -1459,9 +1455,10 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             self._mock_token_info(),
             self._mock_token_for_refresh()
         ):
-            response = self._reauthorize(tokens[0])
+            # The access token of the evicted session was unregistered
+            response = self._get_user(tokens[0])
             self.assertEqual(401, response.status)
-            self.assertEqual(self._unknown_session_body, json.loads(response.data))
+            self.assertEqual(self._unregistered_body, json.loads(response.data))
             response = self._reauthorize(tokens[1])
             self.assertEqual(200, response.status)
 
@@ -1477,8 +1474,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         new_token = 'ya29.new_access_token'
         for later, expected_tokens in [
             (now + 1799, [[self._mock_access_token], [new_token]]),
-            # The access token of the first session remains valid, but the
-            # session can't be continued
+            # The first session can't be continued, so it is dropped, even
+            # though its access token hasn't expired yet
             (now + 1800, [[new_token], [new_token]])
         ]:
             with self.subTest(later=later):
@@ -1495,6 +1492,11 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(later, apat_session['authorization_time'])
                 self.assertEqual([self._refreshed_access_token],
                                  [t['access_token'] for t in apat_session['access_tokens']])
+        # The access token of the dropped session was unregistered
+        with self._mock_token_info():
+            response = self._get_user(self._mock_access_token)
+        self.assertEqual(401, response.status)
+        self.assertEqual(self._unregistered_body, json.loads(response.data))
 
     def test_authorize_ends_sessions_without_tokens(self):
         now = self._service._now()

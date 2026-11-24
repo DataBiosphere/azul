@@ -148,6 +148,12 @@ class Session(JSONTypedDict):
     - the user revokes their APATs
 
     - the item representing the user expires
+
+    Except in the last case, the session's access tokens that haven't expired
+    are unregistered once the session ends, so that this application rejects
+    them from then on. A session that exceeds the reauthorization limit is
+    only dropped at the user's next authorization, so its access tokens remain
+    usable until then.
     """
     #: The Unix timestamp of the authorization that started the session. For
     #: the APAT session, that of the user's most recent authorization.
@@ -683,6 +689,16 @@ class UserService:
             }
         )
 
+    def _unregister_access_token(self, access_token: str) -> None:
+        """
+        Unregister the given access token, so that this application rejects it
+        from now on, unless it belongs to a service account.
+        """
+        self._dynamodb.delete_item(
+            TableName=self._access_token_table_name,
+            Key={self.access_token_key_attribute: {'S': self._access_token_key(access_token)}}
+        )
+
     def _token_info(self, access_token: str) -> TokenInfoResponse:
         """
         Retrieve information about the given token from the authorization server
@@ -1203,7 +1219,8 @@ class UserService:
         Load the user of the given identity and pass a copy of it, or None if
         there is no such user, to the given callable. The callable returns the
         updated user, which may be the copy, modified in place. Unless the
-        updated user equals the loaded one, write it. Return the user as stored
+        updated user equals the loaded one, write it, and unregister the access
+        tokens of the sessions the write dropped. Return the user as stored
         afterwards. If another request wrote the user after it was loaded, the
         updated user is discarded and this method starts over by loading the
         user again, up to :attr:`_user_update_attempts` times in total. Any
@@ -1230,7 +1247,35 @@ class UserService:
                         raise RuntimeError('Too many concurrent writes of user',
                                            updated_user['iss'], updated_user['sub'])
                 else:
+                    if user is not None:
+                        self._unregister_dropped_access_tokens(user, written_user)
                     return written_user
+
+    def _unregister_dropped_access_tokens(self, old_user: User, new_user: User) -> None:
+        """
+        Unregister the access tokens in the sessions of the given old user that
+        are absent from the sessions of the given new user, unless they expired.
+        """
+
+        def access_tokens(user: User) -> list[StoredAccessToken]:
+            return [
+                access_token
+                for session in user['sessions'].values()
+                for access_token in session['access_tokens']
+            ]
+
+        now = self._now()
+        kept = {access_token['access_token'] for access_token in access_tokens(new_user)}
+        dropped = [
+            access_token['access_token']
+            for access_token in access_tokens(old_user)
+            if access_token['expiration'] > now and access_token['access_token'] not in kept
+        ]
+        for access_token in dropped:
+            self._unregister_access_token(access_token)
+        if dropped:
+            log.info('Unregistered %d access token(s) of user %r from %r',
+                     len(dropped), new_user['sub'], new_user['iss'])
 
     def _update_user[T](self,
                         identity: str,
