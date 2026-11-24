@@ -145,8 +145,6 @@ class Session(JSONTypedDict):
     - it is the earliest started of :attr:`UserService.max_sessions` non-APAT
       sessions when the user starts another one
 
-    - the user revokes their APATs
-
     - the item representing the user expires
     """
     #: The Unix timestamp of the authorization that started the session. For
@@ -285,9 +283,9 @@ class ReauthorizationLimitError(Exception):
 class UnknownSessionError(Exception):
     """
     The access token belongs to none of its user's sessions that permit the
-    requested operation. Either the session ended, because the user revoked
-    their APATs or because later authorizations evicted it, or the token was
-    obtained in exchange for an APAT.
+    requested operation. Either the session ended, because later
+    authorizations evicted it, or the token was obtained in exchange for an
+    APAT.
     """
 
 
@@ -1024,74 +1022,72 @@ class UserService:
         at_auth = self.verify_access_token(uat_auth)
 
         def callback(user: User) -> TokenResponse:
-            expires_in = at_auth.expiration - self._now()
-            if expires_in > self.reauthorization_window:
-                log.info('No need to reauthorize %s, it is still fresh', at_auth)
-                # The registry lacks the token's scopes. Google always reports
-                # them, hence the type, but here they are unknown.
+            self._prune_sessions(user)
+            session = user['sessions'][self._session_id(user, at_auth)]
+            newest = session['access_tokens'][-1]
+            newest_expires_in = newest['expiration'] - self._now()
+            if self._is_past_limit(session):
+                log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
+                raise ReauthorizationLimitError
+            elif newest_expires_in > self.reauthorization_window:
+                # Another request has already obtained a fresh access token in
+                # the same session
+                log.info('No need to reauthorize %s, reusing access token %r',
+                         at_auth, redact_json(newest['access_token']))
                 response = TokenResponse(
-                    access_token=at_auth.token,
-                    expires_in=expires_in,
+                    access_token=newest['access_token'],
+                    expires_in=newest_expires_in,
                     scope=None,  # type: ignore[typeddict-item]
                     token_type='Bearer'
                 )
             else:
-                self._prune_sessions(user)
-                session = user['sessions'][self._session_id(user, at_auth)]
-                newest = session['access_tokens'][-1]
-                newest_expires_in = newest['expiration'] - self._now()
-                if self._is_past_limit(session):
-                    log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
-                    raise ReauthorizationLimitError
-                elif newest_expires_in > self.reauthorization_window:
-                    # Another request has already obtained a fresh access token
-                    # in the same session
-                    log.info('No need to reauthorize %s, reusing access token %r',
-                             at_auth, redact_json(newest['access_token']))
-                    response = TokenResponse(
-                        access_token=newest['access_token'],
-                        expires_in=newest_expires_in,
-                        scope=None,  # type: ignore[typeddict-item]
-                        token_type='Bearer'
-                    )
-                else:
-                    response = self._oauth_client.token_for_refresh(
-                        refresh_token=user['refresh_token'],
-                        client_id=self._client_id,
-                        client_secret=self._client_secret
-                    )
-                    at_reauth = AccessTokenAuthentication(
-                        token=response['access_token'],
-                        identity=self._identity(user),
-                        expiration=self._now() + response['expires_in']
-                    )
-                    assert at_reauth.identity() == at_auth.identity()
-                    log.info('Reauthorized %s as %s', at_auth, at_reauth)
-                    self._register_access_token(at_reauth)
-                    access_token = StoredAccessToken(access_token=at_reauth.token,
-                                                     expiration=at_reauth.expiration)
-                    session['access_tokens'].append(access_token)
+                response = self._oauth_client.token_for_refresh(
+                    refresh_token=user['refresh_token'],
+                    client_id=self._client_id,
+                    client_secret=self._client_secret
+                )
+                at_reauth = AccessTokenAuthentication(
+                    token=response['access_token'],
+                    identity=self._identity(user),
+                    expiration=self._now() + response['expires_in']
+                )
+                assert at_reauth.identity() == at_auth.identity()
+                log.info('Reauthorized %s as %s', at_auth, at_reauth)
+                self._register_access_token(at_reauth)
+                access_token = StoredAccessToken(access_token=at_reauth.token,
+                                                 expiration=at_reauth.expiration)
+                session['access_tokens'].append(access_token)
             return response
 
-        user, response = self._update_user(at_auth.identity(), callback)
+        expires_in = at_auth.expiration - self._now()
+        if expires_in > self.reauthorization_window:
+            log.info('No need to reauthorize %s, it is still fresh', at_auth)
+            # The registry lacks the token's scopes. Google always reports them,
+            # hence the type, but here they are unknown.
+            response = TokenResponse(
+                access_token=at_auth.token,
+                expires_in=expires_in,
+                scope=None,  # type: ignore[typeddict-item]
+                token_type='Bearer'
+            )
+        else:
+            user, response = self._update_user(at_auth.identity(), callback)
         return response
 
     def revoke_personal_access_tokens(self,
                                       uat_auth: UnverifiedAccessTokenAuthentication
                                       ) -> None:
         """
-        Revoke all APATs for the user identified by the given access token, and
-        end all of the user's sessions.
+        Revoke all APATs for the user identified by the given access token.
         """
         log.info('Revoking all APATs for %s', uat_auth)
         at_auth = self.verify_access_token(uat_auth)
 
         def callback(user: User) -> None:
             user['min_jti'] = user['max_jti']
-            user['sessions'].clear()
 
         user, result = self._update_user(at_auth.identity(), callback)
-        log.info('Set min_jti for user %r from %r to %r and ended all sessions',
+        log.info('Set min_jti for user %r from %r to %r',
                  user['sub'], user['iss'], user['min_jti'])
 
     def _is_past_limit(self, session: Session) -> bool:

@@ -254,9 +254,8 @@ class UserController(Controller):
                             No valid OAuth 2.0 access token was provided, or
                             the authorization code flow that yielded the access
                             token, or the access token it was exchanged for,
-                            was completed more than {hours} hours ago, or the
-                            user revoked their personal access tokens since. In
-                            the latter two cases, the user must authorize this
+                            was completed more than {hours} hours ago. In the
+                            latter case, the user must authorize this
                             application again.
                         ''', hours=self._reauthorization_limit_hours)
                     },
@@ -283,11 +282,7 @@ class UserController(Controller):
                     Revoke all personal access tokens (APATs) for the
                     authenticated user. The user must provide a valid OAuth 2.0
                     access token in the `Authorization` header as a Bearer
-                    token. Afterwards, none of the user's access tokens can be
-                    exchanged at the `/user/reauthorize` endpoint or used to
-                    obtain an APAT, until the user authorizes this application
-                    again. Access tokens obtained before the revocation remain
-                    valid until they expire.
+                    token.
                 '''),
                 'tags': ['User'],
                 'responses': {
@@ -328,13 +323,12 @@ class UserController(Controller):
                     {minutes} minutes, it is returned unchanged. Otherwise, a
                     fresh one is only issued within {hours} hours of the user
                     completing the authorization code flow that yielded the
-                    access token, or the access token it was exchanged for,
-                    and only unless the user revoked their personal access
-                    tokens since. If an earlier request already exchanged an
-                    access token that stems from the same completion of the
-                    authorization code flow, and the access token obtained by
-                    that request remains valid for more than {minutes}
-                    minutes, that token is returned instead of a new one.
+                    access token, or the access token it was exchanged for.
+                    If an earlier request already exchanged an access token
+                    that stems from the same completion of the authorization
+                    code flow, and the access token obtained by that request
+                    remains valid for more than {minutes} minutes, that
+                    token is returned instead of a new one.
                 ''',
                                   minutes=self._service.reauthorization_window // 60,
                                   hours=self._reauthorization_limit_hours),
@@ -371,16 +365,26 @@ class UserController(Controller):
                     **self._user_error_responses,
                     '401': {
                         'description': fd('''
-                            No valid OAuth 2.0 access token was provided, the
-                            user has not completed the authorization code flow,
-                            or the access token is about to expire and either
-                            the user's authorization of this application has
-                            lapsed, the user completed the authorization code
-                            flow that yielded the access token, or the access
-                            token it was exchanged for, more than {hours} hours
-                            ago, or the user revoked their personal access
-                            tokens since. In the latter three cases, the user
-                            must authorize this application again.
+                            No valid OAuth 2.0 access token was provided, or
+                            the access token is about to expire and can't be
+                            exchanged for a fresh one, for one of the
+                            following reasons:
+
+                            - The user has not completed the authorization code
+                              flow.
+
+                            - The user's authorization of this application has
+                              lapsed.
+
+                            - The access token stems from a completion of the
+                              authorization code flow more than {hours} hours
+                              ago.
+
+                            In each of these cases, the user must authorize this
+                            application again. An access token stems from the
+                            completion of the authorization code flow that
+                            yielded it, or that yielded the access token it was
+                            exchanged for.
                         ''', hours=self._reauthorization_limit_hours)
                     }
                 }
