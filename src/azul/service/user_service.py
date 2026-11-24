@@ -291,9 +291,10 @@ class ReauthorizationLimitError(Exception):
 class UnknownSessionError(Exception):
     """
     The access token belongs to none of its user's sessions that permit the
-    requested operation. Either the session ended, because the user revoked
-    their APATs or because later authorizations evicted it, or the token was
-    obtained in exchange for an APAT.
+    requested operation, typically because the token was obtained in exchange
+    for an APAT, or before the introduction of sessions. The access tokens of a
+    session that ended are unregistered, so they are usually rejected before
+    their session is even looked up.
     """
 
 
