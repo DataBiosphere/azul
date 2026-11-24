@@ -759,5 +759,5 @@ class UserController(Controller):
             raise UnauthorizedError('The user authorized this application too long ago. '
                                     'They must authorize it again.')
         except UnknownSessionError:
-            raise UnauthorizedError('The session of the access token has ended. '
-                                    'Authorize this application again.')
+            raise UnauthorizedError('The access token cannot be exchanged. '
+                                    'The user must authorize this application again.')

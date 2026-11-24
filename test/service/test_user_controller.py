@@ -1177,10 +1177,10 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(expected_body, json.loads(response.data))
         self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
 
-    _session_ended_body = {
+    _unknown_session_body = {
         'Code': 'UnauthorizedError',
-        'Message': 'The session of the access token has ended. '
-                   'Authorize this application again.'
+        'Message': 'The access token cannot be exchanged. '
+                   'The user must authorize this application again.'
     }
 
     _past_limit_body = {
@@ -1369,7 +1369,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self._get_token(at_auth.token)
             ]:
                 self.assertEqual(401, response.status)
-                self.assertEqual(self._session_ended_body, json.loads(response.data))
+                self.assertEqual(self._unknown_session_body, json.loads(response.data))
             token_for_refresh.assert_not_called()
 
     def test_legacy_user(self):
@@ -1394,7 +1394,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self._get_token(self._mock_access_token)
             ]:
                 self.assertEqual(401, response.status)
-                self.assertEqual(self._session_ended_body, json.loads(response.data))
+                self.assertEqual(self._unknown_session_body, json.loads(response.data))
         # Authorizing again removes the attributes that held the access token
         with self._mock_token_for_code():
             self._authorize()
@@ -1424,7 +1424,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         ):
             response = self._reauthorize(tokens[0])
             self.assertEqual(401, response.status)
-            self.assertEqual(self._session_ended_body, json.loads(response.data))
+            self.assertEqual(self._unknown_session_body, json.loads(response.data))
             response = self._reauthorize(tokens[1])
             self.assertEqual(200, response.status)
 
@@ -1532,7 +1532,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         ):
             response = self._reauthorize(self._refreshed_access_token)
             self.assertEqual(401, response.status)
-            self.assertEqual(self._session_ended_body, json.loads(response.data))
+            self.assertEqual(self._unknown_session_body, json.loads(response.data))
             token_for_refresh.assert_not_called()
 
     def test_reauthorize_rejects_pat(self):
