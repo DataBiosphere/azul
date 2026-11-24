@@ -1,5 +1,9 @@
 from collections.abc import (
+    Callable,
     Mapping,
+)
+from copy import (
+    deepcopy,
 )
 from datetime import (
     datetime,
@@ -13,11 +17,9 @@ from time import (
 )
 from typing import (
     NotRequired,
-    Self,
     TYPE_CHECKING,
 )
 
-import attrs
 from cryptography.exceptions import (
     InvalidSignature,
 )
@@ -65,24 +67,16 @@ from azul.lib import (
 from azul.lib.json import (
     redact_json,
 )
-from azul.lib.objects import (
-    Sentinel,
-    absent,
-)
 from azul.lib.strings import (
     assert_redactable,
-    format_and_dedent as fd,
 )
 from azul.lib.time import (
     format_dcp2_datetime,
 )
 from azul.lib.types import (
-    FlatJSON,
     JSON,
     JSONTypedDict,
-    PrimitiveJSON,
     json_untyped_dict,
-    json_untyped_flat_dict,
 )
 from azul.oauth2 import (
     Authorization,
@@ -101,7 +95,7 @@ from azul.resources import (
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import (
         AttributeValueTypeDef,
-        UpdateItemInputTypeDef,
+        PutItemInputTypeDef,
     )
 
 log = logging.getLogger(__name__)
@@ -121,6 +115,11 @@ class AcceptedContract(ContractAcceptance):
 
 
 class User(JSONTypedDict):
+    """
+    A user of this application, as represented by an item in the table named
+    by :attr:`UserService._user_table_name`. The item expires at the time given
+    by `expiration`.
+    """
     #: The issuer of the user's identity. Together with `sub`, it forms the key
     #: of the item representing the user, rather than an attribute of its own.
     iss: str
@@ -142,11 +141,17 @@ class User(JSONTypedDict):
     #: application
     authorization_time: int
     #: APATs with a jti below this value are considered revoked
-    min_jti: NotRequired[int]
+    min_jti: int
     #: The jti to assign to the APAT requested next
-    max_jti: NotRequired[int]
+    max_jti: int
     #: The contracts the user accepted, by name
-    accepted_contracts: NotRequired[dict[str, AcceptedContract]]
+    accepted_contracts: dict[str, AcceptedContract]
+    #: The version of the item the user was loaded from, 0 if that item was
+    #: written before the introduction of versions, or absent if the user
+    #: wasn't loaded from an item. Every write increments the item's version.
+    #: An item is only written if its version is still the one it had when it
+    #: was read, so that concurrent requests can't undo each other's changes.
+    version: NotRequired[int]
 
 
 def format_authorized_until(user: User) -> str:
@@ -249,15 +254,15 @@ class UserService:
 
     #: The name of the DynamoDB table holding one item per user, keyed by the
     #: user's identity, a combination of the issuer and subject of the user's
-    #: ID token. The item holds the attributes of :class:`User`, including the
-    #: user's refresh token and most recent access token, and expires along
-    #: with the refresh token.
+    #: ID token.
     #:
     _user_table_name = config.dynamo_user_table_name
     user_key_attribute = 'identity'
     _user_key_separator = '#'
     user_ttl_attribute = 'expiration'
     assert user_ttl_attribute in User.__annotations__
+    _user_version_attribute = 'version'
+    _user_update_attempts = 3
 
     #: The name of the DynamoDB table serving as a registry of every access
     #: token this application obtained or accepted, along with the identity of
@@ -365,18 +370,24 @@ class UserService:
         assert iss == self._google_issuer, R('Unexpected issuer', iss)
         now = self._now()
         expiration = response.get('refresh_token_expires_in', self._default_expiration)
-        user = User(
-            iss=iss,
-            sub=sub,
-            access_token=response['access_token'],
-            refresh_token=response['refresh_token'],
-            email=id_claims['email'],
-            email_verified=id_claims['email_verified'],
-            access_token_expiration=now + response['expires_in'],
-            expiration=now + expiration,
-            authorization_time=now
-        )
-        self._store_user(user)
+
+        def callback(user: User | None) -> User:
+            return User(
+                iss=iss,
+                sub=sub,
+                access_token=response['access_token'],
+                refresh_token=response['refresh_token'],
+                email=id_claims['email'],
+                email_verified=id_claims['email_verified'],
+                access_token_expiration=now + response['expires_in'],
+                expiration=now + expiration,
+                authorization_time=now,
+                min_jti=0 if user is None else user['min_jti'],
+                max_jti=0 if user is None else user['max_jti'],
+                accepted_contracts={} if user is None else user['accepted_contracts']
+            )
+
+        user = self._upsert_user(self._encode_identity(iss, sub), callback)
         at_auth = AccessTokenAuthentication(
             token=user['access_token'],
             identity=self._identity(user),
@@ -619,7 +630,11 @@ class UserService:
         access token.
         """
         at_auth = self.verify_access_token(uat_auth)
-        return self._load_user(at_auth.identity())
+        user = self._load_user(at_auth.identity())
+        if user is None:
+            raise UnknownUserException(*self._decode_identity(at_auth.identity()))
+        else:
+            return user
 
     def update_accepted_contracts(self,
                                   uat_auth: UnverifiedAccessTokenAuthentication,
@@ -640,47 +655,28 @@ class UserService:
                                    acceptance of every contract.
         """
         at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
+        now = format_dcp2_datetime(datetime.now(timezone.utc))
+
+        def callback(user: User) -> None:
+            contracts = user['accepted_contracts']
+            if accepted_contracts is None:
+                contracts.clear()
+            else:
+                for name, acceptance in accepted_contracts.items():
+                    if acceptance is None:
+                        contracts.pop(name, None)
+                    else:
+                        contracts[name] = AcceptedContract(version=acceptance['version'],
+                                                           sha256=acceptance['sha256'],
+                                                           time=now)
+
+        user, result = self._update_user(at_auth.identity(), callback)
+        # These messages are the audit trail of the acceptance of contracts, so
+        # they are only logged once the update succeeded
         if accepted_contracts is None:
-            user = self._update_user(user,
-                                     'REMOVE accepted_contracts',
-                                     names={},
-                                     values={})
             log.info('User %r from %r retracted the acceptance of all contracts',
                      user['sub'], user['iss'])
-        elif accepted_contracts:
-            # An attribute nested in a map can't be set or removed unless the
-            # map exists
-            self._update_user(user,
-                              'SET accepted_contracts = if_not_exists(accepted_contracts, :empty)',
-                              names={},
-                              values={':empty': {'M': {}}})
-            now = format_dcp2_datetime(datetime.now(timezone.utc))
-            names: dict[str, str] = {}
-            values: dict[str, AttributeValueTypeDef] = {}
-            assignments, removals = [], []
-            for i, (name, acceptance) in enumerate(accepted_contracts.items()):
-                names[f'#c{i}'] = name
-                path = f'accepted_contracts.#c{i}'
-                if acceptance is None:
-                    removals.append(path)
-                else:
-                    assignments.append(f'{path} = :c{i}')
-                    values[f':c{i}'] = {
-                        'M': {
-                            'version': {'N': str(acceptance['version'])},
-                            'sha256': {'S': acceptance['sha256']},
-                            'time': {'S': now}
-                        }
-                    }
-            expression = ' '.join(
-                f'{action} {", ".join(paths)}'
-                for action, paths in [('SET', assignments), ('REMOVE', removals)]
-                if paths
-            )
-            user = self._update_user(user, expression, names=names, values=values)
-            # These messages are the audit trail of the acceptance of contracts,
-            # so they are only logged once the update succeeded
+        else:
             authorized_until = format_authorized_until(user)
             for name, acceptance in accepted_contracts.items():
                 if acceptance is None:
@@ -694,37 +690,6 @@ class UserService:
                              accepted['version'], accepted['sha256'], name,
                              accepted['time'], authorized_until)
         return user
-
-    def _update_user(self,
-                     user: User,
-                     expression: str,
-                     *,
-                     names: Mapping[str, str],
-                     values: Mapping[str, AttributeValueTypeDef]
-                     ) -> User:
-        """
-        Apply the given update expression to the stored item representing the
-        given user, and return the updated user.
-        """
-        request: UpdateItemInputTypeDef = dict(
-            TableName=self._user_table_name,
-            Key={self.user_key_attribute: {'S': self._identity(user)}},
-            UpdateExpression=expression,
-            # Without the condition, the update would create a partial item for
-            # a user whose item expired after it was loaded
-            ConditionExpression='attribute_exists(#key)',
-            ExpressionAttributeNames={'#key': self.user_key_attribute, **names},
-            ReturnValues='ALL_NEW'
-        )
-        # DynamoDB rejects an empty mapping of values
-        if values:
-            request['ExpressionAttributeValues'] = values
-        try:
-            response = self._dynamodb.update_item(**request)
-        except self._dynamodb.exceptions.ConditionalCheckFailedException:
-            raise UnknownUserException(user['iss'], user['sub'])
-        else:
-            return self._user_from_item(response['Attributes'])
 
     def mint_personal_access_token(self,
                                    uat_auth: UnverifiedAccessTokenAuthentication
@@ -740,11 +705,16 @@ class UserService:
         """
         log.info('Minting APAT for %s', uat_auth)
         at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
-        jti = self._next_jti(user)
+
+        def callback(user: User) -> int:
+            jti = user['max_jti']
+            user['max_jti'] = jti + 1
+            return jti
+
+        user, jti = self._update_user(at_auth.identity(), callback)
         now = self._now()
         payload = {
-            'sub': self._identity(user),
+            'sub': at_auth.identity(),
             'exp': now + self._apat_expiration,
             'iat': now,
             'jti': str(jti)
@@ -801,12 +771,69 @@ class UserService:
         """
         log.info('Getting access token for APAT %s', uapat_auth)
         apat_auth = self.verify_personal_access_token(uapat_auth)
+
+        def callback(user: User) -> AccessTokenAuthentication:
+            at_auth = self._stored_access_token(user, apat_auth)
+            if at_auth is None:
+                at_auth = self._refreshed_access_token(user, apat_auth)
+            return at_auth
+
         try:
-            user = self._load_user(apat_auth.identity())
+            user, at_auth = self._update_user(apat_auth.identity(), callback)
         except UnknownUserException as e:
             # The user's item expires along with their refresh token
             log.warning('Unknown user of %s', apat_auth, exc_info=e)
             raise OrphanedPersonalAccessTokenError from e
+        log.info('Exchanged %s for %s', at_auth, apat_auth)
+        return at_auth
+
+    def _refreshed_access_token(self,
+                                user: User,
+                                apat_auth: PersonalAccessTokenAuthentication
+                                ) -> AccessTokenAuthentication:
+        """
+        Obtain a fresh access token for the given user, register it and store
+        it in the user, in exchange for the given APAT.
+
+        :raise DeauthorizedPersonalAccessTokenError: if the authorization server
+                                                     rejects the user's refresh
+                                                     token
+        """
+        try:
+            response = self._oauth_client.token_for_refresh(
+                refresh_token=user['refresh_token'],
+                client_id=self._client_id,
+                client_secret=self._client_secret
+            )
+        except InvalidRefreshTokenError as e:
+            log.warning('Unable to exchange %s for an access token. '
+                        "The user's refresh token is invalid or has been revoked",
+                        apat_auth, exc_info=e)
+            raise DeauthorizedPersonalAccessTokenError from e
+        else:
+            at_auth = AccessTokenAuthentication(
+                token=response['access_token'],
+                identity=self._identity(user),
+                expiration=self._now() + response['expires_in']
+            )
+            # Otherwise, a concurrent exchange could find the token stored but
+            # not registered, and refresh needlessly. If this update is
+            # discarded, the token remains registered but isn't stored.
+            self._register_access_token(at_auth)
+            user['access_token'] = at_auth.token
+            user['access_token_expiration'] = at_auth.expiration
+            return at_auth
+
+    def _stored_access_token(self,
+                             user: User,
+                             apat_auth: PersonalAccessTokenAuthentication
+                             ) -> AccessTokenAuthentication | None:
+        """
+        Return the stored access token of the given user if it can be exchanged
+        for the given APAT, or None if a fresh one is needed.
+
+        :raise InvalidPersonalAccessTokenError: See :meth:`exchange_token`
+        """
         jti = apat_auth.jti
         if jti is None or not (user['min_jti'] <= int(jti) < user['max_jti']):
             log.warning('The jti of %s is out of range [%d, %d)',
@@ -837,27 +864,6 @@ class UserService:
                     log.warning('Stored %s is not registered, refreshing it', uat_auth)
                 else:
                     assert at_auth.identity() == self._identity(user)
-        if at_auth is None:
-            try:
-                response = self._oauth_client.token_for_refresh(
-                    refresh_token=user['refresh_token'],
-                    client_id=self._client_id,
-                    client_secret=self._client_secret
-                )
-            except InvalidRefreshTokenError as e:
-                log.warning('Unable to exchange %s for an access token. '
-                            "The user's refresh token is invalid or has been revoked",
-                            apat_auth, exc_info=e)
-                raise DeauthorizedPersonalAccessTokenError from e
-            else:
-                at_auth = AccessTokenAuthentication(
-                    token=response['access_token'],
-                    identity=self._identity(user),
-                    expiration=self._now() + response['expires_in']
-                )
-                self._update_access_token(user, at_auth.token, response['expires_in'])
-                self._register_access_token(at_auth)
-        log.info('Exchanged %s for %s', at_auth, apat_auth)
         return at_auth
 
     def reauthorize(self,
@@ -881,52 +887,57 @@ class UserService:
                                          the user's refresh token
         """
         at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
-        expires_in = at_auth.expiration - self._now()
-        if expires_in > self.reauthorization_window:
-            log.info('No need to reauthorize %s, it is still fresh', at_auth)
-            # The registry lacks the token's scopes. Google always reports
-            # them, hence the type, but here they are unknown.
-            response = TokenResponse(
-                access_token=at_auth.token,
-                expires_in=expires_in,
-                scope=None,  # type: ignore[typeddict-item]
-                token_type='Bearer'
-            )
-        elif user['authorization_time'] + config.reauthorization_limit <= self._now():
-            log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
-            raise ReauthorizationLimitError
-        elif user['access_token_expiration'] - self._now() > self.reauthorization_window:
-            # Another request has already obtained a fresh access token
-            at_reauth = AccessTokenAuthentication(
-                token=user['access_token'],
-                identity=self._identity(user),
-                expiration=user['access_token_expiration']
-            )
-            assert at_reauth.identity() == at_auth.identity()
-            stored_expires_in = at_reauth.expiration - self._now()
-            log.info('No need to reauthorize %s, reusing stored %s', at_auth, at_reauth)
-            response = TokenResponse(
-                access_token=at_reauth.token,
-                expires_in=stored_expires_in,
-                scope=None,  # type: ignore[typeddict-item]
-                token_type='Bearer'
-            )
-        else:
-            response = self._oauth_client.token_for_refresh(
-                refresh_token=user['refresh_token'],
-                client_id=self._client_id,
-                client_secret=self._client_secret
-            )
-            at_reauth = AccessTokenAuthentication(
-                token=response['access_token'],
-                identity=self._identity(user),
-                expiration=self._now() + response['expires_in']
-            )
-            assert at_reauth.identity() == at_auth.identity()
-            log.info('Reauthorized %s as %s', at_auth, at_reauth)
-            self._update_access_token(user, at_reauth.token, response['expires_in'])
-            self._register_access_token(at_reauth)
+
+        def callback(user: User) -> TokenResponse:
+            expires_in = at_auth.expiration - self._now()
+            if expires_in > self.reauthorization_window:
+                log.info('No need to reauthorize %s, it is still fresh', at_auth)
+                # The registry lacks the token's scopes. Google always reports
+                # them, hence the type, but here they are unknown.
+                response = TokenResponse(
+                    access_token=at_auth.token,
+                    expires_in=expires_in,
+                    scope=None,  # type: ignore[typeddict-item]
+                    token_type='Bearer'
+                )
+            elif user['authorization_time'] + config.reauthorization_limit <= self._now():
+                log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
+                raise ReauthorizationLimitError
+            elif user['access_token_expiration'] - self._now() > self.reauthorization_window:
+                # Another request has already obtained a fresh access token
+                at_reauth = AccessTokenAuthentication(
+                    token=user['access_token'],
+                    identity=self._identity(user),
+                    expiration=user['access_token_expiration']
+                )
+                assert at_reauth.identity() == at_auth.identity()
+                stored_expires_in = at_reauth.expiration - self._now()
+                log.info('No need to reauthorize %s, reusing stored %s', at_auth, at_reauth)
+                response = TokenResponse(
+                    access_token=at_reauth.token,
+                    expires_in=stored_expires_in,
+                    scope=None,  # type: ignore[typeddict-item]
+                    token_type='Bearer'
+                )
+            else:
+                response = self._oauth_client.token_for_refresh(
+                    refresh_token=user['refresh_token'],
+                    client_id=self._client_id,
+                    client_secret=self._client_secret
+                )
+                at_reauth = AccessTokenAuthentication(
+                    token=response['access_token'],
+                    identity=self._identity(user),
+                    expiration=self._now() + response['expires_in']
+                )
+                assert at_reauth.identity() == at_auth.identity()
+                log.info('Reauthorized %s as %s', at_auth, at_reauth)
+                self._register_access_token(at_reauth)
+                user['access_token'] = at_reauth.token
+                user['access_token_expiration'] = at_reauth.expiration
+            return response
+
+        user, response = self._update_user(at_auth.identity(), callback)
         return response
 
     def revoke_personal_access_tokens(self,
@@ -937,36 +948,20 @@ class UserService:
         """
         log.info('Revoking all APATs for %s', uat_auth)
         at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
-        self._revoke_jti(user)
 
-    def _store_user(self, user: User) -> None:
-        key = self._identity(user)
-        user = json_untyped_flat_dict(user)
-        log.debug('Storing user %r', redact_json(user))
-        self._dynamodb.update_item(
-            **DynamoDBItemUpdate(
-                table_name=self._user_table_name,
-                key={self.user_key_attribute: {'S': key}}
-            )
-            .set_from(user, 'access_token')
-            .set_from(user, 'access_token_expiration')
-            .set_from(user, 'refresh_token')
-            .set_from(user, 'email')
-            .set_from(user, 'email_verified')
-            .set_from(user, 'expiration', alias=True)
-            .set_from(user, 'authorization_time')
-            .set_from(user, 'min_jti', default=0)
-            .set_from(user, 'max_jti', default=0)
-            .to_update_item_input()
-        )
+        def callback(user: User) -> None:
+            user['min_jti'] = user['max_jti']
 
-    def _load_user(self, identity: str) -> User:
+        user, result = self._update_user(at_auth.identity(), callback)
+        log.info('Set min_jti for user %r from %r to %r',
+                 user['sub'], user['iss'], user['min_jti'])
+
+    def _load_user(self, identity: str) -> User | None:
         """
         Retrieve previously stored information about the user of the given
-        identity, as encoded by :meth:`_encode_identity`. A verified access
-        token carries the identity of its user, and so does the ``sub`` claim of
-        an APAT.
+        identity, as encoded by :meth:`_encode_identity`, or None if there is
+        none. A verified access token carries the identity of its user, and so
+        does the ``sub`` claim of an APAT.
         """
         iss, sub = self._decode_identity(identity)
         log.info('Retrieving user %r from %r', sub, iss)
@@ -977,11 +972,137 @@ class UserService:
         item = response.get('Item')
         if item is None:
             log.warning('No user %r from %r', sub, iss)
-            raise UnknownUserException(iss, sub)
+            return None
         else:
             user = self._user_from_item(item)
             log.info('Retrieved user %r', redact_json(json_untyped_dict(user)))
             return user
+
+    def _upsert_user(self,
+                     identity: str,
+                     callback: Callable[[User | None], User]
+                     ) -> User:
+        """
+        Load the user of the given identity and pass a copy of it, or None if
+        there is no such user, to the given callable. The callable returns the
+        updated user, which may be the copy, modified in place. Unless the
+        updated user equals the loaded one, write it. Return the user as stored
+        afterwards. If another request wrote the user after it was loaded, the
+        updated user is discarded and this method starts over by loading the
+        user again, up to :attr:`_user_update_attempts` times in total. Any
+        effect the callable has other than on the user it returns must therefore
+        be harmless when that user is discarded.
+        """
+        attempts = self._user_update_attempts
+        while True:
+            user = self._load_user(identity)
+            updated_user = callback(deepcopy(user))
+            if updated_user == user:
+                return updated_user
+            else:
+                # The update could have dropped or altered the version
+                version = None if user is None else user.get('version')
+                written_user = self._store_user(updated_user, version)
+                if written_user is None:
+                    attempts -= 1
+                    if attempts > 0:
+                        log.info('User %r from %r was written concurrently, '
+                                 'retrying, %d attempts left',
+                                 updated_user['sub'], updated_user['iss'], attempts)
+                    else:
+                        raise RuntimeError('Too many concurrent writes of user',
+                                           updated_user['iss'], updated_user['sub'])
+                else:
+                    return written_user
+
+    def _update_user[T](self,
+                        identity: str,
+                        update: Callable[[User], T]
+                        ) -> tuple[User, T]:
+        """
+        Like :meth:`_upsert_user`, but raise :class:`UnknownUserException`
+        instead of invoking the given callable if there is no such user. The
+        callable modifies the user passed to it in place and returns a result
+        that this method returns along with the user as stored afterwards.
+        """
+        result: T
+
+        def callback(user: User | None) -> User:
+            nonlocal result
+            if user is None:
+                raise UnknownUserException(*self._decode_identity(identity))
+            else:
+                result = update(user)
+                return user
+
+        return self._upsert_user(identity, callback), result
+
+    def _store_user(self, user: User, version: int | None) -> User | None:
+        """
+        Write the given user, unless the version of the item representing the
+        user is no longer the given one, or, if the given version is None, the
+        item exists. Return a copy of the given user with the version of the
+        written item, or None if the user wasn't written.
+        """
+        key_attribute, version_attribute = self.user_key_attribute, self._user_version_attribute
+        values: dict[str, AttributeValueTypeDef] = {}
+        if version is None:
+            condition = 'attribute_not_exists(#key)'
+            names = {'#key': key_attribute}
+        elif version == 0:
+            # Without the first part, the write would recreate the item of a
+            # user that expired after it was loaded
+            condition = 'attribute_exists(#key) AND attribute_not_exists(#version)'
+            names = {'#key': key_attribute, '#version': version_attribute}
+        else:
+            condition = '#version = :version'
+            names = {'#version': version_attribute}
+            values[':version'] = {'N': str(version)}
+        written_user = user.copy()
+        written_user['version'] = (version or 0) + 1
+        item = self._item_from_user(written_user)
+        item[self._user_version_attribute] = {'N': str(written_user['version'])}
+        request: PutItemInputTypeDef = dict(
+            TableName=self._user_table_name,
+            Item=item,
+            ConditionExpression=condition,
+            ExpressionAttributeNames=names
+        )
+        # DynamoDB rejects an empty mapping of values
+        if values:
+            request['ExpressionAttributeValues'] = values
+        try:
+            self._dynamodb.put_item(**request)
+        except self._dynamodb.exceptions.ConditionalCheckFailedException:
+            return None
+        else:
+            log.info('Wrote user %r', redact_json(json_untyped_dict(written_user)))
+            return written_user
+
+    def _item_from_user(self, user: User) -> dict[str, AttributeValueTypeDef]:
+        accepted_contracts: dict[str, AttributeValueTypeDef] = {
+            name: {
+                'M': {
+                    'version': {'N': str(contract['version'])},
+                    'sha256': {'S': contract['sha256']},
+                    'time': {'S': contract['time']}
+                }
+            }
+            for name, contract in user['accepted_contracts'].items()
+        }
+        return {
+            self.user_key_attribute: {'S': self._identity(user)},
+            'access_token': {'S': user['access_token']},
+            'refresh_token': {'S': user['refresh_token']},
+            'email': {'S': user['email']},
+            'email_verified': {'BOOL': user['email_verified']},
+            'access_token_expiration': {'N': str(user['access_token_expiration'])},
+            self.user_ttl_attribute: {'N': str(user['expiration'])},
+            'authorization_time': {'N': str(user['authorization_time'])},
+            'min_jti': {'N': str(user['min_jti'])},
+            'max_jti': {'N': str(user['max_jti'])},
+            'accepted_contracts': {'M': accepted_contracts}
+        }
 
     def _user_from_item(self, item: Mapping[str, AttributeValueTypeDef]) -> User:
         iss, sub = self._decode_identity(item[self.user_key_attribute]['S'])
@@ -998,6 +1119,7 @@ class UserService:
             authorization_time=int(item.get('authorization_time', {'N': '0'})['N']),
             min_jti=int(item['min_jti']['N']),
             max_jti=int(item['max_jti']['N']),
+            version=int(item.get(self._user_version_attribute, {'N': '0'})['N']),
             accepted_contracts={
                 name: AcceptedContract(
                     version=int(contract['M']['version']['N']),
@@ -1007,139 +1129,6 @@ class UserService:
                 for name, contract in accepted_contracts.items()
             }
         )
-
-    def _next_jti(self, user: User) -> int:
-        response = self._dynamodb.update_item(
-            TableName=self._user_table_name,
-            Key={self.user_key_attribute: {'S': self._identity(user)}},
-            UpdateExpression=fd('''
-                SET max_jti = max_jti + :one
-            '''),
-            ExpressionAttributeValues={
-                ':one': {'N': '1'},
-            },
-            ReturnValues='UPDATED_OLD'
-        )
-        return int(response['Attributes']['max_jti']['N'])
-
-    def _update_access_token(self,
-                             user: User,
-                             access_token: str,
-                             expires_in: int
-                             ) -> None:
-        log.debug('Updating access token of user %r at %r to %r',
-                  user['sub'], user['iss'], redact_json(access_token))
-        self._dynamodb.update_item(
-            **DynamoDBItemUpdate(
-                table_name=self._user_table_name,
-                key={self.user_key_attribute: {'S': self._identity(user)}}
-            )
-            .set('access_token', {'S': access_token})
-            .set('access_token_expiration', {'N': str(self._now() + expires_in)})
-            .to_update_item_input()
-        )
-
-    def _revoke_jti(self, user: User) -> None:
-        response = self._dynamodb.update_item(
-            TableName=self._user_table_name,
-            Key={self.user_key_attribute: {'S': self._identity(user)}},
-            UpdateExpression=fd('''
-                SET min_jti = max_jti
-            '''),
-            ReturnValues='ALL_NEW'
-        )
-        min_jti = response['Attributes']['min_jti']['N']
-        log.info('Set min_jti for user %r from %r to %s',
-                 user['sub'], user['iss'], min_jti)
-
-
-@attrs.frozen(kw_only=True)
-class DynamoDBItemUpdate:
-    table_name: str
-    key: dict[str, dict[str, str]]
-    assignments: list[str] = attrs.field(init=False, factory=list)
-    attributes: dict[str, AttributeValueTypeDef] = attrs.field(init=False, factory=dict)
-    aliases: dict[str, str] = attrs.field(init=False, factory=dict)
-
-    def set(self,
-            attribute: str,
-            value: AttributeValueTypeDef | tuple[str, AttributeValueTypeDef],
-            *,
-            alias: bool = False
-            ) -> Self:
-        """
-        Instruct this item update to set the item's attribute of the given name
-        to the given value. If the value is a tuple, set the attribute to the
-        custom expression (the 1st tuple element). The custom expression, can
-        reference the given value (the 2n tuple element) using the attribute
-        name prefixed with a colon.
-
-        To set attributes whose name is reserved, pass alias=True.
-        """
-        if alias:
-            lhs = f'#{attribute}'
-            self.aliases[lhs] = attribute
-        else:
-            lhs = attribute
-        if isinstance(value, tuple):
-            rhs, value = value
-            self.assignments.append(f'{lhs} = {rhs}')
-        else:
-            self.assignments.append(f'{lhs} = :{attribute}')
-        self.attributes[f':{attribute}'] = value
-        return self
-
-    def set_from(self,
-                 mapping: FlatJSON,
-                 attribute: str,
-                 alias: bool = False,
-                 default: PrimitiveJSON | Sentinel = absent
-                 ) -> Self:
-        """
-        Instruct this item update to set the item's attribute of the given name
-        to the corresponding value from the given mapping, if present, or the
-        given default. Raise a KeyError if no default was given.
-
-        Note that the default is only used if the attribute is also absent from
-        the item. In other words, an existing attribute of an existing item will
-        only be overwritten with a value the mapping, never the default.
-        """
-        if absent.is_(default):
-            value = self._attribute_value(mapping[attribute])
-            self.set(attribute, value, alias=alias)
-        else:
-            try:
-                value = mapping[attribute]
-            except KeyError:
-                value = f'if_not_exists({attribute}, :{attribute})', self._attribute_value(default)
-            else:
-                value = self._attribute_value(value)
-            self.set(attribute, value, alias=alias)
-        return self
-
-    @staticmethod
-    def _attribute_value(value: PrimitiveJSON) -> AttributeValueTypeDef:
-        if isinstance(value, str):
-            return {'S': value}
-        elif isinstance(value, bool):
-            return {'BOOL': value}
-        elif isinstance(value, (int, float)):
-            return {'N': str(value)}
-        elif value is None:
-            return {'NULL': True}
-        else:
-            assert False, R('Unexpected type', type(value))
-
-    def to_update_item_input(self) -> UpdateItemInputTypeDef:
-        result: UpdateItemInputTypeDef = dict(
-            TableName=self.table_name,
-            Key=self.key,
-            UpdateExpression='SET ' + ', '.join(self.assignments),
-            ExpressionAttributeValues=self.attributes,
-        )
-        if self.aliases:
-            result['ExpressionAttributeNames'] = self.aliases
-        return result
 
 
 class KMSSigningAlgorithm(jwt.algorithms.Algorithm):

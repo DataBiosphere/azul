@@ -83,7 +83,6 @@ from azul.service.manifest_service import (
     SignedManifestKey,
 )
 from azul.service.user_service import (
-    UnknownUserException,
     UserService,
 )
 from azul_test_case import (
@@ -850,7 +849,7 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                 token_info.reset_mock()
 
     @mock.patch.object(UserService, '_registered_access_token')
-    @mock.patch.object(UserService, '_load_user', side_effect=UnknownUserException)
+    @mock.patch.object(UserService, '_load_user', return_value=None)
     @mock.patch.object(OAuth2Client, 'token_info')
     @mock.patch.object(ManifestService, 'sign_manifest_key')
     @mock.patch.object(ManifestService, 'get_manifest_url')

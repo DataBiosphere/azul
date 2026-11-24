@@ -60,6 +60,7 @@ from azul.lib.time import (
 from azul.lib.types import (
     AnyJSON,
     JSON,
+    not_none,
 )
 from azul.logging import (
     configure_test_logging,
@@ -298,7 +299,7 @@ class UserControllerTestCase(LocalAppTestCase,
         return self._app.user_controller._service  # type: ignore[attr-defined]
 
     def _load_user(self) -> User:
-        return self._service._load_user(self._mock_identity)
+        return not_none(self._service._load_user(self._mock_identity))
 
     def _authorized_until(self) -> str:
         """
@@ -956,6 +957,17 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self.assertRaises(RevokedPersonalAccessTokenError):
             self._service.exchange_token(apat)
 
+    def test_too_many_concurrent_writes(self):
+        with self._mock_token_for_code():
+            self._authorize()
+        with (
+            self._mock_token_info(),
+            patch.object(UserService, '_store_user', return_value=None) as store_user
+        ):
+            response = self._get_token(self._mock_access_token)
+        self.assertEqual(500, response.status)
+        self.assertEqual(UserService._user_update_attempts, store_user.call_count)
+
     def test_revoke_rejects_pat(self):
         apat = self._authorize_and_mint()
         response = self._revoke(apat.token)
@@ -1194,9 +1206,15 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     patch.object(UserService, '_now', return_value=due),
                     self._mock_token_info()
                 ):
-                    self._service._update_access_token(self._load_user(),
-                                                       stored_token,
-                                                       stored_expires_in)
+                    key = {UserService.user_key_attribute: {'S': self._mock_identity}}
+                    aws.dynamodb.update_item(TableName=UserService._user_table_name,
+                                             Key=key,
+                                             UpdateExpression='SET access_token = :t, '
+                                                              'access_token_expiration = :e',
+                                             ExpressionAttributeValues={
+                                                 ':t': {'S': stored_token},
+                                                 ':e': {'N': str(due + stored_expires_in)}
+                                             })
                     response = self._reauthorize(self._mock_access_token)
                 body = json.loads(response.data)
                 if expected_token is None:
@@ -1461,9 +1479,13 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
     def test_update_expired_user(self):
         with self._mock_token_for_code():
             self._authorize()
+        # Otherwise, retracting the acceptance of all contracts wouldn't write
+        # the user
+        with self._mock_token_info():
+            self._accept()
         load_user = self._service._load_user
 
-        def load_and_expire_user(identity: str) -> User:
+        def load_and_expire_user(identity: str) -> User | None:
             user = load_user(identity)
             aws.dynamodb.delete_item(TableName=UserService._user_table_name,
                                      Key={UserService.user_key_attribute: {'S': identity}})
@@ -1477,8 +1499,54 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
                                         self._mock_access_token)
             self.assertEqual(401, response.status)
         # The update must not have resurrected the item
-        with self.assertRaises(UnknownUserException):
-            self._load_user()
+        self.assertIsNone(self._service._load_user(self._mock_identity))
+
+    def test_concurrent_update(self):
+        with self._mock_token_for_code():
+            self._authorize()
+        load_user = self._service._load_user
+        calls = 0
+
+        def mint(user: User) -> None:
+            user['max_jti'] += 1
+
+        def load_user_and_mint(identity: str) -> User | None:
+            nonlocal calls
+            calls += 1
+            user = load_user(identity)
+            if calls == 1:
+                # Another request writes the user after this one loaded it
+                self._service._update_user(identity, mint)
+            return user
+
+        with (
+            self._mock_token_info(),
+            patch.object(self._service, '_load_user', side_effect=load_user_and_mint)
+        ):
+            acceptance: JSON = {'version': 1, 'sha256': self._contract_sha256(1)}
+            body = {'accepted_contracts': {self._contract: acceptance}}
+            response = self._patch_user(body, self._mock_access_token)
+        self.assertEqual(200, response.status)
+        # The first attempt was discarded, and the second one preserved the
+        # concurrent write
+        self.assertEqual(3, calls)
+        user = self._load_user()
+        self.assertEqual(1, user['max_jti'])
+        self.assertEqual([self._contract], list(user['accepted_contracts']))
+        self.assertEqual(3, user['version'])
+
+    def test_unversioned_user(self):
+        with self._mock_token_for_code():
+            self._authorize()
+        # Items written before the introduction of versions have none
+        aws.dynamodb.update_item(TableName=UserService._user_table_name,
+                                 Key={UserService.user_key_attribute: {'S': self._mock_identity}},
+                                 UpdateExpression='REMOVE version')
+        with self._mock_token_info():
+            self._accept()
+        user = self._load_user()
+        self.assertEqual([self._contract], list(user['accepted_contracts']))
+        self.assertEqual(1, user['version'])
 
     def test_registered_access(self):
         with (

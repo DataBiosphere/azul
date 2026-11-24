@@ -542,7 +542,7 @@ class IndexController(QueryController):
                 except UnknownUserException:
                     accepted = None
                 else:
-                    accepted = user.get('accepted_contracts', {}).get(name)
+                    accepted = user['accepted_contracts'].get(name)
                 contract = self._contract_service.contract(name)
                 if accepted is None or accepted['version'] != contract.current:
                     raise ForbiddenError(f'Registered access requires the acceptance of '
