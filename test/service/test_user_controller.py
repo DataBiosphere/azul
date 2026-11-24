@@ -1353,6 +1353,43 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(200, response.status)
             token_for_refresh.assert_called_once()
 
+    def test_revoke_ends_sessions(self):
+        apat = self._authorize_and_mint()
+        with self._mock_token_for_refresh():
+            self._service.exchange_token(apat)
+        now = self._service._now()
+        due = now + 3600 - UserService.reauthorization_window
+        with self._mock_token_info():
+            response = self._revoke(self._mock_access_token)
+            self.assertEqual(204, response.status)
+            self.assertEqual({}, self._session_tokens())
+            with (
+                patch.object(UserService, '_now', return_value=due),
+                self._mock_token_for_refresh() as token_for_refresh
+            ):
+                # The token remains valid, but can't be used to extend access
+                response = self._get_user(self._mock_access_token)
+                self.assertEqual(200, response.status)
+                for response in [
+                    self._reauthorize(self._mock_access_token),
+                    self._get_token(self._mock_access_token)
+                ]:
+                    self.assertEqual(401, response.status)
+                    self.assertEqual(self._session_ended_body, json.loads(response.data))
+                # Authorizing again starts a new session without reviving the
+                # old ones
+                new_token = 'ya29.new_access_token'
+                with self._mock_token_for_code(access_token=new_token):
+                    self._authorize()
+                self.assertEqual([[new_token]], self._user_session_tokens())
+                response = self._reauthorize(self._mock_access_token)
+                self.assertEqual(401, response.status)
+                token_for_refresh.assert_not_called()
+            # Minting under a mock time in the future would yield an APAT that
+            # isn't valid yet
+            response = self._get_token(new_token)
+            self.assertEqual(200, response.status)
+
     def test_apat_session_token(self):
         apat = self._authorize_and_mint()
         with self._mock_token_for_refresh():

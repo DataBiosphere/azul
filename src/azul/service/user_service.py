@@ -145,6 +145,8 @@ class Session(JSONTypedDict):
     - it is the earliest started of :attr:`UserService.max_sessions` non-APAT
       sessions when the user starts another one
 
+    - the user revokes their APATs
+
     - the item representing the user expires
     """
     #: The Unix timestamp of the authorization that started the session. For
@@ -283,9 +285,9 @@ class ReauthorizationLimitError(Exception):
 class UnknownSessionError(Exception):
     """
     The access token belongs to none of its user's sessions that permit the
-    requested operation. Either the session ended, because later
-    authorizations evicted it, or the token was obtained in exchange for an
-    APAT.
+    requested operation. Either the session ended, because the user revoked
+    their APATs or because later authorizations evicted it, or the token was
+    obtained in exchange for an APAT.
     """
 
 
@@ -1120,16 +1122,18 @@ class UserService:
                                       uat_auth: UnverifiedAccessTokenAuthentication
                                       ) -> None:
         """
-        Revoke all APATs for the user identified by the given access token.
+        Revoke all APATs for the user identified by the given access token, and
+        end all of the user's sessions.
         """
         log.info('Revoking all APATs for %s', uat_auth)
         at_auth = self.verify_access_token(uat_auth)
 
         def callback(user: User) -> None:
             user['min_jti'] = user['max_jti']
+            user['sessions'].clear()
 
         user, result = self._update_user(at_auth.identity(), callback)
-        log.info('Set min_jti for user %r from %r to %r',
+        log.info('Set min_jti for user %r from %r to %r and ended all sessions',
                  user['sub'], user['iss'], user['min_jti'])
 
     def _is_past_limit(self, session: Session) -> bool:
