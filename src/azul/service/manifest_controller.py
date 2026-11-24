@@ -1,6 +1,9 @@
 from collections.abc import (
     Mapping,
 )
+from contextlib import (
+    suppress,
+)
 import logging
 from typing import (
     Any,
@@ -87,6 +90,8 @@ from azul.service.query_controller import (
     QueryController,
 )
 from azul.service.user_service import (
+    ReauthorizationLimitError,
+    UnknownSessionError,
     UnknownUserException,
     UserService,
 )
@@ -615,12 +620,14 @@ class ManifestController(QueryController):
                 url = furl(self._service.get_manifest_url(manifest))
             if manifest.format is ManifestFormat.curl:
                 if isinstance(authentication, AccessTokenAuthentication):
-                    try:
+                    # Fall back to access token auth, but this will render the
+                    # command line useless when the access token expires.
+                    with suppress(
+                        UnknownUserException,
+                        UnknownSessionError,
+                        ReauthorizationLimitError
+                    ):
                         authentication = self._user_service.mint_personal_access_token(authentication)
-                    except UnknownUserException:
-                        # Fall back to access token auth, but this will render the
-                        # command line useless when the access token expires.
-                        pass
             body = {
                 'Status': 302,
                 'Location': str(url),

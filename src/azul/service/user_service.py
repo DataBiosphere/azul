@@ -19,6 +19,9 @@ from typing import (
     NotRequired,
     TYPE_CHECKING,
 )
+from uuid import (
+    uuid4,
+)
 
 from cryptography.exceptions import (
     InvalidSignature,
@@ -114,6 +117,45 @@ class AcceptedContract(ContractAcceptance):
     time: str
 
 
+class StoredAccessToken(JSONTypedDict):
+    #: An OAuth 2.0 access token this application obtained for the user
+    access_token: str
+    #: The Unix timestamp after which the access token expires
+    expiration: int
+
+
+class Session(JSONTypedDict):
+    """
+    The access tokens that descend from one authorization of this application by
+    a user, i.e., from one completion of the authorization code flow, or, for
+    the user's APAT session, those obtained in exchange for the user's APATs. A
+    token never crosses from one session to another. This prevents a thief from
+    using a stolen access token to perpetuate their access past the
+    reauthorization limit.
+
+    A client continues a session by presenting one of its access tokens to
+    :meth:`UserService.reauthorize`. The APAT session is started or continued by
+    :meth:`UserService.exchange_token`. A session ends when
+
+    - its last access token expires
+
+    - it exceeds the reauthorization limit, unless it is the APAT session,
+      which is merely suspended until the user's next authorization
+
+    - it is the earliest started of :attr:`UserService.max_sessions` non-APAT
+      sessions when the user starts another one
+
+    - the user revokes their APATs
+
+    - the item representing the user expires
+    """
+    #: The Unix timestamp of the authorization that started the session. For
+    #: the APAT session, that of the user's most recent authorization.
+    authorization_time: int
+    #: The session's access tokens that haven't expired, oldest first
+    access_tokens: list[StoredAccessToken]
+
+
 class User(JSONTypedDict):
     """
     A user of this application, as represented by an item in the table named
@@ -125,21 +167,25 @@ class User(JSONTypedDict):
     iss: str
     #: The user's identity, unique within the issuer
     sub: str
-    #: The OAuth 2.0 access token issued by the authorization server
-    access_token: str
-    #: The OAuth 2.0 refresh token used to obtain new access tokens
+    #: The OAuth 2.0 refresh token used to obtain new access tokens. It stems
+    #: from the user's most recent authorization of this application and is
+    #: used for all of the user's sessions, not just the one started by that
+    #: authorization.
     refresh_token: str
     #: The user's email address from the ID token
     email: str
     #: Whether the email address has been verified by the identity provider
     email_verified: bool
-    #: The Unix timestamp after which the access token expires
-    access_token_expiration: int
     #: The Unix timestamp after which the refresh token expires
     expiration: int
     #: The Unix timestamp of the user's most recent authorization of this
     #: application
     authorization_time: int
+    #: The user's sessions, by ID. The APAT session is the one under
+    #: :attr:`UserService.apat_session_id`, the ID of every other session is a
+    #: random UUID. The item holds the sessions in a single attribute, as a JSON
+    #: string.
+    sessions: dict[str, Session]
     #: APATs with a jti below this value are considered revoked
     min_jti: int
     #: The jti to assign to the APAT requested next
@@ -230,8 +276,18 @@ class RejectedAccessTokenError(Exception):
 
 class ReauthorizationLimitError(Exception):
     """
-    The user's most recent authorization of this application is too long ago
-    for their access token to be refreshed.
+    The authorization of this application that started the access token's
+    session is too long ago for the token to be refreshed or for an APAT to be
+    minted with it.
+    """
+
+
+class UnknownSessionError(Exception):
+    """
+    The access token belongs to none of its user's sessions that permit the
+    requested operation. Either the session ended, because the user revoked
+    their APATs or because later authorizations evicted it, or the token was
+    obtained in exchange for an APAT.
     """
 
 
@@ -267,8 +323,9 @@ class UserService:
     #: The name of the DynamoDB table serving as a registry of every access
     #: token this application obtained or accepted, along with the identity of
     #: the user or service account to which that token belongs. The registry
-    #: lets the application verify the tokens without a round trip to the
-    #: authorization server.
+    #: lets the application verify an access token and look up the user owning
+    #: it, both without a round trip to the authorization server. Note that
+    #: service accounts have access tokens but no user.
     #:
     _access_token_table_name = config.dynamo_access_token_table_name
     access_token_key_attribute = 'token_hash'
@@ -295,6 +352,17 @@ class UserService:
     #: for a fresh one
     #:
     reauthorization_window = 15 * 60
+
+    #: The maximum number of sessions a user can have, not counting the APAT
+    #: session. Authorizing this application once more evicts the session
+    #: that started earliest.
+    #:
+    max_sessions = 10
+
+    #: The ID of the session of the access tokens obtained in exchange for a
+    #: user's APATs. The user's APATs share that session.
+    #:
+    apat_session_id = 'apat'
 
     @cached_property
     def _oauth_client(self) -> OAuth2Client:
@@ -344,8 +412,9 @@ class UserService:
         """
         Use the given authorization by a user to request an access and a refresh
         token from the authorization server. Persist information about the user,
-        including both tokens, under the user's identity so that it can be
-        retrieved later. Return the response from the authorization server. The
+        including the refresh token, under the user's identity so that it can be
+        retrieved later. Start a new session for the user, holding the access
+        token. Return the response from the authorization server. The
         authorization must have been requested by the client, and that request
         must have included the ``openid`` scope. The return value will contain
         all three tokens: ID, refresh and access.
@@ -370,31 +439,67 @@ class UserService:
         assert iss == self._google_issuer, R('Unexpected issuer', iss)
         now = self._now()
         expiration = response.get('refresh_token_expires_in', self._default_expiration)
+        session_id = str(uuid4())
 
         def callback(user: User | None) -> User:
-            return User(
+            authorized_user = User(
                 iss=iss,
                 sub=sub,
-                access_token=response['access_token'],
                 refresh_token=response['refresh_token'],
                 email=id_claims['email'],
                 email_verified=id_claims['email_verified'],
-                access_token_expiration=now + response['expires_in'],
                 expiration=now + expiration,
                 authorization_time=now,
+                sessions={} if user is None else user['sessions'],
                 min_jti=0 if user is None else user['min_jti'],
                 max_jti=0 if user is None else user['max_jti'],
                 accepted_contracts={} if user is None else user['accepted_contracts']
             )
+            access_token = StoredAccessToken(access_token=response['access_token'],
+                                             expiration=now + response['expires_in'])
+            self._start_session(authorized_user, session_id, access_token)
+            return authorized_user
 
         user = self._upsert_user(self._encode_identity(iss, sub), callback)
+        log.info('Started session %r of user %r from %r', session_id, sub, iss)
+        [access_token] = user['sessions'][session_id]['access_tokens']
         at_auth = AccessTokenAuthentication(
-            token=user['access_token'],
+            token=access_token['access_token'],
             identity=self._identity(user),
-            expiration=user['access_token_expiration']
+            expiration=access_token['expiration']
         )
         self._register_access_token(at_auth)
         return response
+
+    def _start_session(self,
+                       user: User,
+                       session_id: str,
+                       access_token: StoredAccessToken
+                       ) -> None:
+        """
+        Add a session of the given ID to the sessions of the given user, holding
+        the given access token, which the user just obtained by authorizing this
+        application. Drop the sessions that can't be continued and, if
+        necessary, evict the sessions that started earliest.
+        """
+        self._prune_sessions(user)
+        sessions = user['sessions']
+        authorization_time = user['authorization_time']
+        for id, session in list(sessions.items()):
+            # Sessions past the limit can't be continued
+            if id != self.apat_session_id and self._is_past_limit(session):
+                del sessions[id]
+        apat_session = sessions.get(self.apat_session_id)
+        if apat_session is not None:
+            apat_session['authorization_time'] = max(authorization_time,
+                                                     apat_session['authorization_time'])
+        ids = [id for id in sessions if id != self.apat_session_id]
+        ids.sort(key=lambda id: sessions[id]['authorization_time'])
+        for id in ids[:max(0, len(ids) + 1 - self.max_sessions)]:
+            log.info('Evicting session %r of user %r from %r', id, user['sub'], user['iss'])
+            del sessions[id]
+        sessions[session_id] = Session(authorization_time=authorization_time,
+                                       access_tokens=[access_token])
 
     _google_issuer = 'https://accounts.google.com'
 
@@ -702,11 +807,25 @@ class UserService:
         thereby providing access to any operation the user is permitted to
         perform. The APAT can be thought of as a proxy secret for the user's
         refresh token.
+
+        :raise UnknownSessionError: if the access token doesn't belong to one
+                                    of its user's sessions, other than the APAT
+                                    session
+
+        :raise ReauthorizationLimitError: if the authorization that started the
+                                          token's session is longer than
+                                          :attr:`Config.reauthorization_limit`
+                                          seconds ago
         """
         log.info('Minting APAT for %s', uat_auth)
         at_auth = self.verify_access_token(uat_auth)
 
         def callback(user: User) -> int:
+            self._prune_sessions(user)
+            session = user['sessions'][self._session_id(user, at_auth)]
+            if self._is_past_limit(session):
+                log.warning('Cannot mint APAT with %s, the user needs to log in again', at_auth)
+                raise ReauthorizationLimitError
             jti = user['max_jti']
             user['max_jti'] = jti + 1
             return jti
@@ -792,8 +911,8 @@ class UserService:
                                 apat_auth: PersonalAccessTokenAuthentication
                                 ) -> AccessTokenAuthentication:
         """
-        Obtain a fresh access token for the given user, register it and store
-        it in the user, in exchange for the given APAT.
+        Obtain a fresh access token for the given user, in exchange for the
+        given APAT, register it and add it to the user's APAT session.
 
         :raise DeauthorizedPersonalAccessTokenError: if the authorization server
                                                      rejects the user's refresh
@@ -816,12 +935,14 @@ class UserService:
                 identity=self._identity(user),
                 expiration=self._now() + response['expires_in']
             )
-            # Otherwise, a concurrent exchange could find the token stored but
-            # not registered, and refresh needlessly. If this update is
-            # discarded, the token remains registered but isn't stored.
+            # Otherwise, a concurrent exchange could find the token in the
+            # session but not in the registry, and refresh needlessly. If this
+            # update is discarded, the token remains registered but joins no
+            # session, so it can't be used to continue one.
             self._register_access_token(at_auth)
-            user['access_token'] = at_auth.token
-            user['access_token_expiration'] = at_auth.expiration
+            access_token = StoredAccessToken(access_token=at_auth.token,
+                                             expiration=at_auth.expiration)
+            user['sessions'][self.apat_session_id]['access_tokens'].append(access_token)
             return at_auth
 
     def _stored_access_token(self,
@@ -829,8 +950,9 @@ class UserService:
                              apat_auth: PersonalAccessTokenAuthentication
                              ) -> AccessTokenAuthentication | None:
         """
-        Return the stored access token of the given user if it can be exchanged
-        for the given APAT, or None if a fresh one is needed.
+        Return the newest access token in the APAT session of the given user if
+        it can be exchanged for the given APAT, or None if a fresh one is
+        needed. Start the APAT session if necessary.
 
         :raise InvalidPersonalAccessTokenError: See :meth:`exchange_token`
         """
@@ -839,17 +961,24 @@ class UserService:
             log.warning('The jti of %s is out of range [%d, %d)',
                         apat_auth, user['min_jti'], user['max_jti'])
             raise RevokedPersonalAccessTokenError
-        if user['authorization_time'] + config.reauthorization_limit <= self._now():
+        self._prune_sessions(user)
+        session = user['sessions'].setdefault(self.apat_session_id, Session(
+            authorization_time=user['authorization_time'],
+            access_tokens=[]
+        ))
+        if self._is_past_limit(session):
             log.warning('Unable to exchange %s for an access token. '
                         'The user needs to log in again', apat_auth)
             raise SuspendedPersonalAccessTokenError
         at_auth: AccessTokenAuthentication | None
+        access_tokens = session['access_tokens']
         # The access token must remain valid for the rest of the request. Only
         # the REST API Lambda handles requests authenticated with an APAT.
-        if user['access_token_expiration'] < self._now() + 2 * config.api_gateway_lambda_timeout:
+        min_expiration = self._now() + 2 * config.api_gateway_lambda_timeout
+        if not access_tokens or access_tokens[-1]['expiration'] < min_expiration:
             at_auth = None
         else:
-            uat_auth = UnverifiedAccessTokenAuthentication(token=user['access_token'])
+            uat_auth = UnverifiedAccessTokenAuthentication(token=access_tokens[-1]['access_token'])
             try:
                 at_auth = self._registered_access_token(uat_auth)
             except InvalidAccessTokenError as e:
@@ -871,15 +1000,21 @@ class UserService:
                     ) -> TokenResponse:
         """
         Return the given access token if it remains valid for longer than
-        :attr:`reauthorization_window`. Otherwise, return the user's stored
-        access token if that remains valid for longer than the window, or a
-        fresh access token for the user, obtained with the user's refresh token,
-        if it doesn't. The scopes of a returned access token other than a fresh
-        one are unknown, so they are reported as None.
+        :attr:`reauthorization_window`. Otherwise, return the newest access
+        token in the given token's session if that remains valid for longer than
+        the window, or a fresh access token for the user, obtained with the
+        user's refresh token, if it doesn't. The fresh token joins the session.
+        The scopes of a returned access token other than a fresh one are
+        unknown, so they are reported as None.
+
+        :raise UnknownSessionError: A fresh access token is needed but the
+                                    given token doesn't belong to one of its
+                                    user's sessions, other than the APAT
+                                    session
 
         :raise ReauthorizationLimitError: A fresh access token is needed but
-                                          the user last authorized this
-                                          application longer than
+                                          the authorization that started the
+                                          given token's session is longer than
                                           :attr:`Config.reauthorization_limit`
                                           seconds ago
 
@@ -900,41 +1035,42 @@ class UserService:
                     scope=None,  # type: ignore[typeddict-item]
                     token_type='Bearer'
                 )
-            elif user['authorization_time'] + config.reauthorization_limit <= self._now():
-                log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
-                raise ReauthorizationLimitError
-            elif user['access_token_expiration'] - self._now() > self.reauthorization_window:
-                # Another request has already obtained a fresh access token
-                at_reauth = AccessTokenAuthentication(
-                    token=user['access_token'],
-                    identity=self._identity(user),
-                    expiration=user['access_token_expiration']
-                )
-                assert at_reauth.identity() == at_auth.identity()
-                stored_expires_in = at_reauth.expiration - self._now()
-                log.info('No need to reauthorize %s, reusing stored %s', at_auth, at_reauth)
-                response = TokenResponse(
-                    access_token=at_reauth.token,
-                    expires_in=stored_expires_in,
-                    scope=None,  # type: ignore[typeddict-item]
-                    token_type='Bearer'
-                )
             else:
-                response = self._oauth_client.token_for_refresh(
-                    refresh_token=user['refresh_token'],
-                    client_id=self._client_id,
-                    client_secret=self._client_secret
-                )
-                at_reauth = AccessTokenAuthentication(
-                    token=response['access_token'],
-                    identity=self._identity(user),
-                    expiration=self._now() + response['expires_in']
-                )
-                assert at_reauth.identity() == at_auth.identity()
-                log.info('Reauthorized %s as %s', at_auth, at_reauth)
-                self._register_access_token(at_reauth)
-                user['access_token'] = at_reauth.token
-                user['access_token_expiration'] = at_reauth.expiration
+                self._prune_sessions(user)
+                session = user['sessions'][self._session_id(user, at_auth)]
+                newest = session['access_tokens'][-1]
+                newest_expires_in = newest['expiration'] - self._now()
+                if self._is_past_limit(session):
+                    log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
+                    raise ReauthorizationLimitError
+                elif newest_expires_in > self.reauthorization_window:
+                    # Another request has already obtained a fresh access token
+                    # in the same session
+                    log.info('No need to reauthorize %s, reusing access token %r',
+                             at_auth, redact_json(newest['access_token']))
+                    response = TokenResponse(
+                        access_token=newest['access_token'],
+                        expires_in=newest_expires_in,
+                        scope=None,  # type: ignore[typeddict-item]
+                        token_type='Bearer'
+                    )
+                else:
+                    response = self._oauth_client.token_for_refresh(
+                        refresh_token=user['refresh_token'],
+                        client_id=self._client_id,
+                        client_secret=self._client_secret
+                    )
+                    at_reauth = AccessTokenAuthentication(
+                        token=response['access_token'],
+                        identity=self._identity(user),
+                        expiration=self._now() + response['expires_in']
+                    )
+                    assert at_reauth.identity() == at_auth.identity()
+                    log.info('Reauthorized %s as %s', at_auth, at_reauth)
+                    self._register_access_token(at_reauth)
+                    access_token = StoredAccessToken(access_token=at_reauth.token,
+                                                     expiration=at_reauth.expiration)
+                    session['access_tokens'].append(access_token)
             return response
 
         user, response = self._update_user(at_auth.identity(), callback)
@@ -944,17 +1080,56 @@ class UserService:
                                       uat_auth: UnverifiedAccessTokenAuthentication
                                       ) -> None:
         """
-        Revoke all APATs for the user identified by the given access token.
+        Revoke all APATs for the user identified by the given access token, and
+        end all of the user's sessions.
         """
         log.info('Revoking all APATs for %s', uat_auth)
         at_auth = self.verify_access_token(uat_auth)
 
         def callback(user: User) -> None:
             user['min_jti'] = user['max_jti']
+            user['sessions'].clear()
 
         user, result = self._update_user(at_auth.identity(), callback)
-        log.info('Set min_jti for user %r from %r to %r',
+        log.info('Set min_jti for user %r from %r to %r and ended all sessions',
                  user['sub'], user['iss'], user['min_jti'])
+
+    def _is_past_limit(self, session: Session) -> bool:
+        return session['authorization_time'] + config.reauthorization_limit <= self._now()
+
+    def _prune_sessions(self, user: User) -> None:
+        """
+        Drop expired access tokens from the sessions of the given user, and
+        then the sessions that no longer have an access token.
+        """
+        now = self._now()
+        sessions = user['sessions']
+        for id, session in list(sessions.items()):
+            access_tokens = session['access_tokens']
+            access_tokens[:] = [t for t in access_tokens if t['expiration'] > now]
+            if not access_tokens:
+                del sessions[id]
+
+    def _session_id(self, user: User, at_auth: AccessTokenAuthentication) -> str:
+        """
+        The ID of the session of the given user that the given access token
+        belongs to, excluding the APAT session.
+
+        :raise UnknownSessionError: if there is no such session
+        """
+        sessions = user['sessions']
+        ids = [
+            id
+            for id, session in sessions.items()
+            if id != self.apat_session_id
+            if any(t['access_token'] == at_auth.token for t in session['access_tokens'])
+        ]
+        if ids:
+            assert len(ids) == 1, R('Access token belongs to more than one session', ids)
+            return ids[0]
+        else:
+            log.warning('%s belongs to none of the sessions %r', at_auth, list(sessions))
+            raise UnknownSessionError
 
     def _load_user(self, identity: str) -> User | None:
         """
@@ -1092,13 +1267,12 @@ class UserService:
         }
         return {
             self.user_key_attribute: {'S': self._identity(user)},
-            'access_token': {'S': user['access_token']},
             'refresh_token': {'S': user['refresh_token']},
             'email': {'S': user['email']},
             'email_verified': {'BOOL': user['email_verified']},
-            'access_token_expiration': {'N': str(user['access_token_expiration'])},
             self.user_ttl_attribute: {'N': str(user['expiration'])},
             'authorization_time': {'N': str(user['authorization_time'])},
+            'sessions': {'S': json.dumps(user['sessions'])},
             'min_jti': {'N': str(user['min_jti'])},
             'max_jti': {'N': str(user['max_jti'])},
             'accepted_contracts': {'M': accepted_contracts}
@@ -1107,16 +1281,19 @@ class UserService:
     def _user_from_item(self, item: Mapping[str, AttributeValueTypeDef]) -> User:
         iss, sub = self._decode_identity(item[self.user_key_attribute]['S'])
         accepted_contracts = item.get('accepted_contracts', {'M': {}})['M']
+        # Items written before the introduction of sessions lack them, and
+        # instead hold the user's most recent access token, which is dropped
+        # when the item is next written
+        sessions = item.get('sessions', {'S': '{}'})['S']
         return User(
             iss=iss,
             sub=sub,
-            access_token=item['access_token']['S'],
             refresh_token=item['refresh_token']['S'],
             email=item['email']['S'],
             email_verified=item['email_verified']['BOOL'],
-            access_token_expiration=int(item['access_token_expiration']['N']),
             expiration=int(item[self.user_ttl_attribute]['N']),
             authorization_time=int(item.get('authorization_time', {'N': '0'})['N']),
+            sessions=json.loads(sessions),
             min_jti=int(item['min_jti']['N']),
             max_jti=int(item['max_jti']['N']),
             version=int(item.get(self._user_version_attribute, {'N': '0'})['N']),

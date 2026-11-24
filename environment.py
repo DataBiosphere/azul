@@ -896,13 +896,17 @@ def env() -> Mapping[str, str | None]:
         #
         'AZUL_GOOGLE_OAUTH2_CLIENT_ID': None,
 
-        # The time interval, measured in seconds after the user last logged in,
-        # during which a user agent may obtain freshly minted access tokens via
-        # the `/user/reauthorize` endpoint, and during which the user's personal
-        # access tokens (APATs) can be used. Login is done via the Swagger UI's
-        # "Authorize" button or the `/user/authorize` endpoint. Once the
-        # specified time interval has passed, the user must log in again. The
-        # default is 12 hours.
+        # The time interval, measured in seconds after a user logs in, during
+        # which a user agent may exchange the access tokens that descend from
+        # that login for freshly minted ones via the `/user/reauthorize`
+        # endpoint, or use them to obtain personal access tokens (APATs). An
+        # access token descends from a login if the login yielded it, or if it
+        # was obtained via `/user/reauthorize` in exchange for an access token
+        # that descends from the login. The user's APATs can be used during the
+        # same time interval after the user last logged in. Login is done via
+        # the Swagger UI's "Authorize" button or the `/user/authorize`
+        # endpoint. Once the specified time interval has passed, the user must
+        # log in again. The default is 12 hours.
         #
         'AZUL_REAUTHORIZATION_LIMIT': '43200',
 

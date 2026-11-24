@@ -78,6 +78,7 @@ from azul.service.user_service import (
     ContractAcceptance,
     ReauthorizationLimitError,
     RejectedAccessTokenError,
+    UnknownSessionError,
     UnknownUserException,
     User,
     UserService,
@@ -223,13 +224,16 @@ class UserController(Controller):
                     Obtain a long-lived, application-specific personal access
                     token (APAT) in exchange for a valid OAuth 2.0 access token.
                     The access token must be passed in the `Authorization`
-                    header as a Bearer token. The user must have previously
-                    completed the authorization code flow. In the Swagger UI,
-                    this can be done by clicking the Authorize button above.
-                    Once {hours} hours have passed since the user last completed
-                    the authorization code flow, requests authenticated with
-                    the APAT fail until the user completes the authorization
-                    code flow again.
+                    header as a Bearer token. The access token must have been
+                    obtained by completing the authorization code flow less
+                    than {hours} hours ago, or by exchanging such an access
+                    token at the `/user/reauthorize` endpoint. In the Swagger
+                    UI, the authorization code flow can be completed by
+                    clicking the Authorize button above. Once {hours} hours
+                    have passed since the user last completed the
+                    authorization code flow, requests authenticated with the
+                    APAT fail until the user completes the authorization code
+                    flow again.
                 ''', hours=self._reauthorization_limit_hours),
                 'tags': ['User'],
                 'responses': {
@@ -247,8 +251,14 @@ class UserController(Controller):
                     },
                     '401': {
                         'description': fd('''
-                            No valid OAuth 2.0 access token was provided
-                        ''')
+                            No valid OAuth 2.0 access token was provided, or
+                            the authorization code flow that yielded the access
+                            token, or the access token it was exchanged for,
+                            was completed more than {hours} hours ago, or the
+                            user revoked their personal access tokens since. In
+                            the latter two cases, the user must authorize this
+                            application again.
+                        ''', hours=self._reauthorization_limit_hours)
                     },
                     '403': {
                         'description': fd('''
@@ -273,7 +283,11 @@ class UserController(Controller):
                     Revoke all personal access tokens (APATs) for the
                     authenticated user. The user must provide a valid OAuth 2.0
                     access token in the `Authorization` header as a Bearer
-                    token.
+                    token. Afterwards, none of the user's access tokens can be
+                    exchanged at the `/user/reauthorize` endpoint or used to
+                    obtain an APAT, until the user authorizes this application
+                    again. Access tokens obtained before the revocation remain
+                    valid until they expire.
                 '''),
                 'tags': ['User'],
                 'responses': {
@@ -313,9 +327,13 @@ class UserController(Controller):
                     If the access token remains valid for more than
                     {minutes} minutes, it is returned unchanged. Otherwise, a
                     fresh one is only issued within {hours} hours of the user
-                    completing the authorization code flow. If an earlier
-                    request already obtained a fresh access token for the user,
-                    and that token remains valid for more than {minutes}
+                    completing the authorization code flow that yielded the
+                    access token, or the access token it was exchanged for,
+                    and only unless the user revoked their personal access
+                    tokens since. If an earlier request already exchanged an
+                    access token that stems from the same completion of the
+                    authorization code flow, and the access token obtained by
+                    that request remains valid for more than {minutes}
                     minutes, that token is returned instead of a new one.
                 ''',
                                   minutes=self._service.reauthorization_window // 60,
@@ -357,10 +375,12 @@ class UserController(Controller):
                             user has not completed the authorization code flow,
                             or the access token is about to expire and either
                             the user's authorization of this application has
-                            lapsed or the user completed the authorization code
-                            flow more than {hours} hours ago. In the latter two
-                            cases, the user must authorize this application
-                            again.
+                            lapsed, the user completed the authorization code
+                            flow that yielded the access token, or the access
+                            token it was exchanged for, more than {hours} hours
+                            ago, or the user revoked their personal access
+                            tokens since. In the latter three cases, the user
+                            must authorize this application again.
                         ''', hours=self._reauthorization_limit_hours)
                     }
                 }
@@ -572,7 +592,7 @@ class UserController(Controller):
 
     def _token(self) -> JSON:
         auth = self._access_token('Cannot exchange a personal access token for another')
-        with self._rejecting_unusable_token():
+        with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             apat_auth = self._service.mint_personal_access_token(auth)
         return {'token': apat_auth.token}
 
@@ -584,12 +604,9 @@ class UserController(Controller):
 
     def _reauthorize(self) -> JSON:
         auth = self._access_token('Cannot reauthorize with a personal access token')
-        with self._rejecting_unusable_token():
+        with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             try:
                 response = self._service.reauthorize(auth)
-            except ReauthorizationLimitError:
-                raise UnauthorizedError('The user authorized this application too long ago. '
-                                        'They must authorize it again.')
             except InvalidRefreshTokenError:
                 raise UnauthorizedError(
                     "The user's authorization of this application was revoked or has expired. "
@@ -714,10 +731,10 @@ class UserController(Controller):
     @contextmanager
     def _rejecting_unusable_token(self) -> Iterator[None]:
         """
-        Translate the ways in which an access token can turn out to be unusable
-        into the 401 response the endpoints document for that case. An
-        unexpected response from the authorization server is not one of them;
-        it raises, and the resulting 5xx trips an alarm, as it should.
+        An access token can be unusable for various reasons. Translate each of
+        those into a suitable response. An unexpected response from the
+        authorization server is not one of those reasons; it raises, and the
+        resulting 5xx trips an alarm, as it should.
         """
         try:
             yield
@@ -725,3 +742,18 @@ class UserController(Controller):
                 RejectedAccessTokenError,
                 UnknownUserException):
             raise UnauthorizedError('Valid access token required')
+
+    @contextmanager
+    def _rejecting_unusable_session(self) -> Iterator[None]:
+        """
+        The session associated with an access token can become unusable for
+        various reasons. Translate each of those into a suitable response.
+        """
+        try:
+            yield
+        except ReauthorizationLimitError:
+            raise UnauthorizedError('The user authorized this application too long ago. '
+                                    'They must authorize it again.')
+        except UnknownSessionError:
+            raise UnauthorizedError('The session of the access token has ended. '
+                                    'Authorize this application again.')

@@ -87,6 +87,8 @@ from azul.service.user_service import (
     OrphanedPersonalAccessTokenError,
     RejectedAccessTokenError,
     RevokedPersonalAccessTokenError,
+    Session,
+    StoredAccessToken,
     SuspendedPersonalAccessTokenError,
     UnknownUserException,
     User,
@@ -301,6 +303,72 @@ class UserControllerTestCase(LocalAppTestCase,
     def _load_user(self) -> User:
         return not_none(self._service._load_user(self._mock_identity))
 
+    def _delete_user(self) -> None:
+        aws.dynamodb.delete_item(TableName=UserService._user_table_name,
+                                 Key={UserService.user_key_attribute: {'S': self._mock_identity}})
+
+    def _session_tokens(self) -> dict[str, list[str]]:
+        """
+        The access tokens in each of the stored user's sessions, by session ID
+        """
+        return {
+            id: [t['access_token'] for t in session['access_tokens']]
+            for id, session in self._load_user()['sessions'].items()
+        }
+
+    def _user_session_tokens(self) -> list[list[str]]:
+        """
+        The access tokens in each of the stored user's sessions other than the
+        APAT session
+        """
+        return [
+            tokens
+            for id, tokens in self._session_tokens().items()
+            if id != UserService.apat_session_id
+        ]
+
+    def _store_sessions(self, sessions: dict[str, Session]) -> None:
+        """
+        Replace the sessions of the stored user, like another request would
+        """
+
+        def callback(user: User) -> None:
+            user['sessions'] = sessions
+
+        self._service._update_user(self._mock_identity, callback)
+
+    def _set_session_authorization_time(self, authorization_time: int) -> None:
+        """
+        Set the authorization time of every session of the stored user
+        """
+        sessions = self._load_user()['sessions']
+        for session in sessions.values():
+            session['authorization_time'] = authorization_time
+        self._store_sessions(sessions)
+
+    _refreshed_access_token = 'ya29.refreshed_access_token'
+
+    def _mock_refresh_response(self, access_token: str | None = None) -> TokenResponse:
+        return TokenResponse(
+            access_token=self._refreshed_access_token if access_token is None else access_token,
+            expires_in=3600,
+            scope='openid email',
+            token_type='Bearer'
+        )
+
+    @contextmanager
+    def _mock_token_for_refresh(self, *access_tokens: str):
+        """
+        Mock the refreshing of access tokens, yielding the given access tokens
+        in order, or :attr:`_refreshed_access_token` if none are given
+        """
+        with patch.object(OAuth2Client, 'token_for_refresh') as mock:
+            if access_tokens:
+                mock.side_effect = list(map(self._mock_refresh_response, access_tokens))
+            else:
+                mock.return_value = self._mock_refresh_response()
+            yield mock
+
     def _authorized_until(self) -> str:
         """
         When the stored user's authorization lapses, as it should appear in a
@@ -368,7 +436,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             self.assertNotIn('refresh_token', body)
             self.assertIn('id_token', body)
             user = self._load_user()
-            self.assertEqual(self._mock_access_token, user['access_token'])
+            self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
             self.assertEqual(self._mock_refresh_token(), user['refresh_token'])
             self.assertEqual(self._mock_email, user['email'])
             self.assertTrue(user['email_verified'])
@@ -406,7 +474,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._authorize()
             self.assertEqual(200, response.status)
             user = self._load_user()
-            self.assertEqual(new_access_token, user['access_token'])
+            # Each authorization starts a session of its own
+            self.assertEqual([[self._mock_access_token], [new_access_token]],
+                             self._user_session_tokens())
             self.assertEqual(new_refresh_token, user['refresh_token'])
 
     def test_authorize_missing_required_scope(self):
@@ -704,121 +774,129 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
 
     def test_exchange_token(self):
         apat = self._authorize_and_mint()
-        result = self._service.exchange_token(apat)
-        self.assertIsInstance(result, UnverifiedAccessTokenAuthentication)
-        self.assertEqual(self._mock_access_token, result.token)
-
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_exchange_token_refreshes_expired(self, mock_token_for_refresh):
-        apat = self._authorize_and_mint()
-        refreshed_token = 'ya29.refreshed_access_token'
-        mock_token_for_refresh.return_value = TokenResponse(
-            access_token=refreshed_token,
-            expires_in=3600,
-            scope='openid email',
-            token_type='Bearer'
-        )
-        expiration = self._load_user()['access_token_expiration']
-        with patch.object(UserService, '_now', return_value=expiration):
-            result = self._service.exchange_token(apat)
-        self.assertEqual(refreshed_token, result.token)
-        mock_token_for_refresh.assert_called_once_with(
+        with self._mock_token_for_refresh() as token_for_refresh:
+            results = [self._service.exchange_token(apat) for _ in range(2)]
+        # The access token obtained by authorizing belongs to the session that
+        # authorization started, so the APAT session needs one of its own,
+        # which it then reuses
+        token_for_refresh.assert_called_once_with(
             refresh_token=self._mock_refresh_token(),
             client_id=self._mock_client_id,
             client_secret='mock_client_secret'
         )
-        user = self._load_user()
-        self.assertEqual(refreshed_token, user['access_token'])
-        auth = UnverifiedAccessTokenAuthentication(refreshed_token)
-        with self._mock_token_info() as token_info:
-            verified_auth = self._service.verify_access_token(auth)
-            token_info.assert_not_called()
+        for result in results:
+            self.assertIsInstance(result, UnverifiedAccessTokenAuthentication)
+            self.assertEqual(self._refreshed_access_token, result.token)
+        self.assertEqual([self._refreshed_access_token],
+                         self._session_tokens()[UserService.apat_session_id])
+        self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
+
+    def test_exchange_token_refreshes_expired(self):
+        apat = self._authorize_and_mint()
+        first_token, second_token = 'ya29.first_access_token', 'ya29.second_access_token'
+        now = self._service._now()
+        with self._mock_token_for_refresh(first_token, second_token) as token_for_refresh:
+            with patch.object(UserService, '_now', return_value=now):
+                result = self._service.exchange_token(apat)
+            self.assertEqual(first_token, result.token)
+            with patch.object(UserService, '_now', return_value=now + 3600):
+                result = self._service.exchange_token(apat)
+                self.assertEqual(second_token, result.token)
+                self.assertEqual(2, token_for_refresh.call_count)
+                # The expired access token was pruned from the session
+                self.assertEqual([second_token],
+                                 self._session_tokens()[UserService.apat_session_id])
+                auth = UnverifiedAccessTokenAuthentication(second_token)
+                with self._mock_token_info() as token_info:
+                    verified_auth = self._service.verify_access_token(auth)
+                    token_info.assert_not_called()
         self.assertEqual(self._mock_identity, verified_auth.identity())
 
     def test_exchange_token_rejected_refresh_token(self):
         apat = self._authorize_and_mint()
-        expiration = self._load_user()['access_token_expiration']
-        with (
-            patch.object(OAuth2Client, 'token_for_refresh', side_effect=InvalidRefreshTokenError),
-            patch.object(UserService, '_now', return_value=expiration)
-        ):
+        with patch.object(OAuth2Client, 'token_for_refresh', side_effect=InvalidRefreshTokenError):
             with self.assertRaises(DeauthorizedPersonalAccessTokenError):
                 self._service.exchange_token(apat)
+        self.assertNotIn(UserService.apat_session_id, self._session_tokens())
 
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_exchange_token_suspended(self, mock_token_for_refresh):
-        apat = self._authorize_and_mint()
-        authorization_time = self._load_user()['authorization_time']
-        now = authorization_time + config.reauthorization_limit
-        with patch.object(UserService, '_now', return_value=now):
-            with self.assertRaises(SuspendedPersonalAccessTokenError):
-                self._service.exchange_token(apat)
-            mock_token_for_refresh.assert_not_called()
-            # Even a stored access token that remains valid isn't returned
-            key = {UserService.user_key_attribute: {'S': self._mock_identity}}
-            aws.dynamodb.update_item(TableName=UserService._user_table_name,
-                                     Key=key,
-                                     UpdateExpression='SET access_token_expiration = :e',
-                                     ExpressionAttributeValues={':e': {'N': str(now + 3600)}})
+    @patch.object(Config, 'reauthorization_limit', new_callable=PropertyMock, return_value=1800)
+    def test_exchange_token_suspended(self, _reauthorization_limit):
+        now = self._service._now()
+        with (
+            patch.object(UserService, '_now', return_value=now),
+            self._mock_token_for_refresh()
+        ):
+            apat = self._authorize_and_mint()
+            self._service.exchange_token(apat)
+        with (
+            patch.object(UserService, '_now', return_value=now + 1800),
+            self._mock_token_for_refresh() as token_for_refresh,
+            self._mock_token_info()
+        ):
+            # Even an access token in the APAT session that remains valid isn't
+            # returned
             with self.assertRaises(SuspendedPersonalAccessTokenError):
                 self._service.exchange_token(apat)
             # Logging in again makes the APAT usable again
             with self._mock_token_for_code():
                 self._authorize()
             result = self._service.exchange_token(apat)
-        self.assertEqual(self._mock_access_token, result.token)
+            token_for_refresh.assert_not_called()
+        self.assertEqual(self._refreshed_access_token, result.token)
 
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_exchange_token_reverifies_stored_token(self, mock_token_for_refresh):
-        # The time of verification recorded while authorizing must be the same
+    def test_exchange_token_reverifies_stored_token(self):
+        # The time of verification recorded while exchanging must be the same
         # as the time the elapsed times below are relative to
         now = self._service._now()
-        with patch.object(UserService, '_now', return_value=now):
+        with (
+            patch.object(UserService, '_now', return_value=now),
+            self._mock_token_for_refresh() as token_for_refresh
+        ):
             apat = self._authorize_and_mint()
-        interval = UserService.reverification_interval
-        for elapsed, verified in [(interval - 1, False), (interval, True)]:
-            with self.subTest(elapsed=elapsed):
-                with (
-                    patch.object(UserService, '_now', return_value=now + elapsed),
-                    self._mock_token_info() as token_info
-                ):
-                    result = self._service.exchange_token(apat)
-                if verified:
-                    token_info.assert_called_once_with(self._mock_access_token)
-                else:
-                    token_info.assert_not_called()
-                self.assertEqual(self._mock_access_token, result.token)
-        mock_token_for_refresh.assert_not_called()
+            self._service.exchange_token(apat)
+            token_for_refresh.reset_mock()
+            interval = UserService.reverification_interval
+            for elapsed, verified in [(interval - 1, False), (interval, True)]:
+                with self.subTest(elapsed=elapsed):
+                    with (
+                        patch.object(UserService, '_now', return_value=now + elapsed),
+                        self._mock_token_info() as token_info
+                    ):
+                        result = self._service.exchange_token(apat)
+                    if verified:
+                        token_info.assert_called_once_with(self._refreshed_access_token)
+                    else:
+                        token_info.assert_not_called()
+                    self.assertEqual(self._refreshed_access_token, result.token)
+            token_for_refresh.assert_not_called()
 
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_exchange_token_revoked_stored_token(self, mock_token_for_refresh):
+    def test_exchange_token_revoked_stored_token(self):
         apat = self._authorize_and_mint()
         now = self._service._now()
-        with (
-            patch.object(UserService, '_now', return_value=now + UserService.reverification_interval),
-            patch.object(OAuth2Client, 'token_info', side_effect=InvalidAccessTokenError)
-        ):
-            with self.assertRaises(DeauthorizedPersonalAccessTokenError):
-                self._service.exchange_token(apat)
-        mock_token_for_refresh.assert_not_called()
+        with self._mock_token_for_refresh() as token_for_refresh:
+            self._service.exchange_token(apat)
+            token_for_refresh.reset_mock()
+            with (
+                patch.object(UserService, '_now', return_value=now + UserService.reverification_interval),
+                patch.object(OAuth2Client, 'token_info', side_effect=InvalidAccessTokenError)
+            ):
+                with self.assertRaises(DeauthorizedPersonalAccessTokenError):
+                    self._service.exchange_token(apat)
+            token_for_refresh.assert_not_called()
 
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_exchange_token_unregistered_stored_token(self, mock_token_for_refresh):
+    def test_exchange_token_unregistered_stored_token(self):
         apat = self._authorize_and_mint()
-        refreshed_token = 'ya29.refreshed_access_token'
-        mock_token_for_refresh.return_value = TokenResponse(
-            access_token=refreshed_token,
-            expires_in=3600,
-            scope='openid email',
-            token_type='Bearer'
-        )
-        key = self._service._access_token_key(self._mock_access_token)
-        aws.dynamodb.delete_item(TableName=UserService._access_token_table_name,
-                                 Key={UserService.access_token_key_attribute: {'S': key}})
-        result = self._service.exchange_token(apat)
-        self.assertEqual(refreshed_token, result.token)
-        mock_token_for_refresh.assert_called_once()
-        self.assertEqual(refreshed_token, self._load_user()['access_token'])
+        first_token, second_token = 'ya29.first_access_token', 'ya29.second_access_token'
+        with self._mock_token_for_refresh(first_token, second_token) as token_for_refresh:
+            self._service.exchange_token(apat)
+            key = self._service._access_token_key(first_token)
+            aws.dynamodb.delete_item(TableName=UserService._access_token_table_name,
+                                     Key={UserService.access_token_key_attribute: {'S': key}})
+            result = self._service.exchange_token(apat)
+        self.assertEqual(second_token, result.token)
+        self.assertEqual(2, token_for_refresh.call_count)
+        self.assertEqual([first_token, second_token],
+                         self._session_tokens()[UserService.apat_session_id])
 
     def test_exchange_token_expired_user(self):
         apat = self._authorize_and_mint()
@@ -873,10 +951,12 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
 
     def test_exchange_token_survives_reauthorization(self):
         apat = self._authorize_and_mint()
+        with self._mock_token_for_refresh():
+            self._service.exchange_token(apat)
         with self._mock_token_for_code(refresh_token='1//new_refresh_token'):
             self._authorize()
         result = self._service.exchange_token(apat)
-        self.assertIsInstance(result, UnverifiedAccessTokenAuthentication)
+        self.assertEqual(self._refreshed_access_token, result.token)
 
     def test_exchange_token_revoked(self):
         apat = self._authorize_and_mint()
@@ -893,19 +973,21 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
                 apat1 = self._service.mint_personal_access_token(auth)
                 apat2 = self._service.mint_personal_access_token(auth)
-        result1 = self._service.exchange_token(apat1)
-        result2 = self._service.exchange_token(apat2)
-        self.assertIsInstance(result1, UnverifiedAccessTokenAuthentication)
-        self.assertIsInstance(result2, UnverifiedAccessTokenAuthentication)
+        # All of a user's APATs share one session
+        with self._mock_token_for_refresh() as token_for_refresh:
+            result1 = self._service.exchange_token(apat1)
+            result2 = self._service.exchange_token(apat2)
+        token_for_refresh.assert_called_once()
+        self.assertEqual(self._refreshed_access_token, result1.token)
+        self.assertEqual(self._refreshed_access_token, result2.token)
 
     def test_authorize_stores_access_token_expiration(self):
         with self._mock_token_for_code():
             self._authorize()
-            user = self._load_user()
+            [session] = self._load_user()['sessions'].values()
+            [access_token] = session['access_tokens']
             now = self._service._now()
-            self.assertAlmostEqual(3600,
-                                   user['access_token_expiration'] - now,
-                                   delta=5)
+            self.assertAlmostEqual(3600, access_token['expiration'] - now, delta=5)
 
     def test_authorize_stores_authorization_time(self):
         now = self._service._now()
@@ -1000,6 +1082,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             (1, refreshed_token)
         ]:
             with self.subTest(expires_in=expires_in):
+                self._delete_user()
                 # The mock token response reports that the token expires in an
                 # hour, and authorization registers it as such
                 with (
@@ -1045,7 +1128,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     self.assertEqual(expires_in, body['expires_in'])
                     self.assertIsNone(body['scope'])
                     token_for_refresh.assert_not_called()
-                self.assertEqual(expected_token, self._load_user()['access_token'])
+                # The fresh token joined the session of the token it replaces
+                [session_tokens] = self._user_session_tokens()
+                self.assertEqual(expected_token, session_tokens[-1])
                 token_for_refresh.reset_mock()
 
     @patch.object(OAuth2Client, 'token_for_refresh')
@@ -1090,72 +1175,60 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'They must authorize it again.'
         }
         self.assertEqual(expected_body, json.loads(response.data))
-        self.assertEqual(self._mock_access_token, self._load_user()['access_token'])
+        self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
 
-    def _set_authorization_time(self, authorization_time: int | None) -> None:
-        key = {UserService.user_key_attribute: {'S': self._mock_identity}}
-        if authorization_time is None:
-            aws.dynamodb.update_item(TableName=UserService._user_table_name,
-                                     Key=key,
-                                     UpdateExpression='REMOVE authorization_time')
-        else:
-            aws.dynamodb.update_item(TableName=UserService._user_table_name,
-                                     Key=key,
-                                     UpdateExpression='SET authorization_time = :t',
-                                     ExpressionAttributeValues={':t': {'N': str(authorization_time)}})
+    _session_ended_body = {
+        'Code': 'UnauthorizedError',
+        'Message': 'The session of the access token has ended. '
+                   'Authorize this application again.'
+    }
 
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_reauthorize_limit(self, token_for_refresh):
-        refreshed_token = 'ya29.refreshed_access_token'
-        token_for_refresh.return_value = TokenResponse(
-            access_token=refreshed_token,
-            expires_in=3599,
-            scope='openid email',
-            token_type='Bearer'
-        )
+    _past_limit_body = {
+        'Code': 'UnauthorizedError',
+        'Message': 'The user authorized this application too long ago. '
+                   'They must authorize it again.'
+    }
+
+    def test_reauthorize_limit(self):
         limit = config.reauthorization_limit
         now = self._service._now()
         # When the access token obtained by authorization is due for a refresh
         due = now + 3600 - UserService.reauthorization_window
         for authorization_time, expected_token in [
-            (due - limit + 1, refreshed_token),
-            (due - limit, None),
-            # The user last authorized this application before the time of
-            # authorization was recorded
-            (None, None)
+            (due - limit + 1, self._refreshed_access_token),
+            (due - limit, None)
         ]:
             with self.subTest(authorization_time=authorization_time):
+                self._delete_user()
                 with (
                     patch.object(UserService, '_now', return_value=now),
                     self._mock_token_for_code()
                 ):
                     self._authorize()
-                self._set_authorization_time(authorization_time)
+                self._set_session_authorization_time(authorization_time)
                 with (
                     patch.object(UserService, '_now', return_value=due),
-                    self._mock_token_info()
+                    self._mock_token_info(),
+                    self._mock_token_for_refresh() as token_for_refresh
                 ):
                     response = self._reauthorize(self._mock_access_token)
                 body = json.loads(response.data)
                 if expected_token is None:
                     self.assertEqual(401, response.status)
-                    expected_body = {
-                        'Code': 'UnauthorizedError',
-                        'Message': 'The user authorized this application too long ago. '
-                                   'They must authorize it again.'
-                    }
-                    self.assertEqual(expected_body, body)
+                    self.assertEqual(self._past_limit_body, body)
                     token_for_refresh.assert_not_called()
-                    self.assertEqual(self._mock_access_token, self._load_user()['access_token'])
+                    self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
                 else:
                     self.assertEqual(200, response.status)
                     self.assertEqual(expected_token, body['access_token'])
                     token_for_refresh.assert_called_once()
-                    self.assertEqual(expected_token, self._load_user()['access_token'])
+                    self.assertEqual([[self._mock_access_token, expected_token]],
+                                     self._user_session_tokens())
                 # Reauthorization doesn't count as authorization
-                expected_time = 0 if authorization_time is None else authorization_time
-                self.assertEqual(expected_time, self._load_user()['authorization_time'])
-                token_for_refresh.reset_mock()
+                user = self._load_user()
+                self.assertEqual(now, user['authorization_time'])
+                [session] = user['sessions'].values()
+                self.assertEqual(authorization_time, session['authorization_time'])
 
     @patch.object(OAuth2Client, 'token_for_refresh')
     def test_reauthorize_past_limit_unchanged(self, token_for_refresh):
@@ -1167,71 +1240,337 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             self._authorize()
         # An access token that isn't due for a refresh is returned unchanged,
         # even past the limit
-        self._set_authorization_time(now - 2 * config.reauthorization_limit)
+        self._set_session_authorization_time(now - 2 * config.reauthorization_limit)
         with patch.object(UserService, '_now', return_value=now):
             response = self._reauthorize(self._mock_access_token)
         self.assertEqual(200, response.status)
         self.assertEqual(self._mock_access_token, json.loads(response.data)['access_token'])
         token_for_refresh.assert_not_called()
 
-    @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_reauthorize_stored_token(self, token_for_refresh):
-        refreshed_token, stored_token = 'ya29.refreshed_access_token', 'ya29.stored_access_token'
-        token_for_refresh.return_value = TokenResponse(
-            access_token=refreshed_token,
-            expires_in=3599,
-            scope='openid email',
-            token_type='Bearer'
-        )
+    def test_reauthorize_stored_token(self):
+        stored_token = 'ya29.stored_access_token'
         window = UserService.reauthorization_window
         now = self._service._now()
         # When the access token obtained by authorization is due for a refresh
         due = now + 3600 - window
         for stored_expires_in, past_limit, expected_token in [
             (window + 1, False, stored_token),
-            (window, False, refreshed_token),
+            (window, False, self._refreshed_access_token),
             # The stored access token is returned only within the limit
             (window + 1, True, None)
         ]:
             with self.subTest(stored_expires_in=stored_expires_in, past_limit=past_limit):
+                self._delete_user()
                 with (
                     patch.object(UserService, '_now', return_value=now),
                     self._mock_token_for_code()
                 ):
                     self._authorize()
                 if past_limit:
-                    self._set_authorization_time(due - config.reauthorization_limit)
-                # Another request has stored a fresh access token for the user
+                    self._set_session_authorization_time(due - config.reauthorization_limit)
+                # Another request has added a fresh access token to the session
+                sessions = self._load_user()['sessions']
+                [session] = sessions.values()
+                session['access_tokens'].append(StoredAccessToken(access_token=stored_token,
+                                                                  expiration=due + stored_expires_in))
+                self._store_sessions(sessions)
                 with (
                     patch.object(UserService, '_now', return_value=due),
-                    self._mock_token_info()
+                    self._mock_token_info(),
+                    self._mock_token_for_refresh() as token_for_refresh
                 ):
-                    key = {UserService.user_key_attribute: {'S': self._mock_identity}}
-                    aws.dynamodb.update_item(TableName=UserService._user_table_name,
-                                             Key=key,
-                                             UpdateExpression='SET access_token = :t, '
-                                                              'access_token_expiration = :e',
-                                             ExpressionAttributeValues={
-                                                 ':t': {'S': stored_token},
-                                                 ':e': {'N': str(due + stored_expires_in)}
-                                             })
                     response = self._reauthorize(self._mock_access_token)
                 body = json.loads(response.data)
                 if expected_token is None:
                     self.assertEqual(401, response.status)
                     token_for_refresh.assert_not_called()
-                    self.assertEqual(stored_token, self._load_user()['access_token'])
+                    self.assertEqual([[self._mock_access_token, stored_token]],
+                                     self._user_session_tokens())
                 else:
                     self.assertEqual(200, response.status)
                     self.assertEqual(expected_token, body['access_token'])
-                    self.assertEqual(expected_token, self._load_user()['access_token'])
+                    [session_tokens] = self._user_session_tokens()
+                    self.assertEqual(expected_token, session_tokens[-1])
                     if expected_token == stored_token:
                         self.assertEqual(stored_expires_in, body['expires_in'])
                         self.assertIsNone(body['scope'])
                         token_for_refresh.assert_not_called()
                     else:
                         token_for_refresh.assert_called_once()
-                token_for_refresh.reset_mock()
+
+    def test_reauthorize_session(self):
+        # The scenario this guards against is an access token stolen from a
+        # user who keeps logging in
+        stolen_token, later_token = 'ya29.stolen_access_token', 'ya29.later_access_token'
+        window, limit = UserService.reauthorization_window, config.reauthorization_limit
+        now = self._service._now()
+        due = now + 3600 - window
+        with self._mock_token_for_code(access_token=stolen_token):
+            with patch.object(UserService, '_now', return_value=now):
+                self._authorize()
+        with self._mock_token_for_code(access_token=later_token):
+            with patch.object(UserService, '_now', return_value=due - window + 60):
+                self._authorize()
+        with self.subTest('fresh token in other session'):
+            # A fresh access token in the later session isn't returned in
+            # exchange for one from the earlier session
+            with (
+                patch.object(UserService, '_now', return_value=due),
+                self._mock_token_info(),
+                self._mock_token_for_refresh() as token_for_refresh
+            ):
+                response = self._reauthorize(stolen_token)
+            self.assertEqual(200, response.status)
+            self.assertEqual(self._refreshed_access_token, json.loads(response.data)['access_token'])
+            token_for_refresh.assert_called_once()
+            self.assertEqual([[stolen_token, self._refreshed_access_token], [later_token]],
+                             self._user_session_tokens())
+        with self.subTest('later authorization'):
+            # When the access token obtained by the previous reauthorization is
+            # due for a refresh
+            later_due = due + 3600 - window
+            # The limit applies to the session's authorization, regardless of
+            # any later one. The earlier session reaches the limit then, the
+            # later one a second after.
+            sessions = self._load_user()['sessions']
+            for session in sessions.values():
+                tokens = [t['access_token'] for t in session['access_tokens']]
+                session['authorization_time'] = later_due - limit + (stolen_token not in tokens)
+            self._store_sessions(sessions)
+            with (
+                patch.object(UserService, '_now', return_value=later_due),
+                self._mock_token_info(),
+                self._mock_token_for_refresh() as token_for_refresh
+            ):
+                response = self._reauthorize(self._refreshed_access_token)
+                self.assertEqual(401, response.status)
+                self.assertEqual(self._past_limit_body, json.loads(response.data))
+                response = self._get_token(self._refreshed_access_token)
+                self.assertEqual(401, response.status)
+                self.assertEqual(self._past_limit_body, json.loads(response.data))
+                # The later session is still within the limit
+                response = self._reauthorize(later_token)
+                self.assertEqual(200, response.status)
+            token_for_refresh.assert_called_once()
+
+    def test_revoke_ends_sessions(self):
+        apat = self._authorize_and_mint()
+        with self._mock_token_for_refresh():
+            self._service.exchange_token(apat)
+        now = self._service._now()
+        due = now + 3600 - UserService.reauthorization_window
+        with self._mock_token_info():
+            response = self._revoke(self._mock_access_token)
+            self.assertEqual(204, response.status)
+            self.assertEqual({}, self._session_tokens())
+            with (
+                patch.object(UserService, '_now', return_value=due),
+                self._mock_token_for_refresh() as token_for_refresh
+            ):
+                # The token remains valid, but can't be used to extend access
+                response = self._get_user(self._mock_access_token)
+                self.assertEqual(200, response.status)
+                for response in [
+                    self._reauthorize(self._mock_access_token),
+                    self._get_token(self._mock_access_token)
+                ]:
+                    self.assertEqual(401, response.status)
+                    self.assertEqual(self._session_ended_body, json.loads(response.data))
+                # Authorizing again starts a new session without reviving the
+                # old ones
+                new_token = 'ya29.new_access_token'
+                with self._mock_token_for_code(access_token=new_token):
+                    self._authorize()
+                self.assertEqual([[new_token]], self._user_session_tokens())
+                response = self._reauthorize(self._mock_access_token)
+                self.assertEqual(401, response.status)
+                token_for_refresh.assert_not_called()
+            # Minting under a mock time in the future would yield an APAT that
+            # isn't valid yet
+            response = self._get_token(new_token)
+            self.assertEqual(200, response.status)
+
+    def test_apat_session_token(self):
+        apat = self._authorize_and_mint()
+        with self._mock_token_for_refresh():
+            at_auth = self._service.exchange_token(apat)
+        now = self._service._now()
+        due = now + 3600 - UserService.reauthorization_window
+        with (
+            patch.object(UserService, '_now', return_value=due),
+            self._mock_token_info(),
+            self._mock_token_for_refresh() as token_for_refresh
+        ):
+            for response in [
+                self._reauthorize(at_auth.token),
+                self._get_token(at_auth.token)
+            ]:
+                self.assertEqual(401, response.status)
+                self.assertEqual(self._session_ended_body, json.loads(response.data))
+            token_for_refresh.assert_not_called()
+
+    def test_legacy_user(self):
+        # A user whose item was written before the introduction of sessions
+        with self._mock_token_for_code():
+            self._authorize()
+        aws.dynamodb.update_item(TableName=UserService._user_table_name,
+                                 Key={UserService.user_key_attribute: {'S': self._mock_identity}},
+                                 UpdateExpression='SET access_token = :t, access_token_expiration = :e '
+                                                  'REMOVE #sessions',
+                                 ExpressionAttributeNames={'#sessions': 'sessions'},
+                                 ExpressionAttributeValues={':t': {'S': self._mock_access_token},
+                                                            ':e': {'N': '9999999999'}})
+        self.assertEqual({}, self._session_tokens())
+        due = self._service._now() + 3600 - UserService.reauthorization_window
+        with (
+            patch.object(UserService, '_now', return_value=due),
+            self._mock_token_info()
+        ):
+            for response in [
+                self._reauthorize(self._mock_access_token),
+                self._get_token(self._mock_access_token)
+            ]:
+                self.assertEqual(401, response.status)
+                self.assertEqual(self._session_ended_body, json.loads(response.data))
+        # Authorizing again removes the attributes that held the access token
+        with self._mock_token_for_code():
+            self._authorize()
+        item = aws.dynamodb.get_item(TableName=UserService._user_table_name,
+                                     Key={UserService.user_key_attribute: {'S': self._mock_identity}})
+        self.assertNotIn('access_token', item['Item'])
+        self.assertNotIn('access_token_expiration', item['Item'])
+        self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
+
+    def test_session_limit(self):
+        now = self._service._now()
+        limit = UserService.max_sessions
+        tokens = [f'ya29.access_token_{i}' for i in range(limit + 1)]
+        for i, token in enumerate(tokens):
+            with (
+                patch.object(UserService, '_now', return_value=now + i),
+                self._mock_token_for_code(access_token=token)
+            ):
+                self._authorize()
+        # The session that started earliest was evicted
+        self.assertEqual([[token] for token in tokens[1:]], self._user_session_tokens())
+        due = now + 3600 - UserService.reauthorization_window
+        with (
+            patch.object(UserService, '_now', return_value=due),
+            self._mock_token_info(),
+            self._mock_token_for_refresh()
+        ):
+            response = self._reauthorize(tokens[0])
+            self.assertEqual(401, response.status)
+            self.assertEqual(self._session_ended_body, json.loads(response.data))
+            response = self._reauthorize(tokens[1])
+            self.assertEqual(200, response.status)
+
+    @patch.object(Config, 'reauthorization_limit', new_callable=PropertyMock, return_value=1800)
+    def test_authorize_ends_sessions_past_limit(self, _reauthorization_limit):
+        now = self._service._now()
+        with (
+            patch.object(UserService, '_now', return_value=now),
+            self._mock_token_for_refresh()
+        ):
+            apat = self._authorize_and_mint()
+            self._service.exchange_token(apat)
+        new_token = 'ya29.new_access_token'
+        for later, expected_tokens in [
+            (now + 1799, [[self._mock_access_token], [new_token]]),
+            # The access token of the first session remains valid, but the
+            # session can't be continued
+            (now + 1800, [[new_token], [new_token]])
+        ]:
+            with self.subTest(later=later):
+                with (
+                    patch.object(UserService, '_now', return_value=later),
+                    self._mock_token_for_code(access_token=new_token)
+                ):
+                    self._authorize()
+                self.assertEqual(expected_tokens, self._user_session_tokens())
+                # The APAT session survives, and follows the most recent
+                # authorization
+                sessions = self._load_user()['sessions']
+                apat_session = sessions[UserService.apat_session_id]
+                self.assertEqual(later, apat_session['authorization_time'])
+                self.assertEqual([self._refreshed_access_token],
+                                 [t['access_token'] for t in apat_session['access_tokens']])
+
+    def test_authorize_ends_sessions_without_tokens(self):
+        now = self._service._now()
+        with (
+            patch.object(UserService, '_now', return_value=now),
+            self._mock_token_for_refresh()
+        ):
+            apat = self._authorize_and_mint()
+            self._service.exchange_token(apat)
+        new_token = 'ya29.new_access_token'
+        later = now + 3600
+        with patch.object(UserService, '_now', return_value=later):
+            with self._mock_token_for_code(access_token=new_token):
+                self._authorize()
+            # The access tokens of both sessions expired, ending even the APAT
+            # session
+            self.assertEqual([[new_token]], self._user_session_tokens())
+            self.assertNotIn(UserService.apat_session_id, self._session_tokens())
+            # Exchanging an APAT starts a new APAT session
+            with self._mock_token_for_refresh() as token_for_refresh:
+                self._service.exchange_token(apat)
+            token_for_refresh.assert_called_once()
+        apat_session = self._load_user()['sessions'][UserService.apat_session_id]
+        self.assertEqual(later, apat_session['authorization_time'])
+
+    def test_concurrent_reauthorization(self):
+        concurrent_token = 'ya29.concurrent_access_token'
+        now = self._service._now()
+        due = now + 3600 - UserService.reauthorization_window
+        with (
+            patch.object(UserService, '_now', return_value=now),
+            self._mock_token_for_code()
+        ):
+            self._authorize()
+
+        def concurrent_refresh(**_kwargs):
+            # Another request adds a fresh token to the session while this
+            # one obtains its own
+            sessions = self._load_user()['sessions']
+            [session] = sessions.values()
+            session['access_tokens'].append(StoredAccessToken(access_token=concurrent_token,
+                                                              expiration=due + 3600))
+            self._store_sessions(sessions)
+            return self._mock_refresh_response()
+
+        with (
+            patch.object(UserService, '_now', return_value=due),
+            self._mock_token_info(),
+            patch.object(OAuth2Client, 'token_for_refresh', side_effect=concurrent_refresh) as mock
+        ):
+            response = self._reauthorize(self._mock_access_token)
+        self.assertEqual(200, response.status)
+        mock.assert_called_once()
+        # The token obtained by this request was discarded, in favor of the
+        # one added concurrently
+        self.assertEqual(concurrent_token, json.loads(response.data)['access_token'])
+        self.assertEqual([[self._mock_access_token, concurrent_token]], self._user_session_tokens())
+        # The discarded token was registered, but belongs to no session, so it
+        # can't be used to continue one
+        auth = UnverifiedAccessTokenAuthentication(self._refreshed_access_token)
+        with (
+            patch.object(UserService, '_now', return_value=due),
+            self._mock_token_info() as token_info
+        ):
+            self._service.verify_access_token(auth)
+            token_info.assert_not_called()
+        later_due = due + 3600 - UserService.reauthorization_window
+        with (
+            patch.object(UserService, '_now', return_value=later_due),
+            self._mock_token_info(),
+            self._mock_token_for_refresh() as token_for_refresh
+        ):
+            response = self._reauthorize(self._refreshed_access_token)
+            self.assertEqual(401, response.status)
+            self.assertEqual(self._session_ended_body, json.loads(response.data))
+            token_for_refresh.assert_not_called()
 
     def test_reauthorize_rejects_pat(self):
         apat = self._authorize_and_mint()
