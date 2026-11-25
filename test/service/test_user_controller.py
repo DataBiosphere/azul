@@ -1059,6 +1059,16 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         response = self._revoke()
         self.assertEqual(401, response.status)
 
+    def test_revoke_rejects_service_account(self):
+        with self._mock_service_account_token_info():
+            response = self._revoke(self._mock_service_account_token)
+        self.assertEqual(403, response.status)
+        expected_body = {
+            'Code': 'ForbiddenError',
+            'Message': 'Cannot revoke without having authorized this application'
+        }
+        self.assertEqual(expected_body, json.loads(response.data))
+
     @patch.object(OAuth2Client, 'token_for_refresh')
     def test_reauthorize(self, token_for_refresh):
         refreshed_token = 'ya29.refreshed_access_token'

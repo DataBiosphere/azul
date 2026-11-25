@@ -303,7 +303,9 @@ class UserController(Controller):
                     '403': {
                         'description': fd('''
                             A personal access token was provided, which cannot
-                            be used to revoke
+                            be used to revoke, or the access token belongs to a
+                            service account or to a user who hasn't authorized
+                            this application
                         ''')
                     }
                 }
@@ -607,7 +609,11 @@ class UserController(Controller):
     def _revoke(self) -> Response:
         auth = self._access_token('Cannot revoke using a personal access token')
         with self._rejecting_unusable_token():
-            self._service.revoke_personal_access_tokens(auth)
+            try:
+                self._service.revoke_personal_access_tokens(auth)
+            except UnknownUserException:
+                raise ForbiddenError('Cannot revoke without having authorized '
+                                     'this application')
         return Response(status_code=204, body='')
 
     def _reauthorize(self) -> JSON:

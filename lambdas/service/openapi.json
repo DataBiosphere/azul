@@ -14240,7 +14240,7 @@
                         "description": "\nNo valid OAuth 2.0 access token was provided\n"
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe used to revoke\n"
+                        "description": "\nA personal access token was provided, which cannot\nbe used to revoke, or the access token belongs to a\nservice account or to a user who hasn't authorized\nthis application\n"
                     }
                 },
                 "summary": "Revoke all tokens and authorizations",
