@@ -14234,7 +14234,7 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "204": {
-                        "description": "\nAll personal access tokens were revoked\n"
+                        "description": "\nAll access tokens, personal access tokens and\nauthorizations were invalidated\n"
                     },
                     "401": {
                         "description": "\nNo valid OAuth 2.0 access token was provided\n"
@@ -14243,8 +14243,8 @@
                         "description": "\nA personal access token was provided, which cannot\nbe used to revoke\n"
                     }
                 },
-                "summary": "Revoke all personal access tokens",
-                "description": "\nRevoke all personal access tokens (APATs) for the\nauthenticated user. The user must provide a valid OAuth 2.0\naccess token in the `Authorization` header as a Bearer\ntoken. Afterwards, none of the access tokens the user\nobtained from this application before the revocation can be\nused with this application, including the one passed to\nthis endpoint. The user must authorize this application\nagain.\n",
+                "summary": "Revoke all tokens and authorizations",
+                "description": "\nInvalidate all OAuth 2.0 access tokens and personal access\ntokens (APATs) for the authenticated user, as well as any\nOAuth 2.0 authorizations of this application by that user.\nThe client must provide a valid OAuth 2.0 access token in\nthe `Authorization` header as a Bearer token. The provided\ntoken will be revoked as well. Afterwards, the user must\nauthorize this application again before they can use it.\n",
                 "tags": [
                     "User"
                 ]

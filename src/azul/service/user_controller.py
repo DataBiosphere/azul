@@ -277,22 +277,22 @@ class UserController(Controller):
             interactive=True,
             cors=True,
             spec={
-                'summary': 'Revoke all personal access tokens',
+                'summary': 'Revoke all tokens and authorizations',
                 'description': fd('''
-                    Revoke all personal access tokens (APATs) for the
-                    authenticated user. The user must provide a valid OAuth 2.0
-                    access token in the `Authorization` header as a Bearer
-                    token. Afterwards, none of the access tokens the user
-                    obtained from this application before the revocation can be
-                    used with this application, including the one passed to
-                    this endpoint. The user must authorize this application
-                    again.
+                    Invalidate all OAuth 2.0 access tokens and personal access
+                    tokens (APATs) for the authenticated user, as well as any
+                    OAuth 2.0 authorizations of this application by that user.
+                    The client must provide a valid OAuth 2.0 access token in
+                    the `Authorization` header as a Bearer token. The provided
+                    token will be revoked as well. Afterwards, the user must
+                    authorize this application again before they can use it.
                 '''),
                 'tags': ['User'],
                 'responses': {
                     '204': {
                         'description': fd('''
-                            All personal access tokens were revoked
+                            All access tokens, personal access tokens and
+                            authorizations were invalidated
                         ''')
                     },
                     '401': {
