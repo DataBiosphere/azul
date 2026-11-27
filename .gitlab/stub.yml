@@ -1,0 +1,7 @@
+{
+    "include": [
+        {
+            "local": ".gitlab/stand-alone.yml"
+        }
+    ]
+}
