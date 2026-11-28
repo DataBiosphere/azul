@@ -684,6 +684,16 @@ emit_tf({} if config.terraform_component != 'gitlab' else {
                     },
                     {
                         'actions': [
+                            'ssm:GetParameter',
+                            'ssm:PutParameter'
+                        ],
+                        'resources': [
+                            f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter'
+                            + config.live_instance_parameter_for('*')
+                        ]
+                    },
+                    {
+                        'actions': [
                             'states:*'
                         ],
                         'resources': [
