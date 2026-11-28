@@ -1,7 +1,7 @@
 .PHONY: all
-all: stand-alone.yml stub.yml
+all: stand-alone.yml blue-green.yml stub.yml
 
-stand-alone.yml: pipeline.yml.template.py FORCE
+stand-alone.yml blue-green.yml: pipeline.yml.template.py FORCE
 	python $< $@
 
 stub.yml: stub.yml.template.py FORCE

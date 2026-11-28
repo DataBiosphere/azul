@@ -1,7 +1,20 @@
 {
     "include": [
         {
-            "local": ".gitlab/stand-alone.yml"
+            "local": ".gitlab/blue-green.yml",
+            "rules": [
+                {
+                    "if": "$CI_COMMIT_BRANCH =~ /^(tempdev)[12]$/"
+                }
+            ]
+        },
+        {
+            "local": ".gitlab/stand-alone.yml",
+            "rules": [
+                {
+                    "if": "$CI_COMMIT_BRANCH !~ /^(tempdev)[12]$/"
+                }
+            ]
         }
     ]
 }
