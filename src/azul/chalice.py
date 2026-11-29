@@ -87,6 +87,7 @@ from azul.lib.types import (
     LambdaContext,
     MutableJSON,
     json_dict,
+    json_element_mappings,
     json_list,
     json_str,
     not_none,
@@ -155,8 +156,8 @@ class AzulChaliceApp(Chalice):
         self.loaded_dynamically = module_loaded_dynamically(globals)
         self.non_interactive_routes: set[tuple[str, str]] = set()
         assert 'paths' not in spec, R('The top-level spec must not define paths')
-        self._specs = self._add_contact_to_spec(spec)
-        self._specs['paths'] = {}
+        self._specs: JSON = self._add_contact_to_spec(spec)
+        self._paths: MutableJSON = {}
         # The `debug` arg controls whether tracebacks appear in error responses
         super().__init__(app_name, debug=config.debug > 1, configure_logs=False)
         # Middleware is invoked in order of registration
@@ -406,16 +407,17 @@ class AzulChaliceApp(Chalice):
         """
         used_tags = set(
             json_str(tag)
-            for path in json_dict(self._specs['paths']).values()
+            for path in self._paths.values()
             for method in json_dict(path).values() if isinstance(method, dict)
             for tag in json_list(method.get('tags', []))
         )
         assert 'servers' not in self._specs, R("The 'servers' entry is computed")
         return {
             **self._specs,
+            'paths': self._paths,
             'tags': [
-                tag for tag in json_list(self._specs.get('tags', []))
-                if json_dict(tag)['name'] in used_tags
+                tag for tag in json_element_mappings(self._specs.get('tags', []))
+                if tag['name'] in used_tags
             ],
             'servers': [{'url': str(self.base_url.add(path='/'))}]
         }
@@ -477,7 +479,7 @@ class AzulChaliceApp(Chalice):
         """
         Add a route's specifications to the specification object.
         """
-        paths = json_dict(self._specs['paths'])
+        paths = self._paths
         if path_spec is not None:
             assert path not in paths, R('Only specify path_spec once per route path')
             paths[path] = copy_json(path_spec)

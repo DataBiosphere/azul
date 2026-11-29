@@ -44,8 +44,8 @@ class TestAppSpecs(AzulUnitTestCase):
         spec = {'foo': 'bar'}
         app = self.app(spec)
         actual_spec = self._assert_info(app._specs)
-        self.assertEqual({'foo': 'bar', 'paths': {}}, actual_spec,
-                         "Confirm 'paths' is added")
+        self.assertEqual({'foo': 'bar'}, actual_spec)
+        self.assertEqual({}, app._paths)
         spec['new key'] = 'new value'
         self.assertNotIn('new key', app.spec(),
                          'Changing input object should not affect specs')
