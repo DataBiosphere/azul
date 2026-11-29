@@ -6,6 +6,9 @@ from furl import (
     furl,
 )
 
+from azul import (
+    config,
+)
 from azul.chalice import (
     AzulChaliceApp,
 )
@@ -34,21 +37,39 @@ def setUpModule():
 
 @patch('azul.chalice.AzulChaliceApp.base_url', furl('https://fake.url'))
 class TestAppSpecs(AzulUnitTestCase):
+    title = 'Testing'
 
     def app(self, spec):
-        return AzulChaliceApp(app_name='testing',
+        return AzulChaliceApp(app_name=config.qualified_resource_name('testing'),
                               globals={'__file__': '/app.py'},
-                              spec=spec)
+                              spec={'info': {'title': self.title}, **spec})
 
     def test_top_level_spec(self):
         spec = {'foo': 'bar'}
         app = self.app(spec)
-        actual_spec = self._assert_info(app._specs)
+        actual_spec = self._assert_info(app._specs, title=self.title)
         self.assertEqual({'foo': 'bar'}, actual_spec)
         self.assertEqual({}, app._paths)
         spec['new key'] = 'new value'
         self.assertNotIn('new key', app.spec(),
                          'Changing input object should not affect specs')
+
+    def test_title(self):
+        app = self.app({})
+        instance, alias = config.deployment_stage, 'alias'
+        canonical = config.lambda_endpoint('testing')
+        for url, stage in [
+            (canonical, instance),
+            (furl('https://testing.alias.url'), alias)
+        ]:
+            with self.subTest(url=url):
+                with (
+                    patch('azul.chalice.AzulChaliceApp.base_url', url),
+                    patch.object(type(config), 'effective_stage', alias)
+                ):
+                    title = app.spec()['info']['title']
+                app_name = config.qualified_resource_name('testing', stage=stage)
+                self.assertEqual(f'{self.title} ({app_name})', title)
 
     def test_already_annotated_top_level_spec(self):
         with self.assertRaises(AssertionError):
@@ -67,7 +88,7 @@ class TestAppSpecs(AzulUnitTestCase):
             'tags': [],
             'servers': [{'url': 'https://fake.url/'}]
         }
-        actual_spec = self._assert_default_spec(self._assert_info(app.spec()))
+        actual_spec = self._assert_default_spec(self._assert_info(app.spec(), title=self._expected_title))
         self.assertEqual(expected, actual_spec)
 
     def test_just_spec(self):
@@ -89,7 +110,7 @@ class TestAppSpecs(AzulUnitTestCase):
             'servers': [{'url': 'https://fake.url/'}]
         }
 
-        actual_spec = self._assert_default_spec(self._assert_info(app.spec()))
+        actual_spec = self._assert_default_spec(self._assert_info(app.spec(), title=self._expected_title))
         self.assertEqual(expected_spec, actual_spec)
 
     def _assert_default_spec(self, actual_spec: JSON) -> JSON:
@@ -113,11 +134,18 @@ class TestAppSpecs(AzulUnitTestCase):
                     self.assertEqual(({}, {}), (response, responses))
         return actual_spec
 
-    def _assert_info(self, actual_spec: JSON) -> JSON:
+    @property
+    def _expected_title(self) -> str:
+        # The patched `base_url` isn't the canonical host name of the app, so
+        # the title names the app of the alias, if there is one
+        app_name = config.qualified_resource_name('testing', stage=config.effective_stage)
+        return f'{self.title} ({app_name})'
+
+    def _assert_info(self, actual_spec: JSON, **expected_info: str) -> JSON:
         actual_spec = copy_json(actual_spec)
         info = actual_spec.pop('info')
         self.assertIn('Contact us', info.pop('description'))
-        self.assertEqual({}, info)
+        self.assertEqual(expected_info, info)
         return actual_spec
 
     def test_fully_annotated_override(self):
@@ -167,7 +195,7 @@ class TestAppSpecs(AzulUnitTestCase):
             'tags': [],
             'servers': [{'url': 'https://fake.url/'}]
         }
-        actual_spec = self._assert_default_spec(self._assert_info(app.spec()))
+        actual_spec = self._assert_default_spec(self._assert_info(app.spec(), title=self._expected_title))
         self.assertEqual(expected_specs, actual_spec)
 
     def test_duplicate_specs(self):

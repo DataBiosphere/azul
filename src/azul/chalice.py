@@ -89,6 +89,7 @@ from azul.lib.types import (
     json_dict,
     json_element_mappings,
     json_list,
+    json_mapping,
     json_str,
     not_none,
 )
@@ -412,8 +413,13 @@ class AzulChaliceApp(Chalice):
             for tag in json_list(method.get('tags', []))
         )
         assert 'servers' not in self._specs, R("The 'servers' entry is computed")
+        info = json_mapping(self._specs['info'])
         return {
             **self._specs,
+            'info': {
+                **info,
+                'title': f'{json_str(info['title'])} ({self._effective_app_name})'
+            },
             'paths': self._paths,
             'tags': [
                 tag for tag in json_element_mappings(self._specs.get('tags', []))
@@ -421,6 +427,24 @@ class AzulChaliceApp(Chalice):
             ],
             'servers': [{'url': str(self.base_url.add(path='/'))}]
         }
+
+    @property
+    def _effective_app_name(self) -> str:
+        app_name = self.unqualified_app_name
+        if self.base_url.netloc == config.api_lambda_domain(app_name):
+            # If the page was requested via the canonical host name, use the
+            # canonical app name, so that it matches. This branch is taken if a
+            # stand-alone deployment is addressed through its only host name, or
+            # when an instance in a blue-green deployment is addressed through
+            # its own instance-specific host name.
+            return self.app_name
+        else:
+            # In all other cases, use the alias app name. Most prominently,
+            # this branch is taken when a live instance in a blue-green
+            # deployment is addressed through the alias host name. This branch
+            # is also taken during `make local`. Counter-intuitively, the alias
+            # app name in a stand-alone deployment is the canonical one.
+            return config.qualified_resource_name(app_name, stage=config.effective_stage)
 
     @property
     def self_url(self) -> mutable_furl:

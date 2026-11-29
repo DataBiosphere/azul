@@ -48,7 +48,7 @@ log = logging.getLogger(__name__)
 spec: JSON = {
     'openapi': '3.0.1',
     'info': {
-        'title': config.indexer_name,
+        'title': 'Azul Indexer REST API',
         # The version property should be updated in any PR connected to an issue
         # labeled `API`. Increment the major version for backwards incompatible
         # changes and reset the minor version to zero. Otherwise, increment only

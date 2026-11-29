@@ -57,7 +57,7 @@ log = logging.getLogger(__name__)
 spec: JSON = {
     'openapi': '3.0.1',
     'info': {
-        'title': config.service_name,
+        'title': 'Azul REST API',
         # The version property should be updated in any PR connected to an issue
         # labeled `API`. Increment the major version for backwards incompatible
         # changes and reset the minor version to zero. Otherwise, increment only
@@ -217,10 +217,11 @@ class ServiceApp(HealthApp):
 
     def _oauth2_spec(self) -> JSON:
         scopes = ('openid', 'email')
+        name = self._effective_app_name
         return {
             'components': {
                 'securitySchemes': {
-                    self.app_name: {
+                    name: {
                         'type': 'oauth2',
                         'flows': {
                             'authorizationCode': {
@@ -234,7 +235,7 @@ class ServiceApp(HealthApp):
             },
             'security': [
                 {},
-                {self.app_name: scopes}
+                {name: scopes}
             ]
         }
 
