@@ -102,11 +102,8 @@ emit_tf(None if config.deployment.is_alias else {
                             f'{app_name}cachehealth': {
                                 'name': config.qualified_resource_name(f'{app_name}cachehealth', suffix='.filter'),
                                 'pattern': '',
-                                'log_group_name': (
-                                    '/aws/lambda/'
-                                    + config.qualified_resource_name(app_name)
-                                    + f'-{app_name}cachehealth'
-                                ),
+                                'log_group_name': '${aws_cloudwatch_log_group.%s_%scachehealth_lambda.name}'
+                                                  % (app_name, app_name),
                                 'metric_transformation': {
                                     'name': config.qualified_resource_name(f'{app_name}cachehealth'),
                                     'namespace': 'LogMetrics',
