@@ -2691,7 +2691,16 @@ class OpenAPIIntegrationTest(IntegrationTestCase):
                 validate(spec)
 
 
-class AzulChaliceLocalIntegrationTest(IntegrationTestCase):
+# The tests below query the integration test catalog, whose indices don't exist
+# until `IndexingIntegrationTest` creates them, for example in a new OpenSearch
+# domain. As a workaround, the name of this class sorts after that of
+# `IndexingIntegrationTest`, since unittest runs the test classes of a module in
+# alphabetical order.
+#
+# FIXME: Remove the naming sensitivity
+#        https://github.com/DataBiosphere/azul/issues/3520
+#
+class LocalChaliceIntegrationTest(IntegrationTestCase):
     url: ClassVar[furl]
     server: ClassVar[LocalDevServer]
     server_thread: ClassVar[threading.Thread]
