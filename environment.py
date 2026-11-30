@@ -964,6 +964,8 @@ def env() -> Mapping[str, str | None]:
             'develop': ['dev', 'sandbox', 'anvildev', 'anvilbox', 'tempdev', 'tempdev1', 'tempdev2'],
             'prod': ['prod'],
             'anvilprod': ['anvilprod', 'hammerbox'],
+            'anvilprod1': ['anvilprod1', 'anvilprod', 'hammerbox'],
+            'anvilprod2': ['anvilprod2', 'anvilprod', 'hammerbox'],
             'tempdev1': ['tempdev1', 'tempdev', 'tempdev2'],
             'tempdev2': ['tempdev2', 'tempdev', 'tempdev1'],
             '': ['tempdev', 'tempdev1', 'tempdev2']
