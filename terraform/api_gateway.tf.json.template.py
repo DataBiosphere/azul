@@ -1256,17 +1256,29 @@ alias_tf_config = lambda: {  # noqa: E731
     ],
     # A deployment migrated into blue-green mode inherits the base path
     # mappings from its legacy instance, by which time they point at the
-    # API of an instance. Forget them without destroying them.
+    # API of an instance. Forget them without destroying them. The same goes
+    # for the notification configuration of the logs bucket, which by then
+    # points at the log forwarders of an instance.
     #
     'removed': [
-        {
-            'from': f'aws_api_gateway_base_path_mapping.{app.name}_{i}',
-            'lifecycle': {
-                'destroy': False
+        *(
+            {
+                'from': f'aws_api_gateway_base_path_mapping.{app.name}_{i}',
+                'lifecycle': {
+                    'destroy': False
+                }
             }
-        }
-        for app in apps
-        for i, domain in enumerate(app.domains)
+            for app in apps
+            for i, domain in enumerate(app.domains)
+        ),
+        *iif(config.enable_log_forwarding, [
+            {
+                'from': f'aws_s3_bucket_notification.{chalice.logs_bucket_notification}',
+                'lifecycle': {
+                    'destroy': False
+                }
+            }
+        ])
     ]
 }
 

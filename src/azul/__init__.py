@@ -813,8 +813,10 @@ class Config:
         # logs from every deployment in that account. We expect this to be more
         # efficient than having one forwarder per deployment because logs are
         # delivered very frequently so each log forwarder Lambda will be
-        # constantly active.
-        return self.deployment_stage == self.main_deployment_stage
+        # constantly active. In blue-green mode, both instances of the main
+        # deployment forward the logs, the one deployed most recently receiving
+        # them (see docs/blue-green-mode.md).
+        return self.effective_stage == self.main_deployment_stage
 
     @property
     def enable_verbatim_relations(self) -> bool:
