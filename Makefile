@@ -161,6 +161,10 @@ reindex_args = --delete --index --purge
 reindex: check_aws check_python check_branch
 	python scripts/reindex.py ${reindex_args}
 
+.PHONY: wait_ready
+wait_ready: check_python
+	python scripts/manage_deployment.py wait_ready
+
 .PHONY: go_live
 go_live: check_aws check_python check_branch
 	python scripts/manage_deployment.py go_live

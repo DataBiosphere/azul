@@ -259,7 +259,8 @@ def pipeline(blue_green: bool) -> JSON:
             ],
             'script': [
                 'make auto_deploy',
-                'make create'
+                'make create',
+                'make wait_ready'
             ],
             'artifacts': {
                 'paths': [

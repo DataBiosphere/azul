@@ -10,6 +10,11 @@ these subcommands checks its precondition before making any change.
 The `detach` and `attach` subcommands are run by Terraform, before and after it
 replaces a stage of the instance's API. If the instance is live, they remove
 the floating base path mappings that point at the stage, and recreate them.
+
+The `wait_ready` subcommand works for any deployment, in either mode. It
+waits until the deployment answers requests at its own custom domain names.
+Right after a base path mapping is created, or its stage replaced, such
+requests fail for a while.
 """
 import argparse
 from collections.abc import (
@@ -75,15 +80,78 @@ class PreconditionFailed(Exception):
     pass
 
 
-class BlueGreen(HasCachedHttpClient):
+class Probe(HasCachedHttpClient):
 
     def __init__(self):
+        self.stage = config.deployment_stage
+
+    #: The number of seconds between two rounds of requests. With two apps,
+    #: this keeps the requests well below the WAF's rate limit of 1,000
+    #: requests per IP in five minutes.
+    #:
+    poll_interval = 2
+
+    #: The number of consecutive rounds in which every response must come from
+    #: the deployment. While a base path mapping propagates, a request may fail,
+    #: or be answered by the API that the mapping pointed at previously.
+    #:
+    required_rounds = 15
+
+    def wait_ready(self, timeout: float):
+        """
+        Wait until the deployment answers at its own custom domain names.
+        """
+        urls = [
+            f'https://{domain}/health/basic'
+            for app_name in app_names
+            for domain in [
+                config.api_lambda_domain(app_name),
+                *config.api_lambda_domain_aliases(app_name)
+            ]
+        ]
+        self._await(urls, timeout)
+        log.info('The deployment %r answers at %r', self.stage, urls)
+
+    def _await(self, urls: list[str], timeout: float):
+        """
+        Wait until the deployment consistently answers requests to the given
+        URLs.
+        """
+        deadline = time.time() + timeout
+        rounds = 0
+        while rounds < self.required_rounds:
+            assert time.time() < deadline, R(
+                'Timed out waiting for the deployment to answer', self.stage, urls)
+            answers = {url: self._answer(url) for url in urls}
+            if all(answer == self.stage for answer in answers.values()):
+                rounds += 1
+            else:
+                if rounds:
+                    log.info('Answers reverted after %i rounds: %r', rounds, answers)
+                rounds = 0
+            time.sleep(self.poll_interval)
+
+    def _answer(self, url: str) -> str | None:
+        """
+        The name of the deployment that answered a request to the given URL, or
+        `None` if the request failed.
+        """
+        response = self._http_client.request('GET', url)
+        if response.status == 200:
+            return response.headers.get('X-Azul-Deployment')
+        else:
+            return None
+
+
+class BlueGreen(Probe):
+
+    def __init__(self):
+        super().__init__()
         deployment = config.deployment
         alias = deployment.alias
         assert alias is not None, R(
             'The selected deployment is not an instance in blue-green mode',
             deployment.name)
-        self.stage = config.deployment_stage
         self.number = int(self.stage.removeprefix(alias.name))
         self.alias_config = alias.config
 
@@ -158,18 +226,6 @@ class BlueGreen(HasCachedHttpClient):
                 ]
             )
 
-    #: The number of seconds between two rounds of requests to the floating
-    #: names. With two apps, this keeps the requests well below the WAF's rate
-    #: limit of 1,000 requests per IP in five minutes.
-    #:
-    poll_interval = 2
-
-    #: The number of consecutive rounds in which every response must come from
-    #: the instance before the switch is considered complete. While the switch
-    #: propagates, either API may answer a given request.
-    #:
-    required_rounds = 15
-
     def _await_switch(self, timeout: float):
         """
         Wait until the aliases point at the instance.
@@ -179,32 +235,8 @@ class BlueGreen(HasCachedHttpClient):
             for app_name in app_names
             for domain in self._floating_domains(app_name)
         ]
-        deadline = time.time() + timeout
-        rounds = 0
-        while rounds < self.required_rounds:
-            assert time.time() < deadline, R(
-                'Timed out waiting for the floating names to lead to the instance',
-                self.stage)
-            answers = {url: self._answer(url) for url in urls}
-            if all(answer == self.stage for answer in answers.values()):
-                rounds += 1
-            else:
-                if rounds:
-                    log.info('Answers reverted after %i rounds: %r', rounds, answers)
-                rounds = 0
-            time.sleep(self.poll_interval)
+        self._await(urls, timeout)
         log.info('The floating names lead to %r', self.stage)
-
-    def _answer(self, url: str) -> str | None:
-        """
-        The name of the deployment that answered a request to the given URL, or
-        `None` if the request failed.
-        """
-        response = self._http_client.request('GET', url)
-        if response.status == 200:
-            return response.headers.get('X-Azul-Deployment')
-        else:
-            return None
 
     def detach(self, app_name: str, api_id: str, stage: str):
         """
@@ -355,18 +387,30 @@ def main(argv: list[str]):
         subparser.add_argument('--app', required=True, choices=app_names)
         subparser.add_argument('--rest-api-id', required=True)
         subparser.add_argument('--stage', required=True)
+    wait_ready = subparsers.add_parser('wait_ready',
+                                       help='Wait until the selected '
+                                            'deployment answers at its '
+                                            'own custom domain names')
+    wait_ready.add_argument('--timeout',
+                            type=float,
+                            default=5 * 60,
+                            help='The number of seconds to wait for '
+                                 'the deployment to answer')
     args = parser.parse_args(argv)
-    blue_green = BlueGreen()
-    if args.command == 'go_live':
-        blue_green.go_live(args.timeout)
-    elif args.command == 'rest':
-        blue_green.rest()
-    elif args.command == 'detach':
-        blue_green.detach(args.app, args.rest_api_id, args.stage)
-    elif args.command == 'attach':
-        blue_green.attach(args.app, args.rest_api_id, args.stage)
+    if args.command == 'wait_ready':
+        Probe().wait_ready(args.timeout)
     else:
-        assert False, args.command
+        blue_green = BlueGreen()
+        if args.command == 'go_live':
+            blue_green.go_live(args.timeout)
+        elif args.command == 'rest':
+            blue_green.rest()
+        elif args.command == 'detach':
+            blue_green.detach(args.app, args.rest_api_id, args.stage)
+        elif args.command == 'attach':
+            blue_green.attach(args.app, args.rest_api_id, args.stage)
+        else:
+            assert False, args.command
 
 
 if __name__ == '__main__':
