@@ -26,6 +26,7 @@ from typing import (
     cast,
 )
 
+import attrs
 from furl import (
     furl,
 )
@@ -165,6 +166,14 @@ custom_images = {
 }
 
 
+@attrs.frozen
+class T:
+    """
+    The target branch of a PR.
+    """
+    branch: str
+
+
 class K(Enum):
     """
     The kinds of pull requests this script emits templates for, along with their
@@ -177,7 +186,11 @@ class K(Enum):
     upgrade = auto()
 
     @property
-    def target_branch_by_path(self) -> dict[Path, str]:
+    def targets_by_path(self) -> dict[Path, T]:
+        """
+        Maps the path of each template of this type to the target of the PRs
+        that use it.
+        """
         result = {}
         for target_branch in self.target_branches:
             name = 'pull_request_template' if self is K.default else self.name
@@ -188,12 +201,12 @@ class K(Enum):
             if self is not K.default:
                 path = Path(dir) / path
             assert path not in result, (path, result)
-            result[path] = target_branch
+            result[path] = T(branch=target_branch)
         return result
 
     @property
     def files(self) -> AbstractSet[str]:
-        return OrderedSet(p.name for p in self.target_branch_by_path.keys())
+        return OrderedSet(p.name for p in self.targets_by_path.keys())
 
     @property
     def target_branches(self) -> AbstractSet[str]:
@@ -300,11 +313,11 @@ def main():
     path = Path(sys.argv[1])
     for k in K:
         try:
-            target_branch = k.target_branch_by_path[path]
+            t = k.targets_by_path[path]
         except KeyError:
             pass
         else:
-            emit(k, target_branch)
+            emit(k, t)
 
 
 @cache
@@ -332,14 +345,14 @@ def link(anchor: str, url: furl | str) -> str:
     return f'[{anchor}]({url})'
 
 
-def emit(k: K, target_branch: str):
+def emit(k: K, t: T):
     emit_checklist(
         [
             {
                 'type': 'comment',
                 'content': {
                     K.default: (
-                        f'This is the PR template for regular PRs against {bq(target_branch)}. '
+                        f'This is the PR template for regular PRs against {bq(t.branch)}. '
                         "Edit the URL in your browser's location bar, appending either " +
                         join_grammatically(
                             [f'`&template={f}`' for tt in K for f in tt.files if tt is not K.default],
@@ -348,10 +361,10 @@ def emit(k: K, target_branch: str):
                         ) +
                         ' to switch the template.'
                     ),
-                    K.backport: f'This is the PR template for backport PRs against {bq(target_branch)}.',
+                    K.backport: f'This is the PR template for backport PRs against {bq(t.branch)}.',
                     K.upgrade: 'This is the PR template for upgrading Azul dependencies.',
-                    K.hotfix: f'This is the PR template for hotfix PRs against {bq(target_branch)}.',
-                    K.promotion: f'This is the PR template for a promotion PR against {bq(target_branch)}.'
+                    K.hotfix: f'This is the PR template for hotfix PRs against {bq(t.branch)}.',
+                    K.promotion: f'This is the PR template for a promotion PR against {bq(t.branch)}.'
                 }[k]
             },
             {
@@ -381,14 +394,14 @@ def emit(k: K, target_branch: str):
             }),
             {
                 'type': 'cli',
-                'content': f'Target branch is `{target_branch}`'
+                'content': f'Target branch is `{t.branch}`'
             },
             {
                 'type': 'cli',
                 'content': 'Name of PR branch matches `' + {
                     K.default: 'issues/<GitHub handle of author>/<issue#>-<slug>',
-                    K.promotion: f'promotions/yyyy-mm-dd-{target_branch}',
-                    K.hotfix: f'hotfixes/<GitHub handle of author>/<issue#>-<slug>-{target_branch}',
+                    K.promotion: f'promotions/yyyy-mm-dd-{t.branch}',
+                    K.hotfix: f'hotfixes/<GitHub handle of author>/<issue#>-<slug>-{t.branch}',
                     K.upgrade: 'upgrades/yyyy-mm-dd',
                     K.backport: 'backports/<7-digit SHA1 of most recent backported commit>'
                 }[k] + '`'
@@ -424,8 +437,8 @@ def emit(k: K, target_branch: str):
                 'content': {
                     k.default: 'PR title matches<footnote title/> that of a linked issue',
                     k.promotion: f'PR title starts with title of linked issue '
-                                 f'followed by ` {target_branch}`',
-                    k.hotfix: f'PR title is `Hotfix {target_branch}: ` '
+                                 f'followed by ` {t.branch}`',
+                    k.hotfix: f'PR title is `Hotfix {t.branch}: ` '
                               f'followed by title of linked issue',
                     k.upgrade: 'PR title matches `Upgrade software dependencies yyyy-mm-dd`',
                     k.backport: 'PR title contains the 7-digit SHA1 of the backported commits'
@@ -440,7 +453,7 @@ def emit(k: K, target_branch: str):
                 'type': 'cli',
                 'content': (
                     'Propagated the ' +
-                    join_grammatically(list(map(bq, k.labels_to_promote_to_this_pr(target_branch)))) +
+                    join_grammatically(list(map(bq, k.labels_to_promote_to_this_pr(t.branch)))) +
                     ' labels and associated notes from the PRs included in this promotion'
                 ),
                 'alt': 'or none of the promoted PRs include any of these labels'
@@ -507,7 +520,7 @@ def emit(k: K, target_branch: str):
                         'content': f'This PR is labeled `reindex:{d}`',
                         'alt': f'or the changes introduced by it will not require reindexing of `{d}`'
                     }
-                    for d in k.affected_deployments(target_branch)
+                    for d in k.affected_deployments(t.branch)
                 ],
                 {
                     'type': 'cli',
@@ -515,17 +528,17 @@ def emit(k: K, target_branch: str):
                         'This PR is labeled `reindex:partial` and ' +
                         'its description documents the specific reindexing procedure for ' +
                         join_grammatically([
-                            f'`{d}`' for d in k.affected_deployments(target_branch)
+                            f'`{d}`' for d in k.affected_deployments(t.branch)
                         ])
                     ),
                     'alt': (
                         'or requires a full reindex ' +
-                        iif(len(k.affected_deployments(target_branch)) == 1,
+                        iif(len(k.affected_deployments(t.branch)) == 1,
                             'or is not labeled',
                             'or carries none of the labels ') +
                         join_grammatically([
                             f'`reindex:{d}`'
-                            for d in k.affected_deployments(target_branch)
+                            for d in k.affected_deployments(t.branch)
                         ])
                     )
                 },
@@ -540,7 +553,7 @@ def emit(k: K, target_branch: str):
                         'content': f'This PR is labeled `mirror:{d}`',
                         'alt': f'or the changes introduced by it will not require mirroring of `{d}`'
                     }
-                    for d in k.affected_deployments(target_branch)
+                    for d in k.affected_deployments(t.branch)
                 ],
                 {
                     'type': 'cli',
@@ -548,17 +561,17 @@ def emit(k: K, target_branch: str):
                         'This PR is labeled `mirror:partial` and ' +
                         'its description documents the specific mirroring procedure for ' +
                         join_grammatically([
-                            f'`{d}`' for d in k.affected_deployments(target_branch)
+                            f'`{d}`' for d in k.affected_deployments(t.branch)
                         ])
                     ),
                     'alt': (
                         'or requires a full mirroring ' +
-                        iif(len(k.affected_deployments(target_branch)) == 1,
+                        iif(len(k.affected_deployments(t.branch)) == 1,
                             'or is not labeled',
                             'or carries none of the labels ') +
                         join_grammatically([
                             f'`mirror:{d}`'
-                            for d in k.affected_deployments(target_branch)
+                            for d in k.affected_deployments(t.branch)
                         ])
                     )
                 },
@@ -591,7 +604,7 @@ def emit(k: K, target_branch: str):
                     'label': 'F',
                     'content': 'Author (upgrading deployments)'
                 },
-                *iif(target_branch == 'develop', [
+                *iif(t.branch == 'develop', [
                     {
                         'type': 'cli',
                         'content': 'Ran `make docker_images.json` and committed the resulting changes',
@@ -702,12 +715,12 @@ def emit(k: K, target_branch: str):
                 'type': 'cli',
                 'content': iif(k in (K.backport, K.promotion),
                                (
-                                   f'PR branch is up to date (if not, merge `{target_branch}` '
+                                   f'PR branch is up to date (if not, merge `{t.branch}` '
                                    f'into PR branch to integrate upstream changes)'
                                ),
-                               f'Rebased PR branch on `{target_branch}`, squashed fixups from prior reviews')
+                               f'Rebased PR branch on `{t.branch}`, squashed fixups from prior reviews')
             },
-            *iif(target_branch == 'develop' or k is K.hotfix, [
+            *iif(t.branch == 'develop' or k is K.hotfix, [
                 {
                     'type': 'cli',
                     'content': 'Ran `make requirements_update`',
@@ -807,7 +820,7 @@ def emit(k: K, target_branch: str):
                 'type': 'cli',
                 'content': (
                     'Decided if PR can be labeled `no sandbox`'
-                    if k.has_sandbox_for(target_branch) else
+                    if k.has_sandbox_for(t.branch) else
                     'Labeled PR as `no sandbox`'
                 )
             }),
@@ -853,7 +866,7 @@ def emit(k: K, target_branch: str):
             ]),
             iif(k not in (K.promotion, K.backport), {
                 'type': 'cli',
-                'content': f'Squashed PR branch and rebased onto `{target_branch}`'
+                'content': f'Squashed PR branch and rebased onto `{t.branch}`'
             }),
             iif(k is not K.promotion, {
                 'type': 'cli',
@@ -875,8 +888,8 @@ def emit(k: K, target_branch: str):
                             'type': 'cli',
                             'content': 'Ran ' + bq(
                                 f'_select {d}.shared && '
-                                f'CI_COMMIT_REF_NAME={target_branch} '
-                                f'make -C terraform/shared {k.shared_deploy_target(target_branch)}'
+                                f'CI_COMMIT_REF_NAME={t.branch} '
+                                f'make -C terraform/shared {k.shared_deploy_target(t.branch)}'
                             ),
                             'alt': 'or this PR is not labeled `deploy:shared`'
                         },
@@ -893,13 +906,13 @@ def emit(k: K, target_branch: str):
                             'type': 'cli',
                             'content': 'Ran ' + bq(
                                 f'_select {d}.gitlab && '
-                                f'CI_COMMIT_REF_NAME={target_branch} '
+                                f'CI_COMMIT_REF_NAME={t.branch} '
                                 f'make -C terraform/gitlab apply'
                             ) + '(an error from _login_docker_gitlab is benign if the instance was stopped for backup)',
                             'alt': 'or this PR is not labeled `deploy:gitlab`'
                         }
                     ]
-                    for d in k.target_deployments(target_branch)
+                    for d in k.target_deployments(t.branch)
                 ]),
                 {
                     'type': 'cli',
@@ -924,7 +937,7 @@ def emit(k: K, target_branch: str):
                                    f'/admin/background_migrations) are complete',
                         'alt': 'or this PR is not labeled `deploy:gitlab`'
                     }
-                    for d in k.target_deployments(target_branch)
+                    for d in k.target_deployments(t.branch)
                 ],
                 {
                     'type': 'cli',
@@ -946,10 +959,10 @@ def emit(k: K, target_branch: str):
                         ),
                         'alt': 'or this PR is not labeled `deploy:runner`'
                     }
-                    for d in k.target_deployments(target_branch)
+                    for d in k.target_deployments(t.branch)
                 ]
             ]),
-            *iif(k.has_sandbox_for(target_branch), [
+            *iif(k.has_sandbox_for(t.branch), [
                 {
                     'type': 'h2',
                     'label': 'Q',
@@ -1024,7 +1037,7 @@ def emit(k: K, target_branch: str):
                         },
                     ])
                 ]
-                for i, (d, s) in enumerate(k.target_deployments(target_branch).items())
+                for i, (d, s) in enumerate(k.target_deployments(t.branch).items())
                 if s is not None
             )),
             {
@@ -1068,9 +1081,9 @@ def emit(k: K, target_branch: str):
             {
                 'type': 'cli',
                 'content': f'Status of PR is '
-                           f'*Merged {'lower' if target_branch == 'develop' else 'stable'}*'
+                           f'*Merged {'lower' if t.branch == 'develop' else 'stable'}*'
             },
-            iif(target_branch == 'develop' and k is not K.backport, {
+            iif(t.branch == 'develop' and k is not K.backport, {
                 'type': 'cli',
                 'content': 'Status of blocked issues is *Triage*',
                 'alt': f'or no issues are blocked on the linked {k.issues}'
@@ -1085,7 +1098,7 @@ def emit(k: K, target_branch: str):
                     'type': 'cli',
                     'content': f'Pushed merge commit to GitLab `{d}`'
                 }
-                for d in k.target_deployments(target_branch)
+                for d in k.target_deployments(t.branch)
             ],
             *flatten(
                 [
@@ -1098,7 +1111,7 @@ def emit(k: K, target_branch: str):
                         'content': f'Reviewed build logs for anomalies on GitLab `{d}`'
                     }
                 ]
-                for d, s in k.target_deployments(target_branch).items()
+                for d, s in k.target_deployments(t.branch).items()
             ),
             *iif(k not in (K.hotfix, K.backport), [
                 *[
@@ -1108,9 +1121,9 @@ def emit(k: K, target_branch: str):
                         'alt': f'or this PR is not labeled `upgrade`, '
                                f'or upgrade instructions do not apply to `{d}`'
                     }
-                    for d in k.target_deployments(target_branch)
+                    for d in k.target_deployments(t.branch)
                 ],
-                iif(target_branch == 'develop', {
+                iif(t.branch == 'develop', {
                     'type': 'cli',
                     'content': 'Notified developers to apply upgrade instructions '
                                'from UPGRADING.rst to their personal deployments',
@@ -1118,7 +1131,7 @@ def emit(k: K, target_branch: str):
                            'or upgrade instructions do not apply to personal deployments'
                 })
             ]),
-            *iif(k.needs_shared_deploy and k.shared_deploy_is_two_phase(target_branch), [
+            *iif(k.needs_shared_deploy and k.shared_deploy_is_two_phase(t.branch), [
                 {
                     'type': 'cli',
                     'content': 'Ran ' + bq(
@@ -1127,7 +1140,7 @@ def emit(k: K, target_branch: str):
                     ),
                     'alt': 'or this PR is not labeled `deploy:shared`'
                 }
-                for d in k.target_deployments(target_branch)
+                for d in k.target_deployments(t.branch)
             ]),
             {
                 'type': 'cli',
@@ -1142,7 +1155,7 @@ def emit(k: K, target_branch: str):
                     'type': 'cli',
                     'content': f'Deleted PR branch from GitLab `{d}`'
                 }
-                for d, s in k.target_deployments(target_branch).items()
+                for d, s in k.target_deployments(t.branch).items()
                 if s is not None
             ),
             *(
@@ -1151,7 +1164,7 @@ def emit(k: K, target_branch: str):
                         'type': 'cli',
                         'content': f'Status of linked {k.issues} is ' + (
                             '*Lower*' + iif(k is not K.upgrade, ', or *Triage*, if PR is partial')
-                            if target_branch == 'develop' and k is not K.backport else
+                            if t.branch == 'develop' and k is not K.backport else
                             '*Stable*'
                         )
                     }
@@ -1212,7 +1225,7 @@ def emit(k: K, target_branch: str):
                             ]
                         ]
                     ]
-                    for d, s in k.target_deployments(target_branch).items()
+                    for d, s in k.target_deployments(t.branch).items()
                 )),
                 *[
                     {
@@ -1220,7 +1233,7 @@ def emit(k: K, target_branch: str):
                         'content': f'{action} in `{d}`, and it succeeded',
                         'alt': f'or this PR is not labeled `reindex:{d}`'
                     }
-                    for d, s in k.target_deployments(target_branch).items()
+                    for d, s in k.target_deployments(t.branch).items()
                     for action in [
                         *[
                             ' '.join([
@@ -1267,7 +1280,7 @@ def emit(k: K, target_branch: str):
                             ]
                         ]
                     ]
-                    for d, s in k.target_deployments(target_branch).items()
+                    for d, s in k.target_deployments(t.branch).items()
                 ))
             ]),
             {
@@ -1288,7 +1301,7 @@ def emit(k: K, target_branch: str):
                                'relevant<footnote relevant/> findings as a comment on the linked issue.'
                 }
             ]),
-            *iif(target_branch == 'develop' and k is not K.backport, [
+            *iif(t.branch == 'develop' and k is not K.backport, [
                 *[
                     {
                         'type': 'cli',
@@ -1296,15 +1309,15 @@ def emit(k: K, target_branch: str):
                             f'There is a promotion PR to `{d}` that includes these changes'
                         ),
                         'alt': 'or this PR carries none of the labels ' +
-                               join_grammatically(list(map(bq, k.labels_to_promote_from_this_pr(target_branch))),
+                               join_grammatically(list(map(bq, k.labels_to_promote_from_this_pr(t.branch))),
                                                   last_joiner=' or ')
-                    } for d in k.downstream_deployments(target_branch)
+                    } for d in k.downstream_deployments(t.branch)
                 ],
                 {
                     'type': 'cli',
                     'content': (
                         'Propagated the labels ' +
-                        join_grammatically(list(map(bq, k.labels_to_promote_from_this_pr(target_branch)))) +
+                        join_grammatically(list(map(bq, k.labels_to_promote_from_this_pr(t.branch)))) +
                         ' to any open promotion PRs'
                     ),
                     'alt': 'or this PR carries none of these labels, or is not included in an open promotion PR'
