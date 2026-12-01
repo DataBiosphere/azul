@@ -558,11 +558,15 @@ integration test catalog is named after the catalog it corresponds to, with an
     python scripts/reindex.py --delete --catalogs <name>
 
 Add a note to the PR naming those catalogs, and label the PR
-``reindex:partial`` together with the label for the deployment,
+``deindex:catalogs`` together with the label for the deployment,
 ``reindex:prod`` or ``reindex:anvilprod``. The note takes effect only under
 both labels: every template requires it under them (``C06`` in the default
 template, ``C02`` in the promotion ones) and gates the operator's deletion item
-(``T01``) on them. If the PR targets ``develop``, the labels and the note must
+(``T01``) on them. Without another modifier, such as ``reindex:sources``, the
+label ``deindex:catalogs`` also keeps the label for the deployment from calling
+for a full reindex. The templates for the blue-green procedure have no deletion
+item, because the instance that wakes for it doesn't index the deleted catalogs
+in the first place. If the PR targets ``develop``, the labels and the note must
 also reach the promotion PR that carries it to that stable deployment (``V01``
 in the default template, ``A11`` in the promotion ones).
 

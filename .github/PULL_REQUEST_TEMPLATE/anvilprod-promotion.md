@@ -20,13 +20,16 @@ Linked issue: #0000
 - [ ] `A08` Title of linked issue matches `Promotion yyyy-mm-dd`
 - [ ] `A09` PR title starts with title of linked issue followed by ` anvilprod`
 - [ ] `A10` PR title references the linked issue
-- [ ] `A11` Propagated the `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `backup:gitlab`, `reindex:partial`, `reindex:anvilprod`, `mirror:partial` and `mirror:anvilprod` labels and associated notes from the PRs included in this promotion <sub>or none of the promoted PRs include any of these labels</sub>
+- [ ] `A11` Propagated the `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `backup:gitlab`, `deindex:catalogs`, `deindex:sources`, `reindex:sources`, `reindex:catalogs`, `reindex:anvilprod`, `mirror:partial` and `mirror:anvilprod` labels and associated notes from the PRs included in this promotion <sub>or none of the promoted PRs include any of these labels</sub>
 
 
 ### Author (reindex)
 
 - [ ] `C01` This PR is labeled `reindex:anvilprod` <sub>or the changes introduced by it will not require reindexing of `anvilprod`</sub>
-- [ ] `C02` This PR is labeled `reindex:partial` and its description documents the specific reindexing procedure for `anvilprod` <sub>or requires a full reindex or is not labeled`reindex:anvilprod`</sub>
+- [ ] `C02` This PR is labeled `deindex:catalogs` and its description lists the catalogs to delete in `anvilprod` <sub>or this PR does not require that, or is not labeled `reindex:anvilprod`</sub>
+- [ ] `C03` This PR is labeled `deindex:sources` and its description lists the sources to deindex in `anvilprod` <sub>or this PR does not require that, or is not labeled `reindex:anvilprod`</sub>
+- [ ] `C04` This PR is labeled `reindex:sources` and its description lists the sources to index in `anvilprod` <sub>or this PR does not require that, or is not labeled `reindex:anvilprod`</sub>
+- [ ] `C05` This PR is labeled `reindex:catalogs` and its description lists the catalogs to index in `anvilprod` <sub>or this PR does not require that, or is not labeled `reindex:anvilprod`</sub>
 
 
 ### Author (mirror)
@@ -93,11 +96,11 @@ Linked issue: #0000
 - [ ] `Q03` Build passes in `hammerbox` deployment <sub>or PR is labeled `no sandbox`</sub>
 - [ ] `Q04` Reviewed build logs for anomalies in `hammerbox` deployment <sub>or PR is labeled `no sandbox`</sub>
 - [ ] `Q05` Applied upgrade instructions from UPGRADING.rst to `hammerbox` <sub>or this PR is not labeled `upgrade`, or upgrade instructions do not apply to `hammerbox`</sub>
-- [ ] `Q06` In `hammerbox`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `Q07` In `hammerbox`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `Q08` In `hammerbox`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `Q09` In `hammerbox`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `Q10` Started full reindex in `hammerbox` <sub>or this PR is not labeled `reindex:anvilprod` or it is labeled reindex:partial</sub>
+- [ ] `Q06` In `hammerbox`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `deindex:catalogs`</sub>
+- [ ] `Q07` In `hammerbox`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `deindex:sources`</sub>
+- [ ] `Q08` In `hammerbox`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `reindex:sources`</sub>
+- [ ] `Q09` In `hammerbox`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `reindex:catalogs`</sub>
+- [ ] `Q10` Started full reindex in `hammerbox` <sub>or this PR is not labeled `reindex:anvilprod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `Q11` Checked for failures in `hammerbox` <sub>or this PR is not labeled `reindex:anvilprod`</sub>
 - [ ] `Q12` Started mirroring in `hammerbox` <sub>or this PR is not labeled `mirror:anvilprod`</sub>
 - [ ] `Q13` Checked for failures in `hammerbox` <sub>or this PR is not labeled `mirror:anvilprod`</sub>
@@ -135,13 +138,13 @@ Promoted PRs in status *Done* do not need to be moved.
 
 ### Operator (reindex)
 
-- [ ] `T01` In `anvilprod`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `T02` In `anvilprod`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `T03` In `anvilprod`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `T04` In `anvilprod`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvilprod` label, or both</sub>
-- [ ] `T05` Started full reindex in `anvilprod` <sub>or this PR is not labeled `reindex:anvilprod` or it is labeled reindex:partial</sub>
-- [ ] `T06` Checked for, triaged and possibly requeued messages in both fail queues in `anvilprod` <sub>or this PR is not labeled `reindex:anvilprod` or it is labeled reindex:partial</sub>
-- [ ] `T07` Emptied fail queues in `anvilprod` <sub>or this PR is not labeled `reindex:anvilprod` or it is labeled reindex:partial</sub>
+- [ ] `T01` In `anvilprod`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `deindex:catalogs`</sub>
+- [ ] `T02` In `anvilprod`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `deindex:sources`</sub>
+- [ ] `T03` In `anvilprod`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `reindex:sources`</sub>
+- [ ] `T04` In `anvilprod`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvilprod` and `reindex:catalogs`</sub>
+- [ ] `T05` Started full reindex in `anvilprod` <sub>or this PR is not labeled `reindex:anvilprod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T06` Checked for, triaged and possibly requeued messages in both fail queues in `anvilprod` <sub>or this PR is not labeled `reindex:anvilprod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T07` Emptied fail queues in `anvilprod` <sub>or this PR is not labeled `reindex:anvilprod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `T08` Restarted the Data Browser pipeline for the [ucsc/anvil/anvilprod branch](https://gitlab.explore.anvilproject.org/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Fanvil%2Fanvilprod) on GitLab in `anvilprod`, and it succeeded <sub>or this PR is not labeled `reindex:anvilprod`</sub>
 - [ ] `T09` Restarted `deploy_browser` job in the GitLab pipeline for this PR in `anvilprod`, and it succeeded <sub>or this PR is not labeled `reindex:anvilprod`</sub>
 

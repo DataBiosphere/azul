@@ -58,16 +58,16 @@ Linked issues: #0000
 - [ ] `Q05` Build passes in `anvilbox` deployment <sub>or PR is labeled `no sandbox`</sub>
 - [ ] `Q06` Reviewed build logs for anomalies in `sandbox` deployment <sub>or PR is labeled `no sandbox`</sub>
 - [ ] `Q07` Reviewed build logs for anomalies in `anvilbox` deployment <sub>or PR is labeled `no sandbox`</sub>
-- [ ] `Q08` In `sandbox`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q09` In `anvilbox`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q10` In `sandbox`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q11` In `anvilbox`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q12` In `sandbox`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q13` In `anvilbox`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q14` In `sandbox`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q15` In `anvilbox`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q16` Started full reindex in `sandbox` <sub>or this PR is not labeled `reindex:dev` or it is labeled reindex:partial</sub>
-- [ ] `Q17` Started full reindex in `anvilbox` <sub>or this PR is not labeled `reindex:anvildev` or it is labeled reindex:partial</sub>
+- [ ] `Q08` In `sandbox`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `deindex:catalogs`</sub>
+- [ ] `Q09` In `anvilbox`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `deindex:catalogs`</sub>
+- [ ] `Q10` In `sandbox`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `deindex:sources`</sub>
+- [ ] `Q11` In `anvilbox`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `deindex:sources`</sub>
+- [ ] `Q12` In `sandbox`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `reindex:sources`</sub>
+- [ ] `Q13` In `anvilbox`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `reindex:sources`</sub>
+- [ ] `Q14` In `sandbox`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `reindex:catalogs`</sub>
+- [ ] `Q15` In `anvilbox`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `reindex:catalogs`</sub>
+- [ ] `Q16` Started full reindex in `sandbox` <sub>or this PR is not labeled `reindex:dev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `Q17` Started full reindex in `anvilbox` <sub>or this PR is not labeled `reindex:anvildev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `Q18` Checked for failures in `sandbox` <sub>or this PR is not labeled `reindex:dev`</sub>
 - [ ] `Q19` Checked for failures in `anvilbox` <sub>or this PR is not labeled `reindex:anvildev`</sub>
 - [ ] `Q20` Started mirroring in `sandbox` <sub>or this PR is not labeled `mirror:dev`</sub>

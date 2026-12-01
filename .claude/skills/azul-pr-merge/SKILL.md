@@ -95,15 +95,15 @@ Most checklist items carry an escape clause in `<sub>` tags, usually keyed to a
 label. The labels are the operator's contract, so check them — but check the
 diff too, because a missing label can be an oversight:
 
-| Item family                  | Gating label                        |
-|------------------------------|-------------------------------------|
-| `.shared` component deploy   | `deploy:shared`                     |
-| `.gitlab` component deploy   | `deploy:gitlab`                     |
-| Runner image deploy          | `deploy:runner`                     |
-| Sandbox build                | `sandbox` / `no sandbox`            |
-| Upgrade instructions         | `upgrade`                           |
-| Reindex families             | `reindex:partial`, `reindex:<depl>` |
-| Mirroring families           | `mirror:dev`, `mirror:anvildev`     |
+| Item family                | Gating label                                                                                   |
+|----------------------------|------------------------------------------------------------------------------------------------|
+| `.shared` component deploy | `deploy:shared`                                                                                |
+| `.gitlab` component deploy | `deploy:gitlab`                                                                                |
+| Runner image deploy        | `deploy:runner`                                                                                |
+| Sandbox build              | `sandbox` / `no sandbox`                                                                       |
+| Upgrade instructions       | `upgrade`                                                                                      |
+| Reindex families           | `reindex:<depl>`, `deindex:catalogs`, `deindex:sources`, `reindex:sources`, `reindex:catalogs` |
+| Mirroring families         | `mirror:dev`, `mirror:anvildev`                                                                |
 
 Two traps:
 
