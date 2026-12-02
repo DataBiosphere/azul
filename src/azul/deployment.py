@@ -817,6 +817,10 @@ class DeploymentPreconditionFailed(Exception):
 
 
 class DeploymentService(HasCachedHttpClient):
+    """
+    A service for managing stand-alone deployments.
+    """
+
     #: The number of seconds between two rounds of requests. With two apps,
     #: this keeps the requests well below the WAF's rate limit of 1,000
     #: requests per IP in five minutes.
@@ -880,6 +884,10 @@ class DeploymentService(HasCachedHttpClient):
 
 
 class BlueGreenDeploymentService(DeploymentService):
+    """
+    A service for managing blue-green and stand-alone deployments.
+    """
+
     #: API Gateway's name for the empty base path of a base path mapping
     #:
     _root_base_path = '(none)'
