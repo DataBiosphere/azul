@@ -814,10 +814,6 @@ def public_ip() -> IPv4Address:
     return IPv4Address(ip_address)
 
 
-class DeploymentPreconditionFailed(Exception):
-    pass
-
-
 class DeploymentService(HasCachedHttpClient):
     """
     A service for managing the selected deployment.
@@ -845,19 +841,14 @@ class DeploymentService(HasCachedHttpClient):
 
     def _check_instance(self) -> tuple[Deployment, int]:
         """
-        The alias and number of the selected deployment. Raises
-        DeploymentPreconditionFailed if it isn't an instance of a deployment
-        in blue-green mode.
+        The alias and number of the selected deployment, which must be an
+        instance of a deployment in blue-green mode.
         """
         deployment = config.deployment
         instance_info = deployment.instance_info
-        if instance_info is None:
-            raise DeploymentPreconditionFailed(
-                'Not an instance of a deployment in blue-green mode',
-                deployment.name
-            )
-        else:
-            return instance_info
+        assert instance_info is not None, R(
+            'Not an instance of a deployment in blue-green mode', deployment.name)
+        return instance_info
 
     def wait_ready(self, timeout: float):
         """
@@ -940,8 +931,7 @@ class DeploymentService(HasCachedHttpClient):
             response = self._http_client.request('GET', str(url))
             if response.status != 200:
                 problems.append(f'{str(url)!r} responded with status {response.status}')
-        if problems:
-            raise DeploymentPreconditionFailed('Refusing to go live', problems)
+        assert not problems, R('Refusing to go live', problems)
 
     def _index_problems(self) -> Iterable[str]:
         # These modules import this one
@@ -1118,11 +1108,8 @@ class DeploymentService(HasCachedHttpClient):
         )
 
     def _check_rest(self):
-        if self._is_live():
-            raise DeploymentPreconditionFailed(
-                'Refusing to rest the live instance',
-                config.live_instance_parameter
-            )
+        assert not self._is_live(), R(
+            'Refusing to rest the live instance', config.live_instance_parameter)
         api_ids = {self._rest_api_id(app_name) for app_name in config.app_names()}
         live_domains = []
         for app_name in config.app_names():
@@ -1133,11 +1120,8 @@ class DeploymentService(HasCachedHttpClient):
                     mapping = None
                 if mapping is not None and mapping[0] in api_ids:
                     live_domains.append(domain)
-        if live_domains:
-            raise DeploymentPreconditionFailed(
-                'Refusing to rest a live instance',
-                live_domains
-            )
+        assert not live_domains, R(
+            'Refusing to rest a live instance', live_domains)
 
     def _floating_domains(self, app_name: str) -> list[str]:
         """
