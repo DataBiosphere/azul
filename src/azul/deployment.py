@@ -899,8 +899,11 @@ class BlueGreenDeploymentService(DeploymentService):
         assert instance_info is not None, R(
             'The selected deployment is not an instance in blue-green mode',
             deployment.name)
-        alias, self.number = instance_info
-        self.alias_config = alias.config
+        self.alias, self.number = instance_info
+
+    @cached_property
+    def _alias_config(self) -> Config:
+        return self.alias.config
 
     def go_live(self, timeout: float):
         api_ids = {
@@ -1029,13 +1032,21 @@ class BlueGreenDeploymentService(DeploymentService):
             log.info('Instance %r is not live, leaving the floating mappings alone',
                      self.stage)
 
-    def _is_live(self) -> bool:
+    @property
+    def live_instance(self) -> str | None:
+        """
+        The name of the live instance, or ``None`` if no instance has been made
+        live yet.
+        """
         try:
             parameter = aws.ssm.get_parameter(Name=config.live_instance_parameter)
         except aws.ssm.exceptions.ParameterNotFound:
-            return False
+            return None
         else:
-            return int(parameter['Parameter']['Value']) == self.number
+            return self.alias.name + parameter['Parameter']['Value']
+
+    def _is_live(self) -> bool:
+        return self.live_instance == self.stage
 
     def rest(self):
         assert not config.share_opensearch_domain, R(
@@ -1080,7 +1091,7 @@ class BlueGreenDeploymentService(DeploymentService):
         the alias. During the migration of a deployment into blue-green mode,
         these are the domain names of the legacy instance.
         """
-        alias_config = self.alias_config
+        alias_config = self._alias_config
         return [
             alias_config.api_lambda_domain(app_name),
             *alias_config.api_lambda_domain_aliases(app_name)

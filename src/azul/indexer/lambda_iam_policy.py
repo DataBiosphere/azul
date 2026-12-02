@@ -177,7 +177,15 @@ policy = {
                 'ssm:GetParameter'
             ],
             'Resource': [
-                f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter/dcp/*'
+                f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter/dcp/*',
+                *(
+                    [
+                        f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter'
+                        + config.live_instance_parameter
+                    ]
+                    if config.deployment.is_instance else
+                    []
+                )
             ]
         },
         *(

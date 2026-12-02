@@ -2204,6 +2204,18 @@ class TestIndexResponse(IndexResponseTestCase):
                     }
                     self.assertEqual(expected_json, response.json()['git'])
 
+    def test_deployment(self):
+        url = self.base_url.set(path='/deployment')
+        response = self._http_client.request('GET', str(url))
+        raise_on_status(response)
+        expected_json = {
+            'deployment_stage': config.deployment_stage,
+            'blue_green_mode': config.deployment.blue_green_mode,
+            'effective_stage': config.deployment_stage,
+            'live_instance': None
+        }
+        self.assertEqual(expected_json, response.json())
+
 
 class TestFileTypeSummaries(IndexResponseTestCase):
 

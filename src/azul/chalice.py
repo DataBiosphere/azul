@@ -60,6 +60,9 @@ from azul.auth import (
 from azul.csp import (
     CSP,
 )
+from azul.deployment import (
+    BlueGreenDeploymentService,
+)
 from azul.http import (
     parse_header,
     redact_header,
@@ -940,6 +943,54 @@ class AzulChaliceApp(Chalice):
         def version():
             return {
                 'git': config.git_status
+            }
+
+        @self.route(
+            '/deployment',
+            methods=['GET'],
+            cors=True,
+            spec={
+                'summary': 'Describe the deployment that answered the request',
+                'tags': ['Auxiliary'],
+                'responses': {
+                    '200': {
+                        'description': format_and_dedent('''
+                            Deployment endpoint is reachable. The
+                            `deployment_stage` property names the deployment
+                            that answered the request. The `blue_green_mode`
+                            property is `true` if that deployment is an
+                            instance of a deployment in blue-green mode, in
+                            which case the `effective_stage` property names
+                            that deployment. Otherwise, `effective_stage` is
+                            the same as `deployment_stage`. The
+                            `live_instance` property names the live instance of
+                            the deployment in blue-green mode, and is `null` if
+                            no instance has been made live yet, or if the
+                            deployment that answered the request is not an
+                            instance.
+                        '''),
+                        **responses.json_content(
+                            schema.object(
+                                deployment_stage=str,
+                                blue_green_mode=bool,
+                                effective_stage=str,
+                                live_instance=schema.nullable(str)
+                            )
+                        )
+                    }
+                }
+            }
+        )
+        def deployment():
+            return {
+                'deployment_stage': config.deployment_stage,
+                'blue_green_mode': config.deployment.blue_green_mode,
+                'effective_stage': config.effective_stage,
+                'live_instance': (
+                    BlueGreenDeploymentService().live_instance
+                    if config.deployment.is_instance else
+                    None
+                )
             }
 
         @self.route(
