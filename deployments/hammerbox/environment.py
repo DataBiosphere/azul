@@ -1734,7 +1734,6 @@ def env() -> Mapping[str, str | None]:
                                                     repository=dict(name='tdr_anvil')),
                                        sources=condense(sources))
             for atlas, catalog, sources, mirror_limit, it_mirror_limit in [
-                ('anvil', 'anvil15', anvil15_sources, int(1.5 * 1024 ** 3), int(1.5 * 1024 ** 3)),
                 ('anvil', 'anvil16', anvil16_sources, int(1.5 * 1024 ** 3), int(1.5 * 1024 ** 3)),
             ]
             for suffix, is_it in [
@@ -1792,4 +1791,9 @@ def env() -> Mapping[str, str | None]:
         'AZUL_ENABLE_VERBATIM_RELATIONS': '0',
 
         'AZUL_ENABLE_MIRRORING': '1',
+
+        'AZUL_REGISTERED_ACCESS_LIMITED_TO': ' '.join([
+            '#105096702580025601450',  # the system administrator
+            '#116910437014536760459',  # the system administrator's personal account
+        ]),
     }

@@ -280,7 +280,7 @@ def env() -> Mapping[str, str | None]:
         # redeployed, and that the executor image is built and pushed (see
         # terraform/gitlab/runner/Dockerfile for how).
         #
-        'azul_docker_version': '29.9.2',
+        'azul_docker_version': '29.10.1',
 
         # The version of Python used throughout the system. Do not modify this
         # variable directly. It is derived from `requires-python` in
@@ -301,7 +301,7 @@ def env() -> Mapping[str, str | None]:
         # terraform_checksums` and `make -C terraform update_schema`, and commit
         # the resulting changes.
         #
-        'azul_terraform_version': '1.17.1',
+        'azul_terraform_version': '1.17.2',
 
         # The version of the AWS CLI v2 used throughout the system.
         #
@@ -315,7 +315,7 @@ def env() -> Mapping[str, str | None]:
         # After modifying this variable, run `make environment.boot` and commit
         # the resulting changes.
         #
-        'azul_awscli_version': '2.39.1',
+        'azul_awscli_version': '2.42.4',
 
         # The version of the GitHub CLI used in the `github_schedule` GitLab CI
         # job to create GitHub issues from the templates.
@@ -330,7 +330,7 @@ def env() -> Mapping[str, str | None]:
         # After modifying this variable, run `make environment.boot` and
         # `make gh_checksums`, and commit the resulting changes.
         #
-        'azul_ghcli_version': '2.103.3',
+        'azul_ghcli_version': '2.106.0',
 
         # The version of uv used to create the virtual environment and to
         # install dependencies into it. Do not modify this variable directly. It
@@ -374,32 +374,32 @@ def env() -> Mapping[str, str | None]:
                 'url': 'https://hub.docker.com/_/python',
             },
             'pycharm': {
-                'ref': 'docker.io/ucscgi/azul-pycharm:2025.3.6.1-91',
+                'ref': 'docker.io/ucscgi/azul-pycharm:2025.3.6.2-93',
                 'url': 'https://hub.docker.com/repository/docker/ucscgi/azul-pycharm',
                 'is_custom': True
             },
             'opensearch': {
-                'ref': 'docker.io/opensearchproject/opensearch:2.19.7',
+                'ref': 'docker.io/opensearchproject/opensearch:2.19.8',
                 'url': 'https://hub.docker.com/r/opensearchproject/opensearch',
                 'is_custom': False
             },
             'bigquery_emulator': {
-                'ref': 'docker.io/ucscgi/azul-bigquery-emulator:0.4.4-73',
+                'ref': 'docker.io/ucscgi/azul-bigquery-emulator:0.4.4-75',
                 'url': 'https://hub.docker.com/repository/docker/ucscgi/azul-bigquery-emulator',
                 'is_custom': True
             },
             # Updating any of the four images below additionally requires
             # redeploying the `gitlab` TF component.
             'clamav': {
-                'ref': 'docker.io/clamav/clamav:1.5.4',
+                'ref': 'docker.io/clamav/clamav:1.5.5',
                 'url': 'https://hub.docker.com/r/clamav/clamav'
             },
             'gitlab': {
-                'ref': 'docker.io/gitlab/gitlab-ce:19.5.3-ce.0',
+                'ref': 'docker.io/gitlab/gitlab-ce:19.6.2-ce.0',
                 'url': 'https://hub.docker.com/r/gitlab/gitlab-ce'
             },
             'gitlab_runner': {
-                'ref': 'docker.io/gitlab/gitlab-runner:ubuntu-v19.5.2',
+                'ref': 'docker.io/gitlab/gitlab-runner:ubuntu-v19.6.1',
                 'url': 'https://hub.docker.com/r/gitlab/gitlab-runner'
             },
             'dind': {
@@ -877,10 +877,35 @@ def env() -> Mapping[str, str | None]:
         #
         'AZUL_TDR_REQUESTER_PAYS_PROJECT': None,
 
-        # OAuth2 Client ID to be used for authenticating users. See section
-        # 3.2 of the README
+        # The ID of the deployment's Google OAuth 2.0 client. Users authorize
+        # this client to act on their behalf, via the Swagger UI or the
+        # `/user/authorize` endpoint, and the service only accepts user access
+        # tokens issued to it. Every deployment must set this variable. See
+        # section 3.2.2 of the README for how to create the client.
         #
         'AZUL_GOOGLE_OAUTH2_CLIENT_ID': None,
+
+        # The time interval, measured in seconds after the user last logged in,
+        # during which a user agent may obtain freshly minted access tokens via
+        # the `/user/reauthorize` endpoint, and during which the user's personal
+        # access tokens (APATs) can be used. Login is done via the Swagger UI's
+        # "Authorize" button or the `/user/authorize` endpoint. Once the
+        # specified time interval has passed, the user must log in again. The
+        # default is 12 hours.
+        #
+        'AZUL_REAUTHORIZATION_LIMIT': '43200',
+
+        # A whitespace-separated list of the identities of the users that may be
+        # able to use registered access in this deployment. An identity is the
+        # issuer and subject of the user's ID token, joined by `#`, with the
+        # issuer omitted if it is Google, e.g., `#123456789012345678`. If unset,
+        # registered access is offered to every user. If empty, registered
+        # access is offered to no one. To actually request a registered-access
+        # summary of a certain catalog, the catalog's metadata plugin must
+        # define a corresponding contract and the requesting user must have
+        # accepted that contract.
+        #
+        'AZUL_REGISTERED_ACCESS_LIMITED_TO': None,
 
         # Maps a branch name to a list of names of deployments the branch may be
         # deployed to. When building a given branch, a GitLab instance uses this
