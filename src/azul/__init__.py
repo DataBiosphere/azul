@@ -759,11 +759,11 @@ class Config:
         """
         The name of the SSM parameter that records which instance of the
         current deployment is live, as the number of that instance. The
-        current deployment must be an instance of a deployment in blue-green
-        mode. See docs/blue-green-mode.md.
+        current deployment must be in blue-green mode, either as the alias or
+        as one of its instances. See docs/blue-green-mode.md.
         """
-        assert self.deployment.is_instance, R(
-            'Not an instance in blue-green mode', self.deployment_stage)
+        assert self.deployment.alias is not None, R(
+            'Not in blue-green mode', self.deployment_stage)
         return self.live_instance_parameter_for(self.effective_stage)
 
     def live_instance_parameter_for(self, alias: str) -> str:

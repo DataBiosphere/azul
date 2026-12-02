@@ -6,6 +6,9 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from contextlib import (
+    suppress,
+)
 from datetime import (
     datetime,
 )
@@ -36,6 +39,9 @@ from furl import (
 )
 from more_itertools import (
     one,
+)
+from moto import (
+    mock_aws,
 )
 
 from app_test_case import (
@@ -115,6 +121,7 @@ from azul.terra import (
 )
 from azul_test_case import (
     LungmapTestCase,
+    patch_config,
 )
 from indexer import (
     DCP1CannedBundleTestCase,
@@ -2204,17 +2211,43 @@ class TestIndexResponse(IndexResponseTestCase):
                     }
                     self.assertEqual(expected_json, response.json()['git'])
 
+    @mock_aws
     def test_deployment(self):
-        url = self.base_url.set(path='/deployment')
-        response = self._http_client.request('GET', str(url))
-        raise_on_status(response)
-        expected_json = {
-            'deployment_stage': config.deployment_stage,
-            'blue_green_mode': config.deployment.blue_green_mode,
-            'effective_stage': config.deployment_stage,
-            'live_instance': None
-        }
-        self.assertEqual(expected_json, response.json())
+        url = str(self.base_url.set(path='/deployment'))
+        name = config.deployment_stage
+        parameter = f'/azul/{name}/live'
+        for kind, deployment_stage, blue_green_mode in [
+            ('stand-alone', name, False),
+            ('alias', name, True),
+            ('instance', name + '2', True)
+        ]:
+            for live_number in [None, 1, 2]:
+                with self.subTest(kind, live_number=live_number):
+                    if live_number is None:
+                        with suppress(aws.ssm.exceptions.ParameterNotFound):
+                            aws.ssm.delete_parameter(Name=parameter)
+                    else:
+                        aws.ssm.put_parameter(Name=parameter,
+                                              Value=str(live_number),
+                                              Type='String',
+                                              Overwrite=True)
+                    with (
+                        patch_config('deployment_stage', deployment_stage),
+                        patch_config('blue_green_mode', blue_green_mode)
+                    ):
+                        response = self._http_client.request('GET', url)
+                    raise_on_status(response)
+                    expected_json = {
+                        'deployment_stage': deployment_stage,
+                        'blue_green_mode': blue_green_mode,
+                        'effective_stage': name,
+                        'live_instance': (
+                            None
+                            if live_number is None or not blue_green_mode else
+                            name + str(live_number)
+                        )
+                    }
+                    self.assertEqual(expected_json, response.json())
 
 
 class TestFileTypeSummaries(IndexResponseTestCase):

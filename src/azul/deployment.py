@@ -1040,10 +1040,11 @@ class DeploymentService(HasCachedHttpClient):
     def live_instance(self) -> str | None:
         """
         The name of the live instance of the deployment in blue-green mode that
-        the selected deployment is an instance of, or ``None`` if the selected
-        deployment isn't an instance or no instance has been made live yet.
+        the selected deployment belongs to, either as its alias or as one of its
+        instances, or ``None`` if the selected deployment is stand-alone or no
+        instance has been made live yet.
         """
-        alias = config.deployment.alias_of_instance
+        alias = config.deployment.alias
         if alias is None:
             return None
         else:
