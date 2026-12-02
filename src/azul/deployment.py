@@ -1110,7 +1110,13 @@ class DeploymentService(HasCachedHttpClient):
     def _check_rest(self):
         assert not self._is_live(), R(
             'Refusing to rest the live instance', config.live_instance_parameter)
-        api_ids = {self._rest_api_id(app_name) for app_name in config.app_names()}
+        # A resting instance has no REST APIs, so that resting it again only
+        # completes an interrupted run, if any
+        api_ids = {
+            api_id
+            for app_name in config.app_names()
+            for api_id in self._rest_api_ids(app_name)
+        }
         live_domains = []
         for app_name in config.app_names():
             for domain in self._floating_domains(app_name):
@@ -1136,16 +1142,20 @@ class DeploymentService(HasCachedHttpClient):
         ]
 
     def _rest_api_id(self, app_name: str) -> str:
+        ids = self._rest_api_ids(app_name)
+        assert len(ids) == 1, R(
+            'Expected exactly one REST API', config.qualified_resource_name(app_name), ids)
+        return ids[0]
+
+    def _rest_api_ids(self, app_name: str) -> list[str]:
         name = config.qualified_resource_name(app_name)
         paginator = aws.apigateway.get_paginator('get_rest_apis')
-        ids = [
+        return [
             api['id']
             for page in paginator.paginate()
             for api in page['items']
             if api['name'] == name
         ]
-        assert len(ids) == 1, R('Expected exactly one REST API', name, ids)
-        return ids[0]
 
     def _mapping(self, domain: str) -> tuple[str, str] | None:
         """
