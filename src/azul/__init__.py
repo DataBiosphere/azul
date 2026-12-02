@@ -1816,6 +1816,15 @@ class Deployment:
 
     test_name: ClassVar[str] = 'dummy'
 
+    def __attrs_post_init__(self):
+        """
+        >>> Deployment('anvilprod.base')
+        Traceback (most recent call last):
+        ...
+        AssertionError: R("Deployment name 'anvilprod.base' is too short, too long or contains invalid characters.")
+        """
+        Config.validate_deployment_name(self.name)
+
     @cached_property
     def is_shared(self) -> bool:
         """
@@ -1925,9 +1934,6 @@ class Deployment:
         >>> deployments = Deployment.all()
         >>> {'anvilprod', 'dev', 'prod'} <= {d.name for d in deployments}
         True
-
-        >>> [d.name for d in deployments if not config._is_valid_qualifier(d.name)]
-        []
         """
         path = Path(config.project_root) / 'deployments'
         deployments = [
