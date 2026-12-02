@@ -895,11 +895,11 @@ class BlueGreenDeploymentService(DeploymentService):
     def __init__(self):
         super().__init__()
         deployment = config.deployment
-        alias = deployment.alias_of_instance
-        assert alias is not None, R(
+        instance_info = deployment.instance_info
+        assert instance_info is not None, R(
             'The selected deployment is not an instance in blue-green mode',
             deployment.name)
-        self.number = int(self.stage.removeprefix(alias.name))
+        alias, self.number = instance_info
         self.alias_config = alias.config
 
     def go_live(self, timeout: float):

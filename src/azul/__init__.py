@@ -2063,6 +2063,25 @@ class Deployment:
         """
         return self.alias_of_instance is not None
 
+    @property
+    def instance_info(self) -> tuple[Self, int] | None:
+        """
+        The alias of the deployment in blue-green mode that this deployment is
+        an instance of, and the number of this instance, or ``None`` if this
+        deployment isn't an instance.
+
+        >>> Deployment('anvilprod2').instance_info
+        (Deployment(name='anvilprod'), 2)
+
+        >>> Deployment('anvilprod').instance_info is None
+        True
+        """
+        alias = self.alias_of_instance
+        if alias is None:
+            return None
+        else:
+            return alias, int(self.name.removeprefix(alias.name))
+
     def render(self) -> JSON:
         """
         >>> original = config.deployment

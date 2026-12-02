@@ -112,20 +112,20 @@ class TestBlueGreenMode(AzulUnitTestCase):
         and the template of its domain names. Otherwise, a forgotten change to
         one of them would break that instance the next time it becomes live.
         """
-        instances: dict[str, dict[str, Deployment]] = defaultdict(dict)
+        instances: dict[str, dict[int, Deployment]] = defaultdict(dict)
         for deployment in Deployment.all():
-            alias = deployment.alias_of_instance
-            if alias is not None:
-                number = deployment.name.removeprefix(alias.name)
+            instance_info = deployment.instance_info
+            if instance_info is not None:
+                alias, number = instance_info
                 instances[alias.name][number] = deployment
         # Guard against this test silently passing without examining anything
         self.assertIn('tempdev', instances)
         for alias, deployments in instances.items():
             with self.subTest(alias=alias):
-                self.assertEqual({'1', '2'}, deployments.keys())
+                self.assertEqual({1, 2}, deployments.keys())
                 # Raises if the alias has no directory
                 Deployment(alias).directory
-                env1, env2 = self._env(deployments['1']), self._env(deployments['2'])
+                env1, env2 = self._env(deployments[1]), self._env(deployments[2])
                 self.assertEqual(env1, env2)
 
     def _env(self, deployment: Deployment) -> dict[str, str | None]:
