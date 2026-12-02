@@ -37,8 +37,7 @@ title is `Fix: ` followed by the issue title
 ### Author (partiality)
 
 - [ ] `B01` Added `p` tag to titles of partial commits
-- [ ] `B02` This PR is labeled `partial` <sub>or completely resolves all linked issues</sub>
-- [ ] `B03` This PR partially resolves each of the linked issues <sub>or does not have the `partial` label</sub>
+- [ ] `B02` This PR is labeled `partial` <sub>or completely resolves at least one of the linked issues</sub>
 
 
 ### Author (reindex)
@@ -213,7 +212,7 @@ Note that after requesting changes, the PR must be assigned to only the author.
 - [ ] `S13` PR is assigned to only the operator
 - [ ] `S14` Deleted PR branch from GitLab `dev`
 - [ ] `S15` Deleted PR branch from GitLab `anvildev`
-- [ ] `S16` Status of linked issues is *Lower*, or *Triage*, if PR is partial
+- [ ] `S16` The status of each linked issue is *Lower* (*Triage*) if the PR resolves the issue completely (partially)
 
 
 ### Operator (reindex)

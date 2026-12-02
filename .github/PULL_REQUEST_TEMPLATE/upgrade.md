@@ -132,7 +132,7 @@ Linked issue: #0000
 - [ ] `S13` PR is assigned to only the operator
 - [ ] `S14` Deleted PR branch from GitLab `dev`
 - [ ] `S15` Deleted PR branch from GitLab `anvildev`
-- [ ] `S16` Status of linked issue is *Lower*
+- [ ] `S16` The status of each linked issue is *Lower* (*Triage*) if the PR resolves the issue completely (partially)
 
 
 ### Operator

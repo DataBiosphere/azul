@@ -723,12 +723,7 @@ def emit(k: K, t: T):
                 {
                     'type': 'cli',
                     'content': 'This PR is labeled `partial`',
-                    'alt': 'or completely resolves all linked issues'
-                },
-                {
-                    'type': 'cli',
-                    'content': 'This PR partially resolves each of the linked issues',
-                    'alt': 'or does not have the `partial` label'
+                    'alt': 'or completely resolves at least one of the linked issues'
                 }
             ]),
             *iif(k in (K.default, K.promotion), [
@@ -1406,8 +1401,8 @@ def emit(k: K, t: T):
                 [
                     {
                         'type': 'cli',
-                        'content': f'Status of linked {k.issues} is ' + (
-                            '*Lower*' + iif(k is not K.upgrade, ', or *Triage*, if PR is partial')
+                        'content': 'The status of each linked issue is ' + (
+                            '*Lower* (*Triage*) if the PR resolves the issue completely (partially)'
                             if t.branch == 'develop' and k is not K.backport else
                             '*Stable*'
                         )

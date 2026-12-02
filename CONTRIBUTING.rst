@@ -901,16 +901,19 @@ Commit title tags
   - ``R``: the commit requires running ``make requirements`` after switching a
     working copy to a branch that includes that commit
 
-  - ``p``: the commit only partially addresses the issues it references. A
-    commit referencing more than one issue must not resolve some of those issues
-    partially and others completely. In other words, the ``p`` tag applies
-    uniformly to all referenced issues. Since merge commits from feature
-    branches represent a combination of individual commits, this rule prevents
-    the merge commit from mentioning all issues referenced by those individual
-    commits. A merge commit title only references the connected issues, and a
-    ``p`` tag in such a title applies to all of them uniformly. Merge commits
-    for promotions, backports, GitLab updates and hotfixes don't mention the
-    ``p`` tag in their titles.
+  - ``p``: the feature branch that contains the commit does not fully resolve
+    the issues its title references. A commit referencing more than one issue
+    must not resolve some of those issues partially and others completely. In
+    other words, the ``p`` tag in a title applies uniformly to all issues
+    referenced in that title. If a feature branch contains multiple commits
+    referencing a particular issue, either all of these commits carry the ``p``
+    tag or none of them do, depending on whether the sum of these commits
+    completely resolves the issue. If a feature branch resolves an issue only
+    partially, that issue is still linked to the corresponding PR, and the title
+    of the merge commit references that issue, but the merge commit for that
+    branch only carries the ``p`` tag if the feature branch doesn't resolve any
+    issue completely. Merge commits for promotions, backports, upgrades and
+    hotfixes don't mention the ``p`` tag in their titles.
 
   - ``M/N``: number of parts and ordinal of part in `Split commits`_
 
@@ -976,7 +979,7 @@ Draft PRs
 ---------
 
 GitHub has the option of creating draft_ PRs. Azul PRs, with the exception of
-GitLab updates, promotions, hotfixes and backports must be created as drafts.
+upgrades, promotions, hotfixes and backports must be created as drafts.
 This prevents GitHub from immediately requesting a code review from the lead,
 who is the sole code owner. Peer review occurs during the draft state of a
 PR, primary review occurs when a PR is in the non-draft state, what GitHub

@@ -78,7 +78,7 @@ Linked issue: #0000
 - [ ] `S03` Reviewed build logs for anomalies on GitLab `prod`
 - [ ] `S04` Deleted PR branch from GitHub
 - [ ] `S05` PR is assigned to only the operator
-- [ ] `S06` Status of linked issue is *Stable*
+- [ ] `S06` The status of each linked issue is *Stable*
 
 
 ### Operator (reindex)

@@ -98,7 +98,7 @@ Linked issues: #0000
 - [ ] `S08` PR is assigned to only the operator
 - [ ] `S09` Deleted PR branch from GitLab `dev`
 - [ ] `S10` Deleted PR branch from GitLab `anvildev`
-- [ ] `S11` Status of linked issues is *Stable*
+- [ ] `S11` The status of each linked issue is *Stable*
 
 
 ### Operator

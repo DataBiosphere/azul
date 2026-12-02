@@ -95,7 +95,7 @@ Linked issue: #0000
 - [ ] `S04` Deleted PR branch from GitHub
 - [ ] `S05` PR is assigned to only the operator
 - [ ] `S06` Deleted PR branch from GitLab `anvilprod`
-- [ ] `S07` Status of linked issue is *Stable*
+- [ ] `S07` The status of each linked issue is *Stable*
 
 
 ### Operator (reindex)
