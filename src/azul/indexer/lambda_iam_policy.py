@@ -42,7 +42,18 @@ policy = {
             'Action': [
                 'es:DescribeElasticsearchDomain'
             ],
-            'Resource': f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{config.opensearch_domain}'
+            'Resource': [
+                f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{name}'
+                for name in [
+                    config.opensearch_domain,
+                    # For the state of the instance that isn't live
+                    *(
+                        config.instance_opensearch_domains.values()
+                        if config.deployment.is_instance else
+                        []
+                    )
+                ]
+            ]
         },
         {
             'Effect': 'Allow',

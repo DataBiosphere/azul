@@ -777,6 +777,24 @@ class Config:
         """
         return f'/azul/{alias}/live'
 
+    @property
+    def instance_opensearch_domains(self) -> dict[int, str]:
+        """
+        The names of the OpenSearch domains of the two instances of the triad
+        that the current deployment belongs to, by the number of the instance.
+        The current deployment must be in blue-green mode, either as the alias
+        or as one of its instances. See docs/blue-green-mode.md.
+        """
+        alias = self.deployment.alias
+        assert alias is not None, R(
+            'Not in blue-green mode', self.deployment_stage)
+        domain, stage = self.opensearch_domain, self.deployment_stage
+        assert domain.endswith(stage), R(
+            'The name of the OpenSearch domain must end in that of the deployment',
+            domain, stage)
+        prefix = domain.removesuffix(stage)
+        return {number: prefix + alias.name + str(number) for number in (1, 2)}
+
     @cached_property
     def main_deployment_stage(self) -> str:
         """

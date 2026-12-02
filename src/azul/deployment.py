@@ -26,6 +26,7 @@ import time
 from typing import (
     Any,
     Callable,
+    Literal,
     TYPE_CHECKING,
     cast,
 )
@@ -1044,6 +1045,43 @@ class DeploymentService(HasCachedHttpClient):
         instances, or ``None`` if the selected deployment is stand-alone or no
         instance has been made live yet.
         """
+        live_instance_info = self._live_instance_info()
+        if live_instance_info is None:
+            return None
+        else:
+            alias, number = live_instance_info
+            return alias.name + str(number)
+
+    @property
+    def other_instance_state(self) -> Literal['resting', 'standby'] | None:
+        """
+        The state of the instance that isn't live, in the triad that the
+        selected deployment belongs to, either as its alias or as one of its
+        instances, or ``None`` if the selected deployment is stand-alone or no
+        instance has been made live yet. The instance is standby if its
+        OpenSearch domain exists, and resting otherwise.
+        """
+        live_instance_info = self._live_instance_info()
+        if live_instance_info is None:
+            return None
+        else:
+            alias, number = live_instance_info
+            other_number = one({1, 2} - {number})
+            domain = config.instance_opensearch_domains[other_number]
+            try:
+                response = aws.opensearch.describe_domain(DomainName=domain)
+            except aws.opensearch.exceptions.ResourceNotFoundException:
+                return 'resting'
+            else:
+                # A domain that is being deleted is still described
+                return 'resting' if response['DomainStatus']['Deleted'] else 'standby'
+
+    def _live_instance_info(self) -> tuple[Deployment, int] | None:
+        """
+        The alias of the triad that the selected deployment belongs to and the
+        number of its live instance, or ``None`` if the selected deployment is
+        stand-alone or no instance has been made live yet.
+        """
         alias = config.deployment.alias
         if alias is None:
             return None
@@ -1053,7 +1091,7 @@ class DeploymentService(HasCachedHttpClient):
             except aws.ssm.exceptions.ParameterNotFound:
                 return None
             else:
-                return alias.name + parameter['Parameter']['Value']
+                return alias, int(parameter['Parameter']['Value'])
 
     def _is_live(self) -> bool:
         return self.live_instance == self.stage

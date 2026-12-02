@@ -304,7 +304,7 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "200": {
-                        "description": "\nDeployment endpoint is reachable. The\n`deployment_stage` property names the deployment\nthat answered the request. The `blue_green_mode`\nproperty is `true` if that deployment is an\ninstance of a deployment in blue-green mode, in\nwhich case the `effective_stage` property names\nthat deployment. Otherwise, `effective_stage` is\nthe same as `deployment_stage`. The\n`live_instance` property names the live instance of\nthe deployment in blue-green mode, and is `null` if\nno instance has been made live yet, or if the\ndeployment that answered the request is not an\ninstance.\n",
+                        "description": "\nDeployment endpoint is reachable. The\n`deployment_stage` property names the deployment\nthat answered the request. The `blue_green_mode`\nproperty is `true` if that deployment is an instance\nin blue-green mode, in which case the\n`effective_stage` property names the alias of the\ntriad that the instance belongs to. Otherwise,\n`effective_stage` is the same as `deployment_stage`.\nThe `live_instance` property names the live instance\nof the triad, and is `null` if no instance has been\nmade live yet, or if `blue_green_mode` is `false`.\nThe `other_instance` property is the state of the\ninstance that isn't live, `standby` if it is fully\nprovisioned, or `resting` if its OpenSearch domain\ndoesn't exist, and is `null` whenever\n`live_instance` is.\n",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -322,13 +322,22 @@
                                         "live_instance": {
                                             "type": "string",
                                             "nullable": true
+                                        },
+                                        "other_instance": {
+                                            "type": "string",
+                                            "enum": [
+                                                "resting",
+                                                "standby"
+                                            ],
+                                            "nullable": true
                                         }
                                     },
                                     "required": [
                                         "deployment_stage",
                                         "blue_green_mode",
                                         "effective_stage",
-                                        "live_instance"
+                                        "live_instance",
+                                        "other_instance"
                                     ],
                                     "additionalProperties": false
                                 }

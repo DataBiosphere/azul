@@ -963,23 +963,27 @@ class AzulChaliceApp(Chalice):
                             Deployment endpoint is reachable. The
                             `deployment_stage` property names the deployment
                             that answered the request. The `blue_green_mode`
-                            property is `true` if that deployment is an
-                            instance of a deployment in blue-green mode, in
-                            which case the `effective_stage` property names
-                            that deployment. Otherwise, `effective_stage` is
-                            the same as `deployment_stage`. The
-                            `live_instance` property names the live instance of
-                            the deployment in blue-green mode, and is `null` if
-                            no instance has been made live yet, or if the
-                            deployment that answered the request is not an
-                            instance.
+                            property is `true` if that deployment is an instance
+                            in blue-green mode, in which case the
+                            `effective_stage` property names the alias of the
+                            triad that the instance belongs to. Otherwise,
+                            `effective_stage` is the same as `deployment_stage`.
+                            The `live_instance` property names the live instance
+                            of the triad, and is `null` if no instance has been
+                            made live yet, or if `blue_green_mode` is `false`.
+                            The `other_instance` property is the state of the
+                            instance that isn't live, `standby` if it is fully
+                            provisioned, or `resting` if its OpenSearch domain
+                            doesn't exist, and is `null` whenever
+                            `live_instance` is.
                         '''),
                         **responses.json_content(
                             schema.object(
                                 deployment_stage=str,
                                 blue_green_mode=bool,
                                 effective_stage=str,
-                                live_instance=schema.nullable(str)
+                                live_instance=schema.nullable(str),
+                                other_instance=schema.nullable(schema.enum('resting', 'standby'))
                             )
                         )
                     }
@@ -1168,5 +1172,6 @@ class DeploymentController(Controller):
             'deployment_stage': config.deployment_stage,
             'blue_green_mode': config.deployment.blue_green_mode,
             'effective_stage': config.effective_stage,
-            'live_instance': self._service.live_instance
+            'live_instance': self._service.live_instance,
+            'other_instance': self._service.other_instance_state
         }

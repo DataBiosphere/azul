@@ -2222,32 +2222,44 @@ class TestIndexResponse(IndexResponseTestCase):
             ('instance', name + '2', True)
         ]:
             for live_number in [None, 1, 2]:
-                with self.subTest(kind, live_number=live_number):
-                    if live_number is None:
-                        with suppress(aws.ssm.exceptions.ParameterNotFound):
-                            aws.ssm.delete_parameter(Name=parameter)
-                    else:
-                        aws.ssm.put_parameter(Name=parameter,
-                                              Value=str(live_number),
-                                              Type='String',
-                                              Overwrite=True)
-                    with (
-                        patch_config('deployment_stage', deployment_stage),
-                        patch_config('blue_green_mode', blue_green_mode)
-                    ):
-                        response = self._http_client.request('GET', url)
-                    raise_on_status(response)
-                    expected_json = {
-                        'deployment_stage': deployment_stage,
-                        'blue_green_mode': blue_green_mode,
-                        'effective_stage': name,
-                        'live_instance': (
-                            None
-                            if live_number is None or not blue_green_mode else
-                            name + str(live_number)
-                        )
-                    }
-                    self.assertEqual(expected_json, response.json())
+                for standby in [False, True]:
+                    with self.subTest(kind, live_number=live_number, standby=standby):
+                        if live_number is None:
+                            with suppress(aws.ssm.exceptions.ParameterNotFound):
+                                aws.ssm.delete_parameter(Name=parameter)
+                        else:
+                            aws.ssm.put_parameter(Name=parameter,
+                                                  Value=str(live_number),
+                                                  Type='String',
+                                                  Overwrite=True)
+                        for number in [1, 2]:
+                            domain = f'azul-index-{name}{number}'
+                            if number == live_number or standby:
+                                with suppress(aws.opensearch.exceptions.ResourceAlreadyExistsException):
+                                    aws.opensearch.create_domain(DomainName=domain)
+                            else:
+                                with suppress(aws.opensearch.exceptions.ResourceNotFoundException):
+                                    aws.opensearch.delete_domain(DomainName=domain)
+                        with (
+                            patch_config('deployment_stage', deployment_stage),
+                            patch_config('blue_green_mode', blue_green_mode),
+                            patch_config('opensearch_domain', f'azul-index-{deployment_stage}')
+                        ):
+                            response = self._http_client.request('GET', url)
+                        raise_on_status(response)
+                        live = live_number is not None and blue_green_mode
+                        expected_json = {
+                            'deployment_stage': deployment_stage,
+                            'blue_green_mode': blue_green_mode,
+                            'effective_stage': name,
+                            'live_instance': name + str(live_number) if live else None,
+                            'other_instance': (
+                                None if not live else
+                                'standby' if standby else
+                                'resting'
+                            )
+                        }
+                        self.assertEqual(expected_json, response.json())
 
 
 class TestFileTypeSummaries(IndexResponseTestCase):
