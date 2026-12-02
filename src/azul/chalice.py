@@ -69,6 +69,7 @@ from azul.http import (
 )
 from azul.lib import (
     R,
+    cached_property,
     mutable_furl,
 )
 from azul.lib.collections import (
@@ -786,6 +787,10 @@ class AzulChaliceApp(Chalice):
         for handler_name in self.event_source_handlers:
             yield f'{self.unqualified_app_name}_{handler_name}'
 
+    @cached_property
+    def deployment_controller(self) -> DeploymentController:
+        return DeploymentController(app=self)
+
     def default_routes(self):
         @self.route(
             '/',
@@ -982,16 +987,7 @@ class AzulChaliceApp(Chalice):
             }
         )
         def deployment():
-            return {
-                'deployment_stage': config.deployment_stage,
-                'blue_green_mode': config.deployment.blue_green_mode,
-                'effective_stage': config.effective_stage,
-                'live_instance': (
-                    BlueGreenDeploymentService().live_instance
-                    if config.deployment.is_instance else
-                    None
-                )
-            }
+            return self.deployment_controller.deployment()
 
         @self.route(
             '/robots.txt',
@@ -1159,3 +1155,22 @@ def cache_per_catalog[C: Controller, **P, R](f: Callable[Concatenate[C, P], R]
         return caller(self, self.app.catalog, *args, **kwargs)  # type: ignore[arg-type]
 
     return wrapper
+
+
+class DeploymentController(Controller):
+
+    @cached_property
+    def _service(self) -> BlueGreenDeploymentService:
+        return BlueGreenDeploymentService()
+
+    def deployment(self) -> JSON:
+        return {
+            'deployment_stage': config.deployment_stage,
+            'blue_green_mode': config.deployment.blue_green_mode,
+            'effective_stage': config.effective_stage,
+            'live_instance': (
+                self._service.live_instance
+                if config.deployment.is_instance else
+                None
+            )
+        }
