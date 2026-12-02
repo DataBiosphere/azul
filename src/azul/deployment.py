@@ -817,10 +817,6 @@ class DeploymentPreconditionFailed(Exception):
 
 
 class DeploymentService(HasCachedHttpClient):
-
-    def __init__(self):
-        self.stage = config.deployment_stage
-
     #: The number of seconds between two rounds of requests. With two apps,
     #: this keeps the requests well below the WAF's rate limit of 1,000
     #: requests per IP in five minutes.
@@ -832,6 +828,10 @@ class DeploymentService(HasCachedHttpClient):
     #: or be answered by the API that the mapping pointed at previously.
     #:
     required_rounds = 15
+
+    @cached_property
+    def stage(self) -> str:
+        return config.deployment_stage
 
     def wait_ready(self, timeout: float):
         """
