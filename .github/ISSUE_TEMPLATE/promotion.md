@@ -14,5 +14,7 @@ _period: 7 days
   - [ ] Operator created the promotion PR
 - [ ] For `anvilprod`
   - [ ] System administrator and operator determined the commit to be promoted
-  - [ ] Operator created the promotion PR
+  - [ ] System administrator and operator determined the procedure: blue-green if any of the promoted PRs is labeled `reindex:anvilprod` without a modifier, or with `reindex:catalogs`, or reindexes a large source, and in place otherwise (see [Promotions](https://github.com/DataBiosphere/azul/blob/develop/docs/blue-green-mode.md#promotions))
+  - [ ] System administrator and operator determined the target instance: the [live instance](https://service.explore.anvilproject.org/deployment) for an in-place promotion, and the other instance for a blue-green promotion
+  - [ ] Operator created the promotion PR, using the template for the target instance and the procedure
 - [ ] This issue is part of the sprint that includes the date from the issue title
