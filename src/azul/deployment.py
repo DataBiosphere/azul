@@ -894,14 +894,6 @@ class BlueGreenDeploymentService(DeploymentService):
         self.number = int(self.stage.removeprefix(alias.name))
         self.alias_config = alias.config
 
-    @property
-    def _apigw(self) -> APIGatewayClient:
-        return aws.apigateway
-
-    @property
-    def _ssm(self) -> SSMClient:
-        return aws.ssm
-
     def go_live(self, timeout: float):
         api_ids = {
             app_name: self._rest_api_id(app_name)
@@ -909,10 +901,10 @@ class BlueGreenDeploymentService(DeploymentService):
         }
         self._check_go_live(api_ids)
         log.info('Recording %r as the live instance', self.stage)
-        self._ssm.put_parameter(Name=config.live_instance_parameter,
-                                Value=str(self.number),
-                                Type='String',
-                                Overwrite=True)
+        aws.ssm.put_parameter(Name=config.live_instance_parameter,
+                              Value=str(self.number),
+                              Type='String',
+                              Overwrite=True)
         for app_name, api_id in api_ids.items():
             for domain in self._floating_domains(app_name):
                 self._map(domain, api_id)
@@ -923,8 +915,8 @@ class BlueGreenDeploymentService(DeploymentService):
         for app_name in config.app_names():
             for domain in self._floating_domains(app_name):
                 try:
-                    self._apigw.get_domain_name(domainName=domain)
-                except self._apigw.exceptions.NotFoundException:
+                    aws.apigateway.get_domain_name(domainName=domain)
+                except aws.apigateway.exceptions.NotFoundException:
                     problems.append(f'The custom domain name {domain!r} does not exist')
         problems.extend(self._index_problems())
         for app_name in config.app_names():
@@ -963,13 +955,13 @@ class BlueGreenDeploymentService(DeploymentService):
             log.info('%r already points at %r', domain, current)
         elif current is None:
             log.info('Creating mapping of %r to %r', domain, (api_id, self.stage))
-            self._apigw.create_base_path_mapping(domainName=domain,
-                                                 restApiId=api_id,
-                                                 stage=self.stage)
+            aws.apigateway.create_base_path_mapping(domainName=domain,
+                                                    restApiId=api_id,
+                                                    stage=self.stage)
         else:
             log.info('Changing mapping of %r from %r to %r',
                      domain, current, (api_id, self.stage))
-            self._apigw.update_base_path_mapping(
+            aws.apigateway.update_base_path_mapping(
                 domainName=domain,
                 basePath=self._root_base_path,
                 patchOperations=[
@@ -1001,8 +993,8 @@ class BlueGreenDeploymentService(DeploymentService):
                 mapping = self._mapping(domain)
                 if mapping == (api_id, stage):
                     log.info('Removing mapping of %r to %r', domain, mapping)
-                    self._apigw.delete_base_path_mapping(domainName=domain,
-                                                         basePath=self._root_base_path)
+                    aws.apigateway.delete_base_path_mapping(domainName=domain,
+                                                            basePath=self._root_base_path)
                 else:
                     log.info('Leaving mapping of %r to %r', domain, mapping)
         else:
@@ -1020,9 +1012,9 @@ class BlueGreenDeploymentService(DeploymentService):
                 mapping = self._mapping(domain)
                 if mapping is None:
                     log.info('Creating mapping of %r to %r', domain, (api_id, stage))
-                    self._apigw.create_base_path_mapping(domainName=domain,
-                                                         restApiId=api_id,
-                                                         stage=stage)
+                    aws.apigateway.create_base_path_mapping(domainName=domain,
+                                                            restApiId=api_id,
+                                                            stage=stage)
                 else:
                     log.info('Leaving mapping of %r to %r', domain, mapping)
         else:
@@ -1031,8 +1023,8 @@ class BlueGreenDeploymentService(DeploymentService):
 
     def _is_live(self) -> bool:
         try:
-            parameter = self._ssm.get_parameter(Name=config.live_instance_parameter)
-        except self._ssm.exceptions.ParameterNotFound:
+            parameter = aws.ssm.get_parameter(Name=config.live_instance_parameter)
+        except aws.ssm.exceptions.ParameterNotFound:
             return False
         else:
             return int(parameter['Parameter']['Value']) == self.number
@@ -1067,7 +1059,7 @@ class BlueGreenDeploymentService(DeploymentService):
             for domain in self._floating_domains(app_name):
                 try:
                     mapping = self._mapping(domain)
-                except self._apigw.exceptions.NotFoundException:
+                except aws.apigateway.exceptions.NotFoundException:
                     mapping = None
                 if mapping is not None and mapping[0] in api_ids:
                     live_domains.append(domain)
@@ -1088,7 +1080,7 @@ class BlueGreenDeploymentService(DeploymentService):
 
     def _rest_api_id(self, app_name: str) -> str:
         name = config.qualified_resource_name(app_name)
-        paginator = self._apigw.get_paginator('get_rest_apis')
+        paginator = aws.apigateway.get_paginator('get_rest_apis')
         ids = [
             api['id']
             for page in paginator.paginate()
@@ -1104,7 +1096,7 @@ class BlueGreenDeploymentService(DeploymentService):
         path mapping of the given custom domain name points at, or `None` if
         there is no such mapping.
         """
-        mappings = self._apigw.get_base_path_mappings(domainName=domain)
+        mappings = aws.apigateway.get_base_path_mappings(domainName=domain)
         matches = [
             (mapping['restApiId'], mapping['stage'])
             for mapping in mappings.get('items', [])
