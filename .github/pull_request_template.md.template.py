@@ -19,12 +19,14 @@ import textwrap
 from typing import (
     AbstractSet,
     Iterable,
+    Literal,
     Mapping,
     NotRequired,
     Protocol,
     Sequence,
     TypedDict,
     cast,
+    get_args,
 )
 
 import attrs
@@ -43,6 +45,7 @@ from azul import (
     config,
 )
 from azul.lib import (
+    R,
     cache,
 )
 from azul.lib.collections import (
@@ -62,11 +65,29 @@ from azul.template import (
     emit_text,
 )
 
+type ItemType = Literal['h1', 'h2', 'p', 'comment', 'cli', 'li']
+
 
 class Item(TypedDict):
-    type: str
+    #: The kind of the item: `h1` and `h2` for headings, `p` for a paragraph,
+    #: `comment` for an HTML comment, `cli` for a checklist item, and `li` for a
+    #: list item without a checkbox. An `h2` heading starts a section.
+    #:
+    type: ItemType
+
+    #: The body of the item, in Markdown.
+    #:
     content: str
+
+    #: A remark, usually an escape hatch, rendered in small print after the
+    #: content of a checklist item. Only checklist items have this member.
+    #:
     alt: NotRequired[str | None]
+
+    #: The letter of the section an `h2` heading starts. It prefixes the number
+    #: of every checklist item in that section, as in `S01`. Only `h2` headings
+    #: have this member.
+    #:
     label: NotRequired[str]
 
 
@@ -114,6 +135,8 @@ def emit_checklist(checklist: Iterable[LooseItem]):
         return *margin(i, j), '- ' + i['content']
 
     handlers = {k: cast(Handler, v) for k, v in locals().items() if callable(v)}
+    assert handlers.keys() == set(get_args(ItemType.__value__)), R(
+        'Item types and handlers differ', handlers.keys())
 
     def margin(i: Item, j: Item | None) -> Iterable[str]:
         return [] if j and j['type'] == i['type'] else ['']
