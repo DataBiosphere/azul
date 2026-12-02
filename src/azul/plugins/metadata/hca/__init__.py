@@ -553,21 +553,12 @@ class HCAFile(File):
                    s3_etag=optional(json_str, hit.get('s3_etag')))
 
     @classmethod
-    def _parse_drs_uri(cls, file_id: str | None, descriptor: JSON) -> str | None:
-        if file_id is None:
-            try:
-                external_drs_uri = optional(json_str, descriptor['drs_uri'])
-            except KeyError:
-                assert False, R(
-                    '`file_id` is null and `drs_uri` is not set in file descriptor',
-                    descriptor)
-            else:
-                return external_drs_uri
-        else:
+    def _parse_drs_uri(cls, file_id: str | None) -> str | None:
+        if file_id is not None:
             parsed = HostBasedDRSURI.parse(file_id)
             assert parsed.server == config.tdr_service_url.netloc, R(
                 'DRS URI must point to TDR as the server', file_id)
-            return file_id
+        return file_id
 
     @classmethod
     def from_metadata(cls,
@@ -581,7 +572,7 @@ class HCAFile(File):
         # FIXME: Move validation of descriptor to the metadata API
         #        https://github.com/DataBiosphere/azul/issues/6299
         api.Entity.validate_described_by(descriptor)
-        drs_uri = cls._parse_drs_uri(drs_uri, descriptor)
+        drs_uri = cls._parse_drs_uri(drs_uri)
         content_type = json_str(descriptor['content_type'])
         # FIXME: Obsolete MIME parameter in file content types
         #        https://github.com/HumanCellAtlas/dcp2/issues/73
@@ -596,10 +587,6 @@ class HCAFile(File):
             content_type = cls._content_type_corrections.get(content_type, content_type)
             assert cls._content_type_re.match(content_type), R(
                 'Invalid content type', content_type)
-        elif atlas == 'lungmap':
-            # FIXME: Re-enable content-type validation for lungmap
-            #        https://github.com/DataBiosphere/azul/issues/7244
-            pass
         else:
             assert False, atlas
 

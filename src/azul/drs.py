@@ -123,13 +123,13 @@ class DRSURI(metaclass=ABCMeta):
         >>> DRSURI.parse('drs://SERVER/I%44')
         HostBasedDRSURI(server='server', object_id='ID')
 
-        A real-world, compact identifier-based LungMAP DRS URI.
+        A real-world, compact identifier-based AnVIL DRS URI.
 
-        >>> DRSURI.parse('drs://dg.4503:44c5fa8e-c465-4187-8565-734b3ac0a32d')
+        >>> DRSURI.parse('drs://drs.anv0:v2_16edd765-7b1b-36c4-89a8-a07da45ad020')
         ... # doctest: +NORMALIZE_WHITESPACE
         CompactDRSURI(provider_code=None,
-                      namespace='dg.4503',
-                      accession='44c5fa8e-c465-4187-8565-734b3ac0a32d')
+                      namespace='drs.anv0',
+                      accession='v2_16edd765-7b1b-36c4-89a8-a07da45ad020')
 
         A compact identifier-based DRS URI without a provider code.
 

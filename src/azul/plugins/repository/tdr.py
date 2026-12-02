@@ -214,20 +214,19 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                           ) -> str | None:
         assert replica is None or replica == 'gcp', R(
             'Invalid replica', replica)
-        if file.drs_uri is None:
-            return None
+        assert file.drs_uri is not None, R(
+            'File has no DRS URI', file)
+        if requester_pays and config.tdr_requester_pays_project is not None:
+            headers = {'x-user-project': config.tdr_requester_pays_project}
         else:
-            if requester_pays and config.tdr_requester_pays_project is not None:
-                headers = {'x-user-project': config.tdr_requester_pays_project}
-            else:
-                headers = None
-            drs_client = self.drs_object(file.drs_uri, authentication)
-            access = drs_client.get(access_method=AccessMethod.gs, headers=headers)
-            assert access.method is AccessMethod.https, R(str(access.method))
-            assert access.headers is None, R(str(access.headers))
-            signed_url = access.url
-            assert_signed_url_redactable(signed_url)
-            return signed_url
+            headers = None
+        drs_client = self.drs_object(file.drs_uri, authentication)
+        access = drs_client.get(access_method=AccessMethod.gs, headers=headers)
+        assert access.method is AccessMethod.https, R(str(access.method))
+        assert access.headers is None, R(str(access.headers))
+        signed_url = access.url
+        assert_signed_url_redactable(signed_url)
+        return signed_url
 
     def validate_version(self, version: str) -> None:
         parse_dcp2_version(version)

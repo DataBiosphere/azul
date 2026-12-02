@@ -59,7 +59,6 @@ from azul.lib.types import (
     MutableJSON,
     MutableJSONs,
     any_str,
-    optional,
 )
 from azul.plugins.metadata.hca import (
     HCAFile,
@@ -286,7 +285,7 @@ class Plugin(TDRPlugin[TDRHCABundle, TDRBundleFQID]):
         return HCAFile.from_metadata(catalog=self.catalog,
                                      metadata=json.loads(any_str(row['content'])),
                                      descriptor=json.loads(any_str(row['descriptor'])),
-                                     drs_uri=optional(any_str, row['file_id']),
+                                     drs_uri=any_str(row['file_id']),
                                      source=source)
 
     def _stitch_bundles(self,

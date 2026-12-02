@@ -440,8 +440,7 @@ class HCASearchResponseStage(SearchResponseStage):
             'matrixCellCount': file.get('matrix_cell_count'),
             'drs_uri': file.get('drs_uri'),
             'azul_url': self._file_url(uuid=json_str(file['uuid']),
-                                       version=json_str(file['version']),
-                                       drs_uri=optional(json_str, file['drs_uri'])),
+                                       version=json_str(file['version'])),
             'azul_mirror_uri': self._file_mirror_uri(source, file),
         }
         if download_path is not None:
