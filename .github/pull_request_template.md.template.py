@@ -90,6 +90,16 @@ class Item(TypedDict):
     #:
     label: NotRequired[str]
 
+    #: A name by which other items can refer to this one. A `<ref name/>` in
+    #: their content or remark becomes the number of this item, as in `S01`.
+    #: Only checklist items have this member.
+    #:
+    ref: NotRequired[str]
+
+    #: The number of a checklist item, as in `S01`, assigned by the generator.
+    #:
+    number: NotRequired[str]
+
 
 class Handler(Protocol):
 
@@ -120,7 +130,6 @@ def emit_checklist(checklist: Iterable[LooseItem]):
         return '', '', '## ' + text(i['content'])
 
     def h2(i: Item, _) -> Iterable[str]:
-        start_section(i['label'])
         return '', '', '### ' + text(i['content'])
 
     def cli(i: Item, j: Item | None) -> Iterable[str]:
@@ -128,8 +137,8 @@ def emit_checklist(checklist: Iterable[LooseItem]):
         if alt is None:
             alt = ''
         else:
-            alt = ' <sub>' + alt + '</sub>'
-        return *margin(i, j), '- [ ] `' + number() + '` ' + text(i['content']) + alt
+            alt = ' <sub>' + text(alt) + '</sub>'
+        return *margin(i, j), '- [ ] `' + i['number'] + '` ' + text(i['content']) + alt
 
     def li(i: Item, j: Item | None) -> Iterable[str]:
         return *margin(i, j), '- ' + i['content']
@@ -166,11 +175,31 @@ def emit_checklist(checklist: Iterable[LooseItem]):
         assert letter is not None, 'checklist item outside of any section'
         return f'{letter}{next(numbers):02d}'
 
+    refs: dict[str, str] = {}
+
+    def numbered(items: Iterable[Item]) -> Iterable[Item]:
+        for i in items:
+            if i['type'] == 'h2':
+                start_section(i['label'])
+            elif i['type'] == 'cli':
+                i = {**i, 'number': number()}
+                ref = i.get('ref')
+                if ref is not None:
+                    assert ref not in refs, ('duplicate reference', ref)
+                    refs[ref] = i['number']
+            yield i
+
     footnotes = {}
     footnote_re = re.compile(r'<footnote ([^/]+)/>')
+    ref_re = re.compile(r'<ref ([^/]+)/>')
 
     def text(content: str) -> str:
-        return footnote_re.sub(sup, content)
+        return ref_re.sub(resolve, footnote_re.sub(sup, content))
+
+    def resolve(m: re.Match) -> str:
+        ref = m.group(1)
+        assert ref in refs, ('dangling reference', ref)
+        return refs[ref]
 
     def sup(m: re.Match) -> str:
         s = footnotes.setdefault(m.group(1), str(len(footnotes) + 1))
@@ -178,7 +207,10 @@ def emit_checklist(checklist: Iterable[LooseItem]):
 
     with emit_text() as f:
         non_empty_items: Iterable[Item] = filter(bool, checklist)
-        item_pairs = stagger(non_empty_items, offsets=(0, -1))
+        # Number all items before emitting any, so that an item can refer to
+        # one that follows it
+        numbered_items = list(numbered(non_empty_items))
+        item_pairs = stagger(numbered_items, offsets=(0, -1))
         lines = flatten(handlers[i['type']](i, j) for i, j in item_pairs)
         f.writelines(line + '\n' for line in lines)
 
@@ -1117,7 +1149,8 @@ def emit(k: K, t: T):
                                    f'whichever comes first',
                         'alt': f'We want to avoid the cost of a second OpenSearch domain idling for '
                                f'more than eight hours. If the {k.name} has to span a weekend or '
-                               f'holiday, it should be paused *before* S01, the push to GitLab.'
+                               f'holiday, it should be paused *before* <ref push:{t.this_instance}/>, '
+                               f'the push to GitLab.'
                     }),
                     iif(t.procedure is P.in_place, {
                         'type': 'cli',
@@ -1368,7 +1401,8 @@ def emit(k: K, t: T):
             *[
                 {
                     'type': 'cli',
-                    'content': f'Pushed merge commit to GitLab `{d}`'
+                    'content': f'Pushed merge commit to GitLab `{d}`',
+                    'ref': f'push:{d}'
                 }
                 for d in k.target_deployments(t.branch)
             ],
