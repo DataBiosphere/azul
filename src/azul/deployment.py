@@ -135,6 +135,7 @@ if TYPE_CHECKING:
 
     from azul import (
         Config,
+        Deployment,
     )
 
 log = logging.getLogger(__name__)
@@ -818,7 +819,7 @@ class DeploymentPreconditionFailed(Exception):
 
 class DeploymentService(HasCachedHttpClient):
     """
-    A service for managing stand-alone deployments.
+    A service for managing the selected deployment.
     """
 
     #: The number of seconds between two rounds of requests. With two apps,
@@ -833,9 +834,29 @@ class DeploymentService(HasCachedHttpClient):
     #:
     required_rounds = 15
 
+    #: API Gateway's name for the empty base path of a base path mapping
+    #:
+    _root_base_path = '(none)'
+
     @cached_property
     def stage(self) -> str:
         return config.deployment_stage
+
+    def _check_instance(self) -> tuple[Deployment, int]:
+        """
+        The alias and number of the selected deployment. Raises
+        DeploymentPreconditionFailed if it isn't an instance of a deployment
+        in blue-green mode.
+        """
+        deployment = config.deployment
+        instance_info = deployment.instance_info
+        if instance_info is None:
+            raise DeploymentPreconditionFailed(
+                'Not an instance of a deployment in blue-green mode',
+                deployment.name
+            )
+        else:
+            return instance_info
 
     def wait_ready(self, timeout: float):
         """
@@ -882,30 +903,13 @@ class DeploymentService(HasCachedHttpClient):
         else:
             return None
 
-
-class BlueGreenDeploymentService(DeploymentService):
-    """
-    A service for managing blue-green and stand-alone deployments.
-    """
-
-    #: API Gateway's name for the empty base path of a base path mapping
-    #:
-    _root_base_path = '(none)'
-
-    def __init__(self):
-        super().__init__()
-        deployment = config.deployment
-        instance_info = deployment.instance_info
-        assert instance_info is not None, R(
-            'The selected deployment is not an instance in blue-green mode',
-            deployment.name)
-        self.alias, self.number = instance_info
-
     @cached_property
     def _alias_config(self) -> Config:
-        return self.alias.config
+        alias, number = self._check_instance()
+        return alias.config
 
     def go_live(self, timeout: float):
+        alias, number = self._check_instance()
         api_ids = {
             app_name: self._rest_api_id(app_name)
             for app_name in config.app_names()
@@ -913,7 +917,7 @@ class BlueGreenDeploymentService(DeploymentService):
         self._check_go_live(api_ids)
         log.info('Recording %r as the live instance', self.stage)
         aws.ssm.put_parameter(Name=config.live_instance_parameter,
-                              Value=str(self.number),
+                              Value=str(number),
                               Type='String',
                               Overwrite=True)
         for app_name, api_id in api_ids.items():
@@ -1009,7 +1013,7 @@ class BlueGreenDeploymentService(DeploymentService):
                 else:
                     log.info('Leaving mapping of %r to %r', domain, mapping)
         else:
-            log.info('Instance %r is not live, leaving the floating mappings alone',
+            log.info('%r is not the live instance, leaving the floating mappings alone',
                      self.stage)
 
     def attach(self, app_name: str, api_id: str, stage: str):
@@ -1029,26 +1033,32 @@ class BlueGreenDeploymentService(DeploymentService):
                 else:
                     log.info('Leaving mapping of %r to %r', domain, mapping)
         else:
-            log.info('Instance %r is not live, leaving the floating mappings alone',
+            log.info('%r is not the live instance, leaving the floating mappings alone',
                      self.stage)
 
     @property
     def live_instance(self) -> str | None:
         """
-        The name of the live instance, or ``None`` if no instance has been made
-        live yet.
+        The name of the live instance of the deployment in blue-green mode that
+        the selected deployment is an instance of, or ``None`` if the selected
+        deployment isn't an instance or no instance has been made live yet.
         """
-        try:
-            parameter = aws.ssm.get_parameter(Name=config.live_instance_parameter)
-        except aws.ssm.exceptions.ParameterNotFound:
+        alias = config.deployment.alias_of_instance
+        if alias is None:
             return None
         else:
-            return self.alias.name + parameter['Parameter']['Value']
+            try:
+                parameter = aws.ssm.get_parameter(Name=config.live_instance_parameter)
+            except aws.ssm.exceptions.ParameterNotFound:
+                return None
+            else:
+                return alias.name + parameter['Parameter']['Value']
 
     def _is_live(self) -> bool:
         return self.live_instance == self.stage
 
     def rest(self):
+        self._check_instance()
         assert not config.share_opensearch_domain, R(
             'The instance does not have an OpenSearch domain of its own')
         self._check_rest()
@@ -1070,8 +1080,10 @@ class BlueGreenDeploymentService(DeploymentService):
 
     def _check_rest(self):
         if self._is_live():
-            raise DeploymentPreconditionFailed('Refusing to rest the live instance',
-                                               config.live_instance_parameter)
+            raise DeploymentPreconditionFailed(
+                'Refusing to rest the live instance',
+                config.live_instance_parameter
+            )
         api_ids = {self._rest_api_id(app_name) for app_name in config.app_names()}
         live_domains = []
         for app_name in config.app_names():
@@ -1083,7 +1095,10 @@ class BlueGreenDeploymentService(DeploymentService):
                 if mapping is not None and mapping[0] in api_ids:
                     live_domains.append(domain)
         if live_domains:
-            raise DeploymentPreconditionFailed('Refusing to rest a live instance', live_domains)
+            raise DeploymentPreconditionFailed(
+                'Refusing to rest a live instance',
+                live_domains
+            )
 
     def _floating_domains(self, app_name: str) -> list[str]:
         """

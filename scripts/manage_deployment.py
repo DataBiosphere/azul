@@ -27,7 +27,6 @@ from azul.args import (
     AzulArgumentHelpFormatter,
 )
 from azul.deployment import (
-    BlueGreenDeploymentService,
     DeploymentService,
 )
 from azul.logging import (
@@ -72,20 +71,19 @@ def main(argv: list[str]):
                             help='The number of seconds to wait for '
                                  'the deployment to answer')
     args = parser.parse_args(argv)
+    service = DeploymentService()
     if args.command == 'wait_ready':
-        DeploymentService().wait_ready(args.timeout)
+        service.wait_ready(args.timeout)
+    elif args.command == 'go_live':
+        service.go_live(args.timeout)
+    elif args.command == 'rest':
+        service.rest()
+    elif args.command == 'detach':
+        service.detach(args.app, args.rest_api_id, args.stage)
+    elif args.command == 'attach':
+        service.attach(args.app, args.rest_api_id, args.stage)
     else:
-        blue_green = BlueGreenDeploymentService()
-        if args.command == 'go_live':
-            blue_green.go_live(args.timeout)
-        elif args.command == 'rest':
-            blue_green.rest()
-        elif args.command == 'detach':
-            blue_green.detach(args.app, args.rest_api_id, args.stage)
-        elif args.command == 'attach':
-            blue_green.attach(args.app, args.rest_api_id, args.stage)
-        else:
-            assert False, args.command
+        assert False, args.command
 
 
 if __name__ == '__main__':

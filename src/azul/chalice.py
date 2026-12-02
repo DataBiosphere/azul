@@ -61,7 +61,7 @@ from azul.csp import (
     CSP,
 )
 from azul.deployment import (
-    BlueGreenDeploymentService,
+    DeploymentService,
 )
 from azul.http import (
     parse_header,
@@ -1160,17 +1160,13 @@ def cache_per_catalog[C: Controller, **P, R](f: Callable[Concatenate[C, P], R]
 class DeploymentController(Controller):
 
     @cached_property
-    def _service(self) -> BlueGreenDeploymentService:
-        return BlueGreenDeploymentService()
+    def _service(self) -> DeploymentService:
+        return DeploymentService()
 
     def deployment(self) -> JSON:
         return {
             'deployment_stage': config.deployment_stage,
             'blue_green_mode': config.deployment.blue_green_mode,
             'effective_stage': config.effective_stage,
-            'live_instance': (
-                self._service.live_instance
-                if config.deployment.is_instance else
-                None
-            )
+            'live_instance': self._service.live_instance
         }
