@@ -2007,29 +2007,38 @@ class Deployment:
             return self.config.blue_green_mode
 
     @property
-    def _numeric_suffix(self) -> re.Match[str] | None:
-        return re.fullmatch(r'(.*\D)(\d+)', self.name)
-
-    @property
     def alias(self) -> Self | None:
         """
-        The alias that this deployment is an instance of, or ``None`` if
-        this deployment isn't an instance. An instance is a deployment in
-        blue-green mode whose name has a numeric suffix, the number of the
-        instance. Removing the suffix yields the name of the alias. Outside
-        of blue-green mode, a numeric suffix has no meaning.
+        None, if this deployment is stand-alone. Otherwise, the alias of the
+        deployment in blue-green mode that this deployment belongs to, which is
+        this deployment itself if it is the alias.
 
         >>> Deployment('anvilprod').alias is None
         True
         """
-        match = self._numeric_suffix
-        if match is not None and self.blue_green_mode:
-            alias, number = match.groups()
-            assert number in ('1', '2'), R(
-                'The number of an instance must be 1 or 2', self.name)
-            return type(self)(alias)
+        if self.blue_green_mode:
+            # instance or alias
+            match = re.fullmatch(r'(.*\D)(\d+)', self.name)
+            if match is None:
+                # alias
+                return self
+            else:
+                # instance
+                alias, number = match.groups()
+                assert number in ('1', '2'), R(
+                    'The number of an instance must be 1 or 2', self.name)
+                return type(self)(alias)
         else:
+            # stand-alone
             return None
+
+    @property
+    def alias_of_instance(self) -> Self | None:
+        """
+        Like :meth:`alias` but returns None if self is an alias.
+        """
+        alias = self.alias
+        return None if alias is self else alias
 
     @property
     def is_alias(self) -> bool:
@@ -2041,7 +2050,7 @@ class Deployment:
         >>> Deployment('anvilprod').is_alias
         False
         """
-        return self.blue_green_mode and self._numeric_suffix is None
+        return self.alias == self
 
     @property
     def is_instance(self) -> bool:
@@ -2052,7 +2061,7 @@ class Deployment:
         >>> Deployment('anvilprod').is_instance
         False
         """
-        return self.alias is not None
+        return self.alias_of_instance is not None
 
     def render(self) -> JSON:
         """

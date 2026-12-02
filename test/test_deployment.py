@@ -114,7 +114,7 @@ class TestBlueGreenMode(AzulUnitTestCase):
         """
         instances: dict[str, dict[str, Deployment]] = defaultdict(dict)
         for deployment in Deployment.all():
-            alias = deployment.alias
+            alias = deployment.alias_of_instance
             if alias is not None:
                 number = deployment.name.removeprefix(alias.name)
                 instances[alias.name][number] = deployment

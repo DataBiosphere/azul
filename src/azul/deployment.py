@@ -895,7 +895,7 @@ class BlueGreenDeploymentService(DeploymentService):
     def __init__(self):
         super().__init__()
         deployment = config.deployment
-        alias = deployment.alias
+        alias = deployment.alias_of_instance
         assert alias is not None, R(
             'The selected deployment is not an instance in blue-green mode',
             deployment.name)

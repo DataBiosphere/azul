@@ -273,7 +273,7 @@ class T:
         return one(
             d.name
             for d in Deployment.all()
-            if d.alias == alias and d.name != self.branch
+            if d.alias_of_instance == alias and d.name != self.branch
         )
 
 
