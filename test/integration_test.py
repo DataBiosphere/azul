@@ -2796,11 +2796,15 @@ class CanBundleScriptIntegrationTest(SourceSelectingIntegrationTest):
                 self.assertIsInstance(links, list)
                 entities = set(map(EntityReference.parse, entities.keys()))
                 for link in map(EntityLink.from_json, links):
-                    self.assertGreater(len(link.inputs), 0)
+                    # A primary bundle excludes the biosamples other than the
+                    # bundle entity, so an activity that uses only such other
+                    # biosamples has no inputs in the bundle.
+                    if link.activity is None:
+                        self.assertGreater(len(link.inputs), 0)
                     self.assertGreater(len(link.outputs), 0)
-                    # Since we know the links' inputs and outputs are nonempty,
-                    # this also validates that bundles containing only orphans
-                    # contain no links.
+                    # Since we know the links' outputs are nonempty, this also
+                    # validates that bundles containing only orphans contain no
+                    # links.
                     self.assertIsSubset(link.all_entities, entities)
             else:
                 assert False, metadata_plugin_name
