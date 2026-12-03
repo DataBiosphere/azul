@@ -584,6 +584,7 @@ class ManifestService(QueryService):
                      format: ManifestFormat,
                      catalog: CatalogName,
                      filters: Filters,
+                     base_url: furl,
                      partition: ManifestPartition,
                      manifest_key: ManifestKey | None = None
                      ) -> Manifest | ManifestPartition:
@@ -612,6 +613,9 @@ class ManifestService(QueryService):
         :param filters: The filters by which to restrict the contents of the
                         manifest.
 
+        :param base_url: The base URL of the request for the manifest. The file
+                         URLs inside the manifest will use it.
+
         :param partition: The manifest partition to generate. Not all manifests
                           involve multiple partitions. If they don't, a Manifest
                           instance will be returned. Otherwise, the next
@@ -625,7 +629,7 @@ class ManifestService(QueryService):
                              stored under the given key.
         """
         generator_cls = ManifestGenerator.cls_for_format(format)
-        generator = generator_cls(self, catalog, filters)
+        generator = generator_cls(self, catalog, filters, base_url)
         if manifest_key is None:
             manifest_key = generator.manifest_key()
         if partition.is_first:
@@ -653,10 +657,11 @@ class ManifestService(QueryService):
     def get_cached_manifest(self,
                             format: ManifestFormat,
                             catalog: CatalogName,
-                            filters: Filters
+                            filters: Filters,
+                            base_url: furl
                             ) -> Manifest:
         generator_cls = ManifestGenerator.cls_for_format(format)
-        generator = generator_cls(self, catalog, filters)
+        generator = generator_cls(self, catalog, filters, base_url)
         manifest_key = generator.manifest_key()
         return self._get_cached_manifest(generator_cls, manifest_key)
 
@@ -946,7 +951,8 @@ class ManifestGenerator(metaclass=ABCMeta):
     def __init__(self,
                  service: ManifestService,
                  catalog: CatalogName,
-                 filters: Filters
+                 filters: Filters,
+                 base_url: furl
                  ) -> None:
         """
         Construct a generator instance.
@@ -957,12 +963,16 @@ class ManifestGenerator(metaclass=ABCMeta):
         :param filters: the filter to use when querying the index for the
                         documents to be transformed into the manifest
 
+        :param base_url: the base URL of the request for the manifest, which the
+                         file URLs inside the manifest will use
+
         :param service: the service to use when querying the index
         """
         super().__init__()
         self.service = service
         self.catalog = catalog
         self.filters = filters
+        self.base_url = base_url
         self.file_url_func = service.file_url_func
 
     manifest_namespace = UUID('ca1df635-b42c-4671-9322-b0a7209f0235')
@@ -990,6 +1000,12 @@ class ManifestGenerator(metaclass=ABCMeta):
             catalog,
             format.value,
             content_hash,
+            # In blue-green mode, a manifest requested from an instance via its
+            # canonical host name should not be reused when an otherwise
+            # identical request for it is made through the alias host name while
+            # that instance is live. This is because the manifest embeds file
+            # URLs that reference the host name from the manifest request.
+            str(self.base_url),
             filter_string
         ]
         joiner = ','
@@ -1211,6 +1227,7 @@ class ManifestGenerator(metaclass=ABCMeta):
                                           file_uuid=json_str(file[special_fields.file_uuid.name_in_hit]),
                                           version=json_str(file['version']),
                                           fetch=False,
+                                          base_url=self.base_url,
                                           **args))
 
     def _azul_mirror_uri(self, source: SourceRef, file: JSON) -> str | None:

@@ -112,6 +112,8 @@ def env() -> Mapping[str, str | None]:
 
         'AZUL_DEPLOYMENT_STAGE': 'tempdev',
 
+        'azul_blue_green_mode': '1',
+
         'AZUL_DOMAIN_NAME': 'temp.gi.ucsc.edu',
 
         'AZUL_S3_BUCKET': 'edu-ucsc-gi-platform-temp-dev-storage-{AZUL_DEPLOYMENT_STAGE}.{AWS_DEFAULT_REGION}',

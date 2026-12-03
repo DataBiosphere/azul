@@ -10,6 +10,7 @@ converted back into a list when processed in the Terraform config.
 """
 import json
 import logging
+import time
 from typing import (
     Sequence,
 )
@@ -18,6 +19,7 @@ import jq
 from more_itertools import (
     padded,
 )
+import opensearchpy
 
 from azul import (
     config,
@@ -37,8 +39,11 @@ from azul.opensearch import (
 
 log = logging.getLogger(__name__)
 
-# How many times to try getting the node IDs from AWS before giving up.
-max_attempts = 10
+# How many times to try getting the node IDs from the OpenSearch domain before
+# giving up, and how many seconds to wait between attempts. A new domain may
+# refuse connections for several minutes after AWS reports it as created.
+max_attempts = 60
+retry_interval = 10
 
 
 def main() -> None:
@@ -52,7 +57,20 @@ def get_node_ids() -> Sequence[str]:
     Return a list of ES node IDs used by the current deployment.
     """
     opensearch = OpenSearchClientFactory.get()
-    nodes = opensearch.nodes.info()
+    nodes = None
+    attempt = 0
+    while nodes is None:
+        attempt += 1
+        try:
+            nodes = opensearch.nodes.info()
+        except opensearchpy.ConnectionError as e:
+            if attempt == max_attempts:
+                raise
+            else:
+                log.warning('Attempt %r of %r to get the node IDs failed, '
+                            'retrying in %r seconds: %r',
+                            attempt, max_attempts, retry_interval, e)
+                time.sleep(retry_interval)
     return sorted(nodes['nodes'].keys())
 
 

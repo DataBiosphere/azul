@@ -20,13 +20,16 @@ Linked issue: #0000
 - [ ] `A08` Title of linked issue matches `Promotion yyyy-mm-dd`
 - [ ] `A09` PR title starts with title of linked issue followed by ` prod`
 - [ ] `A10` PR title references the linked issue
-- [ ] `A11` Propagated the `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `backup:gitlab`, `reindex:partial`, `reindex:prod`, `mirror:partial` and `mirror:prod` labels and associated notes from the PRs included in this promotion <sub>or none of the promoted PRs include any of these labels</sub>
+- [ ] `A11` Propagated the `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `backup:gitlab`, `deindex:catalogs`, `deindex:sources`, `reindex:sources`, `reindex:catalogs`, `reindex:prod`, `mirror:partial` and `mirror:prod` labels and associated notes from the PRs included in this promotion <sub>or none of the promoted PRs include any of these labels</sub>
 
 
 ### Author (reindex)
 
 - [ ] `C01` This PR is labeled `reindex:prod` <sub>or the changes introduced by it will not require reindexing of `prod`</sub>
-- [ ] `C02` This PR is labeled `reindex:partial` and its description documents the specific reindexing procedure for `prod` <sub>or requires a full reindex or is not labeled`reindex:prod`</sub>
+- [ ] `C02` This PR is labeled `deindex:catalogs` and its description lists the catalogs to delete in `prod` <sub>or this PR does not require that, or is not labeled `reindex:prod`</sub>
+- [ ] `C03` This PR is labeled `deindex:sources` and its description lists the sources to deindex in `prod` <sub>or this PR does not require that, or is not labeled `reindex:prod`</sub>
+- [ ] `C04` This PR is labeled `reindex:sources` and its description lists the sources to index in `prod` <sub>or this PR does not require that, or is not labeled `reindex:prod`</sub>
+- [ ] `C05` This PR is labeled `reindex:catalogs` and its description lists the catalogs to index in `prod` <sub>or this PR does not require that, or is not labeled `reindex:prod`</sub>
 
 
 ### Author (mirror)
@@ -117,13 +120,13 @@ Promoted PRs in status *Done* do not need to be moved.
 
 ### Operator (reindex)
 
-- [ ] `T01` In `prod`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T02` In `prod`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T03` In `prod`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T04` In `prod`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T05` Started full reindex in `prod` <sub>or this PR is not labeled `reindex:prod` or it is labeled reindex:partial</sub>
-- [ ] `T06` Checked for, triaged and possibly requeued messages in both fail queues in `prod` <sub>or this PR is not labeled `reindex:prod` or it is labeled reindex:partial</sub>
-- [ ] `T07` Emptied fail queues in `prod` <sub>or this PR is not labeled `reindex:prod` or it is labeled reindex:partial</sub>
+- [ ] `T01` In `prod`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `deindex:catalogs`</sub>
+- [ ] `T02` In `prod`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `deindex:sources`</sub>
+- [ ] `T03` In `prod`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `reindex:sources`</sub>
+- [ ] `T04` In `prod`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `reindex:catalogs`</sub>
+- [ ] `T05` Started full reindex in `prod` <sub>or this PR is not labeled `reindex:prod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T06` Checked for, triaged and possibly requeued messages in both fail queues in `prod` <sub>or this PR is not labeled `reindex:prod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T07` Emptied fail queues in `prod` <sub>or this PR is not labeled `reindex:prod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `T08` Restarted the Data Browser pipeline for the [ucsc/hca/prod branch](https://gitlab.azul.data.humancellatlas.org/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Fhca%2Fprod) on GitLab in `prod`, and it succeeded <sub>or this PR is not labeled `reindex:prod`</sub>
 - [ ] `T09` Restarted the Data Browser pipeline for the [ucsc/lungmap/prod branch](https://gitlab.azul.data.humancellatlas.org/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Flungmap%2Fprod) on GitLab in `prod`, and it succeeded <sub>or this PR is not labeled `reindex:prod`</sub>
 - [ ] `T10` Restarted `deploy_browser` job in the GitLab pipeline for this PR in `prod`, and it succeeded <sub>or this PR is not labeled `reindex:prod`</sub>

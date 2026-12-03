@@ -6,6 +6,9 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from contextlib import (
+    suppress,
+)
 from datetime import (
     datetime,
 )
@@ -36,6 +39,9 @@ from furl import (
 )
 from more_itertools import (
     one,
+)
+from moto import (
+    mock_aws,
 )
 
 from app_test_case import (
@@ -115,6 +121,7 @@ from azul.terra import (
 )
 from azul_test_case import (
     LungmapTestCase,
+    patch_config,
 )
 from indexer import (
     DCP1CannedBundleTestCase,
@@ -2204,6 +2211,56 @@ class TestIndexResponse(IndexResponseTestCase):
                     }
                     self.assertEqual(expected_json, response.json()['git'])
 
+    @mock_aws
+    def test_deployment(self):
+        url = str(self.base_url.set(path='/deployment'))
+        name = config.deployment_stage
+        parameter = f'/azul/{name}/live'
+        for kind, deployment_stage, blue_green_mode in [
+            ('stand-alone', name, False),
+            ('alias', name, True),
+            ('instance', name + '2', True)
+        ]:
+            for live_number in [None, 1, 2]:
+                for standby in [False, True]:
+                    with self.subTest(kind, live_number=live_number, standby=standby):
+                        if live_number is None:
+                            with suppress(aws.ssm.exceptions.ParameterNotFound):
+                                aws.ssm.delete_parameter(Name=parameter)
+                        else:
+                            aws.ssm.put_parameter(Name=parameter,
+                                                  Value=str(live_number),
+                                                  Type='String',
+                                                  Overwrite=True)
+                        for number in [1, 2]:
+                            domain = f'azul-index-{name}{number}'
+                            if number == live_number or standby:
+                                with suppress(aws.opensearch.exceptions.ResourceAlreadyExistsException):
+                                    aws.opensearch.create_domain(DomainName=domain)
+                            else:
+                                with suppress(aws.opensearch.exceptions.ResourceNotFoundException):
+                                    aws.opensearch.delete_domain(DomainName=domain)
+                        with (
+                            patch_config('deployment_stage', deployment_stage),
+                            patch_config('blue_green_mode', blue_green_mode),
+                            patch_config('opensearch_domain', f'azul-index-{deployment_stage}')
+                        ):
+                            response = self._http_client.request('GET', url)
+                        raise_on_status(response)
+                        live = live_number is not None and blue_green_mode
+                        expected_json = {
+                            'deployment_stage': deployment_stage,
+                            'blue_green_mode': blue_green_mode,
+                            'effective_stage': name,
+                            'live_instance': name + str(live_number) if live else None,
+                            'other_instance': (
+                                None if not live else
+                                'standby' if standby else
+                                'resting'
+                            )
+                        }
+                        self.assertEqual(expected_json, response.json())
+
 
 class TestFileTypeSummaries(IndexResponseTestCase):
 
@@ -3755,7 +3812,7 @@ class TestListCatalogsResponse(DCP1CannedBundleTestCase, LocalAppTestCase):
         response = self._http_client.request('DELETE', str(url))
         self.assertEqual(405, response.status)
         self.assertEqual('GET', response.headers['Allow'])
-        self.assertIsSubset(AzulChaliceApp.security_headers().items(),
+        self.assertIsSubset(AzulChaliceApp.standard_headers().items(),
                             set(list(response.headers.items())))
         self.assertEqual('no-store', response.headers['Cache-Control'])
         self.assertNotIn('Access-Control-Expose-Headers', response.headers)
