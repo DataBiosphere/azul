@@ -48,6 +48,22 @@ put it there. One option is the RFC's code in `error` and the class name in
 `error_description`.
 
 
+## TDR's refusals get the default challenge
+
+Inferred from the code, not tested. `UserCredentialsProvider.insufficient_access`
+(`src/azul/terra.py:257`) returns a plain `UnauthorizedError`, which the TDR
+client raises when TDR answers a request made with a user's access token with a
+401 or 403 (`_check_response`, `src/azul/terra.py:593`), when a snapshot isn't
+visible to the user (`_lookup_source`, `:426`), and when BigQuery refuses access
+(`check_bigquery_access`, `:444`). The resulting 401 reaches the service's
+fallback (`_default_challenge_middleware`, `src/azul/chalice.py`), which adds a
+bare `Bearer` challenge and logs a warning. A 401 from TDR should carry
+`error="invalid_token"`, and a lack of access would rather be a 403, possibly
+with `error="insufficient_scope"`. The documented 401 cases don't mention it
+either. Related to #4463, which concerns Azul conflating 401 and 403. Which
+service endpoints reach this path hasn't been traced.
+
+
 ## APATs revived by the victim's logins
 
 A deviation from the design in #452. An APAT is suspended while the user's most
