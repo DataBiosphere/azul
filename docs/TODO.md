@@ -21,6 +21,36 @@ responses may stay general, so they aren't listed here.
    only mentions a missing token.
 
 
+## Authorization errors don't follow RFC 6750
+
+Section 3.1 of RFC 6750 assigns a status and an error code to each way a request
+can fail to authenticate. The middleware (`_authenticate`,
+`lambdas/service/app.py:275`) deviates from it:
+
+- An `Authorization` header that isn't two words gets a 401. It should get a
+  400 with `error="invalid_request"`, for a malformed request.
+
+- A token with an unexpected syntax gets a 401 without a challenge. It should
+  carry `error="invalid_token"`.
+
+- A scheme other than `Bearer` gets a 401, which is right. The RFC treats it
+  like a missing token, so the challenge should carry no error code.
+
+Separately, the `error` attribute of the challenges that are sent holds the name
+of an exception class (`InvalidBearerTokenError`, `src/azul/chalice.py`), not
+one of the RFC's error codes. Rule 1 for access tokens put it there. One option
+is the RFC's code in `error` and the class name in `error_description`.
+
+
+## 401 responses without a challenge
+
+Section 15.5.2 of RFC 9110 says that a 401 MUST carry a `WWW-Authenticate`
+header. Only the 401s raised as `InvalidBearerTokenError` do. Those raised by the
+middleware and the plain `UnauthorizedError`s, for a missing token on the `/user`
+endpoints for example, have none. They should carry at least a bare `Bearer`
+challenge.
+
+
 ## APATs revived by the victim's logins
 
 A deviation from the design in #452. An APAT is suspended while the user's most
