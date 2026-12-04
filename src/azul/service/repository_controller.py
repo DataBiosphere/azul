@@ -53,6 +53,7 @@ from azul.lib.strings import (
     format_and_dedent as fd,
 )
 from azul.lib.types import (
+    JSON,
     MutableJSON,
     json_int,
 )
@@ -123,6 +124,13 @@ class RepositoryController(ServiceController):
             ]
         }
 
+    @property
+    def _repository_unauthorized_response(self) -> JSON:
+        return self._unauthorized_response(
+            *self._token_unauthorized_cases,
+            self._repository_rejected_token
+        )
+
     def handlers(self) -> dict[str, Any]:
         @self.app.route(
             path=self._file_path(fetch=False, file_uuid='{file_uuid}'),
@@ -160,7 +168,8 @@ class RepositoryController(ServiceController):
                                 the `Location` header.
                             '''))
                         }
-                    }
+                    },
+                    '401': self._repository_unauthorized_response
                 }
             }
         )
@@ -198,7 +207,8 @@ class RepositoryController(ServiceController):
                                 Location=str
                             )
                         )
-                    }
+                    },
+                    '401': self._repository_unauthorized_response
                 }
             }
         )
@@ -228,7 +238,8 @@ class RepositoryController(ServiceController):
                                 )
                             ))
                         )
-                    }
+                    },
+                    '401': self._repository_unauthorized_response
                 }
             }
         )

@@ -162,6 +162,7 @@ class IndexController(QueryController):
                     '''),
                     **responses.json_content(self._hit_schema)
                 },
+                '401': self._index_unauthorized_response,
                 '404': {
                     'description': fd('''
                         No entity of the given type has the given UUID, in the
@@ -171,6 +172,21 @@ class IndexController(QueryController):
                 }
             }
         }
+
+    @property
+    def _index_unauthorized_response(self) -> JSON:
+        return self._unauthorized_response(
+            *self._token_unauthorized_cases,
+            self._repository_rejected_token
+        )
+
+    @property
+    def _summary_unauthorized_response(self) -> JSON:
+        return self._unauthorized_response(
+            'Registered access was requested without an access token.',
+            *self._token_unauthorized_cases,
+            self._repository_rejected_token
+        )
 
     def _search_entities_spec(self, *, post: bool):
         id_spec_link = '#operations-Index-get_index__entity_type___entity_id_'
@@ -215,7 +231,8 @@ class IndexController(QueryController):
                             hits=schema.array(self._hit_schema)
                         )
                     )
-                }
+                },
+                '401': self._index_unauthorized_response
             }
         }
 
@@ -282,7 +299,12 @@ class IndexController(QueryController):
                         operational, or to check the validity of query parameters
                         for the [GET method]({search_spec_link}).
                     ''')
-                }
+                },
+                '401': (
+                    self._summary_unauthorized_response
+                    if for_summary else
+                    self._index_unauthorized_response
+                )
             }
         }
 
@@ -319,11 +341,7 @@ class IndexController(QueryController):
     @property
     def _summary_error_responses(self) -> JSON:
         return {
-            '401': {
-                'description': fd('''
-                    Registered access was requested without authentication.
-                ''')
-            },
+            '401': self._summary_unauthorized_response,
             '403': {
                 'description': fd(f'''
                     Registered access was requested by a user who has yet to

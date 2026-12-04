@@ -32,7 +32,6 @@ from azul.auth import (
 )
 from azul.chalice import (
     GoneError,
-    InvalidBearerTokenError,
 )
 from azul.filters import (
     Filters,
@@ -40,6 +39,9 @@ from azul.filters import (
 from azul.lib import (
     cached_property,
     mutable_furl,
+)
+from azul.lib.functions import (
+    iif,
 )
 from azul.lib.strings import (
     format_and_dedent as fd,
@@ -179,20 +181,20 @@ class ManifestController(QueryController):
 
     def _route(self, *, fetch: bool, initiate: bool):
         path = self._manifest_path(fetch=fetch, token=None if initiate else '{token}')
+        note = ('' if initiate else fd('''
+            The access token may expire while the manifest is being prepared.
+        ''')) + fd('''
+            If the access token has expired, obtain a new one and repeat the
+            request with it.
+        ''')
         unauthorized_response: JSON = {
-            '401': {
-                'description': fd('''
-                    The `Authorization` header is malformed, or the access token
-                    it contains is invalid or has expired.
-                ''') + ('' if initiate else fd('''
-                    The access token may expire while the manifest is being
-                    prepared.
-                ''')) + fd('''
-                    If the access token has expired, obtain a new one and repeat
-                    the request with it.
-                '''),
-                'headers': InvalidBearerTokenError.headers_spec
-            }
+            '401': self._unauthorized_response(
+                *self._token_unauthorized_cases,
+                # Only the initiating request lists the sources the user can
+                # access, which requires the repository to accept the token
+                *iif(initiate, [self._repository_rejected_token]),
+                note=' '.join(note.split())
+            )
         }
         return self.app.route(
             # The path parameter could be a token *or* an object key, but we don't

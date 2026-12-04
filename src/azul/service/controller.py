@@ -41,8 +41,12 @@ from azul.lib.strings import (
     format_and_dedent as fd,
     pluralize,
 )
+from azul.lib.types import (
+    JSON,
+)
 from azul.oauth2 import (
     InvalidAccessTokenError,
+    InvalidRefreshTokenError,
 )
 from azul.openapi import (
     params,
@@ -52,14 +56,134 @@ from azul.service.source_controller import (
     SourceController,
 )
 from azul.service.user_service import (
+    DeauthorizedPersonalAccessTokenError,
+    ExpiredPersonalAccessTokenError,
+    InauthenticPersonalAccessTokenError,
     InvalidPersonalAccessTokenError,
+    OrphanedPersonalAccessTokenError,
+    ReauthorizationLimitError,
     RejectedAccessTokenError,
+    RevokedPersonalAccessTokenError,
     SuspendedPersonalAccessTokenError,
+    UnknownSessionError,
+    UnknownUserException,
     UserService,
 )
 
 
-class ServiceController(SourceController):
+class HasUnauthorizedResponses:
+    """
+    The documentation of the cases in which an endpoint responds with a 401.
+    Each endpoint lists the ones that apply to it.
+    """
+
+    _missing_token = 'No OAuth 2.0 access token was provided in the `Authorization` header.'
+
+    _malformed_header = 'The `Authorization` header is malformed.'
+
+    _unaccepted_personal_access_token = fd('''
+        A personal access token was provided, which this endpoint does not
+        accept.
+    ''').strip().replace('\n', ' ')
+
+    _repository_rejected_token = fd('''
+        The repository rejected the access token, for example because it was
+        revoked.
+    ''').strip().replace('\n', ' ')
+
+    @property
+    def _reauthorization_limit_hours(self) -> str:
+        return f'{config.reauthorization_limit / 3600:g}'
+
+    @property
+    def _unauthorized_cases(self) -> Mapping[type[Exception], str]:
+        """
+        The cases in which an endpoint responds with a 401 because a method
+        it calls raised an exception, by the class of that exception.
+        """
+        cases = {
+            InvalidAccessTokenError: '''
+                The authorization server rejected the access token, for example
+                because it expired or was revoked.
+            ''',
+            RejectedAccessTokenError: '''
+                This application rejected the access token, for example because
+                it wasn't obtained from this application.
+            ''',
+            UnknownUserException: '''
+                This application has no record of the user's authorization of
+                this application, for example because it expired.
+            ''',
+            UnknownSessionError: '''
+                The access token can't be traced back to an authorization of
+                this application by the user.
+            ''',
+            ReauthorizationLimitError: '''
+                The access token was obtained, directly or through
+                `/user/reauthorize`, from an authorization of this application
+                that the user granted more than {hours} hours ago.
+            ''',
+            InvalidRefreshTokenError: '''
+                The user's authorization of this application was revoked or has
+                expired.
+            ''',
+            InauthenticPersonalAccessTokenError: '''
+                The personal access token is malformed or wasn't issued by this
+                application.
+            ''',
+            ExpiredPersonalAccessTokenError: '''
+                The personal access token has expired.
+            ''',
+            OrphanedPersonalAccessTokenError: '''
+                This application has no record of the authorization of this
+                application by the user the personal access token was issued
+                to, for example because it expired.
+            ''',
+            RevokedPersonalAccessTokenError: '''
+                The personal access token was revoked.
+            ''',
+            SuspendedPersonalAccessTokenError: '''
+                The user the personal access token was issued to last authorized
+                this application more than {hours} hours ago. The token becomes
+                usable again once the user authorizes this application again.
+            ''',
+            DeauthorizedPersonalAccessTokenError: '''
+                The authorization of this application by the user the personal
+                access token was issued to was revoked or has expired.
+            '''
+        }
+        hours = self._reauthorization_limit_hours
+        return {
+            cls: ' '.join(case.format(hours=hours).split())
+            for cls, case in cases.items()
+        }
+
+    def _unauthorized_case(self, case: str | type[Exception]) -> str:
+        return case if isinstance(case, str) else self._unauthorized_cases[case]
+
+    def _expiring(self, case: str | type[Exception]) -> str:
+        case = self._unauthorized_case(case)
+        return 'The access token is about to expire, and ' + case[0].lower() + case[1:]
+
+    def _unauthorized_response(self,
+                               *cases: str | type[Exception],
+                               note: str | None = None
+                               ) -> JSON:
+        """
+        The OpenAPI specification of a 401 response that occurs in the given
+        cases, optionally followed by the given note.
+        """
+        items = ('- ' + self._unauthorized_case(case) for case in cases)
+        paragraphs = ['One of the following applies:', *items]
+        if note is not None:
+            paragraphs.append(note)
+        return {
+            'description': '\n\n'.join(paragraphs),
+            'headers': InvalidBearerTokenError.headers_spec
+        }
+
+
+class ServiceController(SourceController, HasUnauthorizedResponses):
     _file_fqid_parameters_spec = [
         params.path(
             'file_uuid',
@@ -138,6 +262,31 @@ class ServiceController(SourceController):
             if catalog not in config.catalogs:
                 raise NotFoundError(f'Catalog name {catalog!r} does not exist. '
                                     f'Must be one of {set(config.catalogs)}.')
+
+    @property
+    def _token_unauthorized_cases(self) -> list[str | type[Exception]]:
+        """
+        The cases in which an endpoint responds with a 401 because the
+        `Authorization` header is malformed, or because :meth:`_authentication`
+        rejects the token in that header.
+        """
+        if self.accepts_personal_access_token:
+            apat_cases: list[str | type[Exception]] = [
+                InauthenticPersonalAccessTokenError,
+                ExpiredPersonalAccessTokenError,
+                OrphanedPersonalAccessTokenError,
+                RevokedPersonalAccessTokenError,
+                SuspendedPersonalAccessTokenError,
+                DeauthorizedPersonalAccessTokenError
+            ]
+        else:
+            apat_cases = [self._unaccepted_personal_access_token]
+        return [
+            self._malformed_header,
+            InvalidAccessTokenError,
+            RejectedAccessTokenError,
+            *apat_cases
+        ]
 
     def _authentication(self) -> Authentication | None:
         authentication = super()._authentication()

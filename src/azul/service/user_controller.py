@@ -20,9 +20,6 @@ from chalice.app import (
 )
 import chevron
 
-from azul import (
-    config,
-)
 from azul.auth import (
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
@@ -75,6 +72,9 @@ from azul.service.contract_service import (
     ContractService,
     NoSuchContractError,
 )
+from azul.service.controller import (
+    HasUnauthorizedResponses,
+)
 from azul.service.user_service import (
     ContractAcceptance,
     ReauthorizationLimitError,
@@ -92,7 +92,7 @@ class UserUpdate(JSONTypedDict):
     accepted_contracts: NotRequired[dict[str, ContractAcceptance | None] | None]
 
 
-class UserController(Controller):
+class UserController(Controller, HasUnauthorizedResponses):
     accepts_personal_access_token = True
     _json_content_type = 'application/json'
     _form_content_type = 'application/x-www-form-urlencoded'
@@ -617,10 +617,6 @@ class UserController(Controller):
         return self._token_response(response)
 
     @property
-    def _reauthorization_limit_hours(self) -> str:
-        return f'{config.reauthorization_limit / 3600:g}'
-
-    @property
     def _user_schema(self) -> JSON:
         return object(
             email=describe(str, 'The email address of the user'),
@@ -650,67 +646,6 @@ class UserController(Controller):
                 ''')
             )
         )
-
-    # The cases in which an endpoint of this controller responds with a 401.
-    # Each endpoint lists the ones that apply to it.
-
-    _missing_token = 'No OAuth 2.0 access token was provided in the `Authorization` header.'
-
-    _malformed_header = 'The `Authorization` header is malformed.'
-
-    @property
-    def _unauthorized_cases(self) -> Mapping[type[Exception], str]:
-        """
-        The cases in which an endpoint of this controller responds with a 401
-        because one of its methods raised an exception, by the class of that
-        exception.
-        """
-        cases = {
-            InvalidAccessTokenError: '''
-                The authorization server rejected the access token, for example
-                because it expired or was revoked.
-            ''',
-            RejectedAccessTokenError: '''
-                This application rejected the access token, for example because
-                it wasn't obtained from this application.
-            ''',
-            UnknownUserException: '''
-                This application has no record of the user's authorization of
-                this application, for example because it expired.
-            ''',
-            UnknownSessionError: '''
-                The access token can't be traced back to an authorization of
-                this application by the user.
-            ''',
-            ReauthorizationLimitError: '''
-                The access token was obtained, directly or through
-                `/user/reauthorize`, from an authorization of this application
-                that the user granted more than {hours} hours ago.
-            ''',
-            InvalidRefreshTokenError: '''
-                The user's authorization of this application was revoked or has
-                expired.
-            '''
-        }
-        hours = self._reauthorization_limit_hours
-        return {
-            cls: ' '.join(case.format(hours=hours).split())
-            for cls, case in cases.items()
-        }
-
-    def _unauthorized_case(self, case: str | type[Exception]) -> str:
-        return case if isinstance(case, str) else self._unauthorized_cases[case]
-
-    def _expiring(self, case: str | type[Exception]) -> str:
-        case = self._unauthorized_case(case)
-        return 'The access token is about to expire, and ' + case[0].lower() + case[1:]
-
-    def _unauthorized_response(self, *cases: str | type[Exception]) -> JSON:
-        items = ('- ' + self._unauthorized_case(case) for case in cases)
-        return {
-            'description': '\n\n'.join(['One of the following applies:', *items]),
-            'headers': InvalidBearerTokenError.headers_spec
-        }
 
     @property
     def _user_error_responses(self) -> JSON:

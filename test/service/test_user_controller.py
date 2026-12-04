@@ -89,6 +89,7 @@ from azul.service.user_service import (
     DeauthorizedPersonalAccessTokenError,
     ExpiredPersonalAccessTokenError,
     InauthenticPersonalAccessTokenError,
+    InvalidPersonalAccessTokenError,
     OrphanedPersonalAccessTokenError,
     RejectedAccessTokenError,
     RevokedPersonalAccessTokenError,
@@ -1105,7 +1106,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
 
     def test_unauthorized_cases(self):
         """
-        Every exception that the user endpoints translate into a 401 should be
+        Every exception that an endpoint translates into a 401 should be
         documented as one of the cases of that response, and every documented
         case should correspond to such an exception.
         """
@@ -1118,9 +1119,12 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 isinstance(cls, type)
                 and issubclass(cls, Exception)
                 and cls.__module__ == module.__name__
+                # Only its subclasses are raised
+                and cls is not InvalidPersonalAccessTokenError
             )
         }
         unauthorized = set()
+        # The endpoints of the user controller
         for cls in exceptions:
             for context in [controller._rejecting_unusable_token,
                             controller._rejecting_unusable_session]:
@@ -1131,6 +1135,19 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     unauthorized.add(cls)
                 except Exception:
                     pass
+        # The endpoints of the other controllers, which verify the token in
+        # `ServiceController._authentication`. A JWT-shaped token passes the
+        # syntax check as a personal access token.
+        apat = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+        for cls in exceptions:
+            for method, token in [
+                ('verify_access_token', self._mock_access_token),
+                ('exchange_token', apat)
+            ]:
+                with patch.object(UserService, method, side_effect=cls()):
+                    response = self._request('GET', '/repository/sources', token)
+                if response.status == 401:
+                    unauthorized.add(cls)
         cases = controller._unauthorized_cases
         for cls in unauthorized:
             with self.subTest(exception=cls.__name__):

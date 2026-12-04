@@ -1115,6 +1115,17 @@
                     },
                     "200": {
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index__entity_type_).\n"
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -3003,6 +3014,17 @@
                                     ],
                                     "additionalProperties": false
                                 }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -4896,6 +4918,17 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n.\n",
@@ -6766,6 +6799,17 @@
                             }
                         }
                     },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
+                    },
                     "404": {
                         "description": "\nNo entity of the given type has the given UUID, in the\ngiven catalog and among the sources the request is\nauthorized to access.\n"
                     }
@@ -6832,6 +6876,17 @@
                     },
                     "200": {
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index_summary).\n"
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8545,7 +8600,15 @@
                         }
                     },
                     "401": {
-                        "description": "\nRegistered access was requested without authentication.\n"
+                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "403": {
                         "description": "\nRegistered access was requested by a user who has yet to\naccept the current version of the\n[corresponding contract][1].\n\n[1]: #operations-tag-Contracts\n"
@@ -10240,7 +10303,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n",
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -11954,7 +12017,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nThe access token may expire while the manifest is being\nprepared.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n",
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12043,7 +12106,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n",
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13772,7 +13835,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nThe access token may expire while the manifest is being\nprepared.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n",
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13826,6 +13889,17 @@
                                     "type": "string"
                                 },
                                 "description": "\nSet to a value that makes user agents download the file\ninstead of rendering it, suggesting a meaningful name\nfor the downloaded file stored on the user's file\nsystem. The suggested file name is taken  from the\n`fileName` request parameter or, if absent, from\nmetadata describing the file. It generally does not\ncorrelate with the path component of the URL returned in\nthe `Location` header.\n"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -13930,6 +14004,17 @@
                                     ],
                                     "additionalProperties": false
                                 }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -14044,6 +14129,17 @@
                                     ],
                                     "additionalProperties": false
                                 }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
