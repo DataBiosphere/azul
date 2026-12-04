@@ -21,6 +21,16 @@ responses may stay general, so they aren't listed here.
    only mentions a missing token.
 
 
+## The indexer's OpenAPI spec omits authentication
+
+Inferred from the generated spec and the code, not tested. The indexer
+authenticates requests by their HMAC signature (`_authenticate`,
+`lambdas/indexer/app.py:104`, through `auth_from_request`,
+`src/azul/hmac.py:54`), but its spec declares no security scheme and no
+security requirements, globally or for any of its 16 operations. Older than this
+branch. Not filed.
+
+
 ## Authorization errors don't follow RFC 6750
 
 Section 3.1 of RFC 6750 assigns a status and an error code to each way a request
