@@ -9,10 +9,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 Found by reading the code, not by sending requests. The descriptions of 400
 responses may stay general, so they aren't listed here.
 
-5) `/user/authorize` documents no 401, but a malformed `Authorization` header
-   gets one from the middleware (`_authenticate`, `lambdas/service/app.py:275`).
-   A client has no reason to send that header to this endpoint.
-
 6) Outside `/user`, and older than this branch: the index endpoints
    (`src/azul/service/index_controller.py:432`, `:455`) and the repository
    endpoints (`src/azul/service/repository_controller.py:239`, `:255`) verify a
