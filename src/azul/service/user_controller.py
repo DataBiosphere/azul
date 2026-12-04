@@ -177,6 +177,8 @@ class UserController(Controller):
                     }
                 },
                 'tags': ['User'],
+                # Makes the endpoint reject an `Authorization` header
+                'security': [],
                 'responses': {
                     '200': {
                         'description': fd('''
@@ -206,8 +208,10 @@ class UserController(Controller):
                         'description': fd('''
                             The request body is malformed or lacks a required
                             property, the authorization code in it has an
-                            unexpected syntax, or the `scope` property of a JSON
-                            body lacks any of the {required_oauth_scopes} scopes.
+                            unexpected syntax, the `scope` property of a JSON
+                            body lacks any of the {required_oauth_scopes} scopes,
+                            or the request has an `Authorization` header, which
+                            this endpoint does not accept.
                         ''', required_oauth_scopes=self._required_oauth_scopes)
                     }
                 }

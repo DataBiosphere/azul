@@ -14073,7 +14073,7 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "\nThe request body is malformed or lacks a required\nproperty, the authorization code in it has an\nunexpected syntax, or the `scope` property of a JSON\nbody lacks any of the `email` and `openid` scopes.\n"
+                        "description": "\nThe request body is malformed or lacks a required\nproperty, the authorization code in it has an\nunexpected syntax, the `scope` property of a JSON\nbody lacks any of the `email` and `openid` scopes,\nor the request has an `Authorization` header, which\nthis endpoint does not accept.\n"
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14186,7 +14186,8 @@
                 },
                 "tags": [
                     "User"
-                ]
+                ],
+                "security": []
             }
         },
         "/user/token": {

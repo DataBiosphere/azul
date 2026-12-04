@@ -209,6 +209,7 @@ class AzulChaliceApp(Chalice):
         self.app_module_path = app_module_path
         self.loaded_dynamically = module_loaded_dynamically(globals)
         self.non_interactive_routes: set[tuple[str, str]] = set()
+        self._routes_rejecting_authorization: set[tuple[str, str]] = set()
         assert 'paths' not in spec, R('The top-level spec must not define paths')
         self._specs: JSON = self._add_contact_to_spec(spec)
         self._paths: MutableJSON = {}
@@ -440,6 +441,14 @@ class AzulChaliceApp(Chalice):
                      reason for the default is so that the signature of the
                      override is compatible with that of the overridden method,
                      a mypy requirement.
+
+                     If the Operation Object declares an empty list of
+                     security requirements (`'security': []`), the route
+                     rejects every request that has an `Authorization` header
+                     with a 400, without parsing that header. Note that this
+                     is stricter than what that declaration means in OpenAPI,
+                     namely that the route requires no credentials. Don't
+                     declare it for a route that merely ignores credentials.
         """
         assert spec is not None, R("Argument 'spec' is required")
         if enabled:
@@ -452,6 +461,9 @@ class AzulChaliceApp(Chalice):
                 assert bool(methods), R('Must list methods with interactive=False')
                 self.non_interactive_routes.update((path, method) for method in methods)
             spec = deep_dict_merge(self.default_specs(), spec, override=True)
+            if spec.get('security') == []:
+                assert bool(methods), R("Must list methods with 'security': []")
+                self._routes_rejecting_authorization.update((path, method) for method in methods)
             chalice_decorator = super().route(path, methods=methods, **kwargs)
 
             def decorator(view_func):
@@ -588,7 +600,13 @@ class AzulChaliceApp(Chalice):
         return None
 
     def __authenticate(self):
-        auth = self._authenticate()
+        request = not_none(self.current_request)
+        if (request.path, request.method) not in self._routes_rejecting_authorization:
+            auth = self._authenticate()
+        elif 'Authorization' in request.headers:
+            raise BadRequestError('This endpoint does not accept an Authorization header')
+        else:
+            auth = None
         attribute_name = 'authentication'
         setattr(self.current_request, attribute_name, auth)
         if auth is None:

@@ -541,6 +541,28 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     self.assertEqual(400, response.status)
             token_for_code.assert_not_called()
 
+    def test_authorize_rejects_authorization_header(self):
+        url = str(self.base_url.set(path='/user/authorize'))
+        body = json.dumps({'code': self._mock_auth_code, 'scope': 'openid email'})
+        apat = self._authorize_and_mint()
+        with self._mock_token_for_code() as token_for_code:
+            # The header is rejected without being parsed, so a malformed one
+            # is rejected the same way as a well-formed one
+            for description, header in [
+                ('access token', f'Bearer {self._mock_access_token}'),
+                ('personal access token', f'Bearer {apat.token}'),
+                ('no scheme', self._mock_access_token),
+                ('other scheme', 'Basic dXNlcjpwYXNz'),
+                ('unredactable token', 'Bearer not_a_token')
+            ]:
+                with self.subTest(description):
+                    headers = {'Content-Type': 'application/json', 'Authorization': header}
+                    response = self._http_client.request('POST', url, body=body, headers=headers)
+                    self.assertEqual(400, response.status)
+                    message = 'This endpoint does not accept an Authorization header'
+                    self.assertEqual(message, json.loads(response.data)['Message'])
+            token_for_code.assert_not_called()
+
     def test_mint_personal_access_token(self):
         with self._mock_token_for_code():
             with self._mock_token_info() as token_info:
