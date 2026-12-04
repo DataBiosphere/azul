@@ -32,6 +32,7 @@ from azul.auth import (
 )
 from azul.chalice import (
     GoneError,
+    InvalidBearerTokenError,
 )
 from azul.filters import (
     Filters,
@@ -178,7 +179,7 @@ class ManifestController(QueryController):
 
     def _route(self, *, fetch: bool, initiate: bool):
         path = self._manifest_path(fetch=fetch, token=None if initiate else '{token}')
-        unauthorized_response = {
+        unauthorized_response: JSON = {
             '401': {
                 'description': fd('''
                     The `Authorization` header is malformed, or the access token
@@ -189,7 +190,8 @@ class ManifestController(QueryController):
                 ''')) + fd('''
                     If the access token has expired, obtain a new one and repeat
                     the request with it.
-                ''')
+                '''),
+                'headers': InvalidBearerTokenError.headers_spec
             }
         }
         return self.app.route(

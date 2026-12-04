@@ -704,7 +704,8 @@ class UserController(Controller):
     def _unauthorized_response(self, *cases: str | type[Exception]) -> JSON:
         items = ('- ' + self._unauthorized_case(case) for case in cases)
         return {
-            'description': '\n\n'.join(['One of the following applies:', *items])
+            'description': '\n\n'.join(['One of the following applies:', *items]),
+            'headers': InvalidBearerTokenError.headers_spec
         }
 
     @property

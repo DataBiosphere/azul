@@ -151,6 +151,23 @@ class InvalidBearerTokenError(UnauthorizedError, ChaliceUnhandledError):
         super().__init__(msg)
         self.error, self.error_description = type(cause).__name__, str(cause)
 
+    #: The OpenAPI specification of the header, for the `headers` property of
+    #: a 401 response that can be caused by this exception
+    #:
+    headers_spec: ClassVar[JSON] = {
+        'WWW-Authenticate': responses.header(str, description='''
+            Present if this application or the authorization server rejected
+            the bearer token in the `Authorization` header. The value is a
+            challenge as specified by [RFC 6750, section 3][1]. Its `error`
+            attribute names the reason for the rejection, and its
+            `error_description` attribute explains it, for example:
+
+            `Bearer error="RejectedAccessTokenError", error_description="OAuth 2.0 client does not match"`
+
+            [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
+        ''')
+    }
+
     def to_response(self) -> Response:
         attributes = {
             'error': self.error,
