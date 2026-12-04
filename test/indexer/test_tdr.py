@@ -531,7 +531,8 @@ class TestTDRSourceList(AzulUnitTestCase):
         for token in ('ya29.mock_token_1', 'ya29.mock_token_2'):
             authentication = AccessTokenAuthentication(token=token,
                                                        identity='#105096702580025601450',
-                                                       expiration=2 ** 31)
+                                                       expiration=2 ** 31,
+                                                       service_account=False)
             tdr_client = TDRClient.for_registered_user(authentication)
             expected_snapshots = {
                 snapshot['id']: snapshot

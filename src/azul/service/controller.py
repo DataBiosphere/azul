@@ -22,6 +22,9 @@ from azul.auth import (
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
 )
+from azul.chalice import (
+    InvalidBearerTokenError,
+)
 from azul.filters import (
     Filters,
     FiltersJSON,
@@ -149,8 +152,8 @@ class ServiceController(SourceController):
         elif isinstance(authentication, UnverifiedAccessTokenAuthentication):
             try:
                 authentication = self._user_service.verify_access_token(authentication)
-            except (InvalidAccessTokenError, RejectedAccessTokenError):
-                raise UnauthorizedError('Invalid access token')
+            except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
+                raise InvalidBearerTokenError('Invalid access token', cause=e)
         else:
             assert authentication is None, type(authentication)
         return authentication

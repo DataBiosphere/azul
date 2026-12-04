@@ -87,10 +87,10 @@ from azul.service.user_service import (
     OrphanedPersonalAccessTokenError,
     RejectedAccessTokenError,
     RevokedPersonalAccessTokenError,
+    ServiceAccountException,
     Session,
     StoredAccessToken,
     SuspendedPersonalAccessTokenError,
-    UnknownUserException,
     User,
     UserService,
 )
@@ -561,7 +561,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         # A service account never authorizes this application
         with self._mock_service_account_token_info():
             auth = UnverifiedAccessTokenAuthentication(self._mock_service_account_token)
-            with self.assertRaises(UnknownUserException):
+            with self.assertRaises(ServiceAccountException):
                 self._service.mint_personal_access_token(auth)
 
     def test_mint_personal_access_token_foreign_token(self):
@@ -671,6 +671,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(first, second)
         identity = self._service._encode_identity(self._mock_iss, self._mock_service_account_id)
         self.assertEqual(identity, second.identity())
+        self.assertTrue(second.service_account)
 
     def test_verify_expired_registered_access_token(self):
         auth = UnverifiedAccessTokenAuthentication(self._mock_service_account_token)
@@ -771,6 +772,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             verified_auth = self._service.verify_access_token(auth)
             token_info.assert_not_called()
         self.assertEqual(self._mock_identity, verified_auth.identity())
+        self.assertFalse(verified_auth.service_account)
 
     def test_exchange_token(self):
         apat = self._authorize_and_mint()
@@ -1059,15 +1061,20 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         response = self._revoke()
         self.assertEqual(401, response.status)
 
-    def test_revoke_rejects_service_account(self):
-        with self._mock_service_account_token_info():
-            response = self._revoke(self._mock_service_account_token)
-        self.assertEqual(403, response.status)
+    def test_user_endpoints_reject_service_account(self):
+        # Only the first request verifies the token with the authorization
+        # server, the others find it in the registry. The token is fresh, so
+        # reauthorizing it wouldn't even load the user.
+        with self._mock_service_account_token_info() as token_info:
+            responses = self._token_responses(self._mock_service_account_token)
+            token_info.assert_called_once()
         expected_body = {
             'Code': 'ForbiddenError',
-            'Message': 'Cannot revoke without having authorized this application'
+            'Message': 'This endpoint does not accept the access token of a service account'
         }
-        self.assertEqual(expected_body, json.loads(response.data))
+        for response in responses:
+            self.assertEqual(403, response.status)
+            self.assertEqual(expected_body, json.loads(response.data))
 
     @patch.object(OAuth2Client, 'token_for_refresh')
     def test_reauthorize(self, token_for_refresh):
@@ -1628,21 +1635,29 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         # The user of a foreign token is never loaded, and the user of the
         # token in the third case was never authorized, so neither case
         # reaches the point of needing a user
-        contexts: list[tuple[str, ContextManager]] = [
+        message = 'The authorization server rejected the access token'
+        rejected = InvalidAccessTokenError(message)
+        contexts: list[tuple[str, ContextManager, str]] = [
             (
                 'rejected by the authorization server',
-                patch.object(OAuth2Client, 'token_info', side_effect=InvalidAccessTokenError)
+                patch.object(OAuth2Client, 'token_info', side_effect=rejected),
+                'error="InvalidAccessTokenError", '
+                f'error_description="{message}"'
             ),
             (
                 'issued to another client',
-                self._mock_token_info(aud='456-other_client_id.apps.googleusercontent.com')
+                self._mock_token_info(aud='456-other_client_id.apps.googleusercontent.com'),
+                'error="RejectedAccessTokenError", '
+                'error_description="OAuth 2.0 client does not match"'
             ),
             (
                 'issued to an unknown user',
-                self._mock_token_info()
+                self._mock_token_info(),
+                'error="RejectedAccessTokenError", '
+                'error_description="OAuth 2.0 access token was not obtained by this application"'
             )
         ]
-        for description, context in contexts:
+        for description, context, challenge in contexts:
             with self.subTest(description):
                 with context:
                     for response in self._token_responses(token):
@@ -1652,6 +1667,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                             'Message': 'Valid access token required'
                         }
                         self.assertEqual(expected_body, json.loads(response.data))
+                        self.assertEqual(f'Bearer {challenge}',
+                                         response.headers['WWW-Authenticate'])
 
     def _token_responses(self, token: str):
         """

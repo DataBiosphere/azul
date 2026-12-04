@@ -70,7 +70,8 @@ class TestServiceAppLogging(DCP1CannedBundleTestCase, WebServiceTestCase):
     @patch.object(UserService, 'verify_access_token', new=MagicMock(
         side_effect=lambda auth: AccessTokenAuthentication(token=auth.token,
                                                            identity='#105096702580025601450',
-                                                           expiration=2 ** 31)
+                                                           expiration=2 ** 31,
+                                                           service_account=False)
     ))
     def test_request_logs(self):
         prefix_len = 1024

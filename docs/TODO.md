@@ -26,6 +26,23 @@ The rules have yet to be written down and enforced. Current behavior:
 A generalization of the 403 to all `/user` endpoints was implemented and then
 discarded, pending the rules.
 
+The rules:
+
+1) Invalid access tokens should be rejected with a 401. This includes invalid
+   service access tokens. The response should include the following header:
+
+   WWW-Authenticate: Bearer error="...", error_description="..."
+
+   where `error` is type(e).__name__ and `error_description` is str(e), and `e`
+   is the underlying exception. We may need to subclass UnauthorizedError to 
+   add attributes for error and error_description.
+
+2) Once a service access token makes it past validation, the /user endpoints
+   should reject it with a 403.
+
+3) The current behavior of the registered-access summary is OK.
+
+
 
 ## Wording of the 401 on `/user` endpoints
 

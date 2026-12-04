@@ -205,7 +205,7 @@ class OAuth2Client(HasCachedHttpClient):
                    args=dict(access_token=access_token))
         response = self._http_client.request('GET', str(url))
         if response.status == 400:
-            raise InvalidAccessTokenError
+            raise InvalidAccessTokenError('The authorization server rejected the access token')
         else:
             assert response.status == 200, R('Unexpected response status',
                                              response.status)

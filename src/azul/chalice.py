@@ -36,6 +36,7 @@ import attrs
 from chalice.app import (
     BadRequestError,
     Chalice,
+    ChaliceUnhandledError,
     ChaliceViewError,
     EventSourceHandler,
     HeadersType,
@@ -56,6 +57,7 @@ from azul import (
 from azul.auth import (
     UnverifiedAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
+    rfc6749_nqschar,
 )
 from azul.csp import (
     CSP,
@@ -82,6 +84,7 @@ from azul.lib.json import (
     copy_json,
 )
 from azul.lib.strings import (
+    double_quote,
     format_and_dedent,
     join_words as jw,
     redact,
@@ -133,6 +136,35 @@ class ServiceUnavailableError(ChaliceViewError):
     STATUS_CODE = 503
 
 
+class InvalidBearerTokenError(UnauthorizedError, ChaliceUnhandledError):
+    """
+    A request carried a bearer token that this application rejects. The response
+    explains why in the `WWW-Authenticate` header (RFC 6750, section 3), naming
+    the underlying exception and quoting its message.
+
+    Chalice renders a ChaliceViewError raised by a view function without any
+    headers. A ChaliceUnhandledError, on the other hand, propagates from the
+    view function, so that a middleware can render it, including the header.
+    """
+
+    def __init__(self, msg: str, *, cause: Exception):
+        super().__init__(msg)
+        self.error, self.error_description = type(cause).__name__, str(cause)
+
+    def to_response(self) -> Response:
+        attributes = {
+            'error': self.error,
+            'error_description': self.error_description
+        }
+        challenge = ', '.join(
+            name + '=' + double_quote(rfc6749_nqschar(value))
+            for name, value in attributes.items()
+        )
+        body = {'Code': UnauthorizedError.__name__, 'Message': str(self)}
+        headers: HeadersType = {'WWW-Authenticate': f'Bearer {challenge}'}
+        return Response(body, status_code=self.STATUS_CODE, headers=headers)
+
+
 class LambdaMetric(Enum):
     """
     For the full list of supported metrics in the `AWS/Lambda` namespace, see:
@@ -171,6 +203,10 @@ class AzulChaliceApp(Chalice):
         self.register_middleware(self._retry_after, 'http')
         self.register_middleware(self._api_gateway_context_middleware, 'http')
         self.register_middleware(self._authentication_middleware, 'http')
+        # Chalice nests the middleware in the order of registration. Registered
+        # last, this one is the innermost, so that all others see the response
+        # it renders instead of the exception.
+        self.register_middleware(self._invalid_bearer_token_middleware, 'http')
 
     def _add_contact_to_spec(self, spec: JSON) -> MutableJSON:
         spec = copy_json(spec)
@@ -227,6 +263,12 @@ class AzulChaliceApp(Chalice):
         response = get_response(event)
         self._log_response(response)
         return response
+
+    def _invalid_bearer_token_middleware(self, event, get_response):
+        try:
+            return get_response(event)
+        except InvalidBearerTokenError as e:
+            return e.to_response()
 
     def _authentication_middleware(self, event, get_response):
         try:

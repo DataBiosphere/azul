@@ -29,6 +29,7 @@ from azul.auth import (
 )
 from azul.chalice import (
     Controller,
+    InvalidBearerTokenError,
 )
 from azul.csp import (
     CSP,
@@ -78,6 +79,7 @@ from azul.service.user_service import (
     ContractAcceptance,
     ReauthorizationLimitError,
     RejectedAccessTokenError,
+    ServiceAccountException,
     UnknownSessionError,
     UnknownUserException,
     User,
@@ -262,7 +264,8 @@ class UserController(Controller):
                     '403': {
                         'description': fd('''
                             A personal access token was provided, which cannot
-                            be exchanged for another one
+                            be exchanged for another one, or the access token
+                            belongs to a service account
                         ''')
                     }
                 }
@@ -297,15 +300,16 @@ class UserController(Controller):
                     },
                     '401': {
                         'description': fd('''
-                            No valid OAuth 2.0 access token was provided
+                            No valid OAuth 2.0 access token was provided, or
+                            the user has not completed the authorization code
+                            flow
                         ''')
                     },
                     '403': {
                         'description': fd('''
                             A personal access token was provided, which cannot
                             be used to revoke, or the access token belongs to a
-                            service account or to a user who hasn't authorized
-                            this application
+                            service account
                         ''')
                     }
                 }
@@ -609,11 +613,7 @@ class UserController(Controller):
     def _revoke(self) -> Response:
         auth = self._access_token('Cannot revoke using a personal access token')
         with self._rejecting_unusable_token():
-            try:
-                self._service.revoke_personal_access_tokens(auth)
-            except UnknownUserException:
-                raise ForbiddenError('Cannot revoke without having authorized '
-                                     'this application')
+            self._service.revoke_personal_access_tokens(auth)
         return Response(status_code=204, body='')
 
     def _reauthorize(self) -> JSON:
@@ -675,7 +675,8 @@ class UserController(Controller):
             '403': {
                 'description': fd('''
                     A personal access token was provided, which cannot be used
-                    for this endpoint
+                    for this endpoint, or the access token belongs to a service
+                    account
                 ''')
             }
         }
@@ -752,9 +753,12 @@ class UserController(Controller):
         """
         try:
             yield
-        except (InvalidAccessTokenError,
-                RejectedAccessTokenError,
-                UnknownUserException):
+        except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
+            raise InvalidBearerTokenError('Valid access token required', cause=e)
+        except ServiceAccountException:
+            raise ForbiddenError('This endpoint does not accept the access '
+                                 'token of a service account')
+        except UnknownUserException:
             raise UnauthorizedError('Valid access token required')
 
     @contextmanager

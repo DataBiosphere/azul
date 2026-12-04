@@ -815,7 +815,8 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
         the manifest's format makes use of the token.
         """
         get_manifest_url.return_value = 'https://url.to.manifest?foo=bar'
-        token_info.side_effect = InvalidAccessTokenError
+        message = 'The authorization server rejected the access token'
+        token_info.side_effect = InvalidAccessTokenError(message)
         access_token = 'ya29.mock_access_token'
         for format, fetch in product([ManifestFormat.compact, ManifestFormat.curl],
                                      [True, False]):
@@ -848,6 +849,11 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                     'Message': 'Invalid access token'
                 }
                 self.assertEqual(expected_response, response.json())
+                expected_challenge = (
+                    'Bearer error="InvalidAccessTokenError", '
+                    f'error_description="{message}"'
+                )
+                self.assertEqual(expected_challenge, response.headers['WWW-Authenticate'])
                 token_info.assert_called_once_with(access_token)
                 token_info.reset_mock()
 
@@ -874,7 +880,8 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
         access_token = 'ya29.mock_access_token'
         registered_access_token.return_value = AccessTokenAuthentication(token=access_token,
                                                                          identity='#105096702580025601450',
-                                                                         expiration=2 ** 31)
+                                                                         expiration=2 ** 31,
+                                                                         service_account=False)
         get_manifest_url.return_value = 'https://url.to.manifest?foo=bar'
         manifest_key = ManifestKey(catalog=self.catalog,
                                    format=ManifestFormat.curl,
@@ -933,7 +940,8 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
         access_token = 'ya29.mock_access_token'
         registered_access_token.return_value = AccessTokenAuthentication(token=access_token,
                                                                          identity='#105096702580025601450',
-                                                                         expiration=2 ** 31)
+                                                                         expiration=2 ** 31,
+                                                                         service_account=False)
         get_manifest_url.return_value = 'https://url.to.manifest?foo=bar'
         manifest_key = ManifestKey(catalog=self.catalog,
                                    format=ManifestFormat.curl,

@@ -5,6 +5,7 @@ from abc import (
 from typing import (
     Final,
 )
+import unicodedata
 
 import attr
 from chalice.app import (
@@ -107,6 +108,10 @@ class AccessTokenAuthentication(Authentication, UnverifiedAccessTokenAuthenticat
     #: The Unix timestamp after which the token expires
     expiration: int
 
+    #: True if the token was issued to a service account, False if it was
+    #: issued to a user
+    service_account: bool
+
     def identity(self) -> str:
         return self._identity
 
@@ -114,7 +119,8 @@ class AccessTokenAuthentication(Authentication, UnverifiedAccessTokenAuthenticat
         return (f'{type(self).__name__}('
                 f'token={redact(self.token, fullmatch=True)!r}, '
                 f'identity={self._identity!r}, '
-                f'expiration={self.expiration!r})')
+                f'expiration={self.expiration!r}, '
+                f'service_account={self.service_account!r})')
 
 
 @attr.s(auto_attribs=True, frozen=True, kw_only=True)
@@ -172,3 +178,34 @@ class _IndexerAuthentication(Authentication):
 indexer_authentication: Final = _IndexerAuthentication()
 
 del _IndexerAuthentication
+
+
+def rfc6749_nqschar(value: str) -> str:
+    """
+    Make the given string consist only of the characters in the NQSCHAR
+    production of RFC 6749, Appendix A, i.e., printable ASCII other than double
+    quote and backslash, by transliterating it to ASCII, substituting double
+    quotes, backslashes and whitespace, and dropping any remaining characters
+    that aren't permitted. RFC 6749 uses that production for the `error` and
+    `error_description` parameters. RFC 6750, section 3 restricts the attributes
+    of the same name in a `WWW-Authenticate` header to the same characters.
+
+    https://www.rfc-editor.org/rfc/rfc6749#appendix-A
+
+    >>> rfc6749_nqschar('Zoë said "C:\\\\x"\\n¿ok?')
+    "Zoe said 'C:/x' ok?"
+    """
+    ascii_value = unicodedata.normalize('NFKD', value).encode('ascii', 'ignore')
+    return ascii_value.translate(_nqschar_table, _nqschar_delete).decode('ascii')
+
+
+#: Substitutes the ASCII characters outside of NQSCHAR that have a permitted
+#: counterpart
+#:
+_nqschar_table = bytes.maketrans(b'"\\\t\n\r', b"'/   ")
+
+#: The remaining ASCII characters outside of NQSCHAR, i.e., the control
+#: characters. Since `bytes.translate` deletes before it substitutes, this must
+#: exclude the whitespace substituted by the above table.
+#:
+_nqschar_delete = bytes(b for b in range(0x20) if b not in b'\t\n\r') + b'\x7f'

@@ -14202,7 +14202,7 @@
                         "description": "\nNo valid OAuth 2.0 access token was provided, or\nthe authorization code flow that yielded the access\ntoken, or the access token it was exchanged for,\nwas completed more than 12 hours ago. In the\nlatter case, the user must authorize this\napplication again.\n"
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe exchanged for another one\n"
+                        "description": "\nA personal access token was provided, which cannot\nbe exchanged for another one, or the access token\nbelongs to a service account\n"
                     }
                 },
                 "summary": "Obtain a personal access token",
@@ -14237,10 +14237,10 @@
                         "description": "\nAll access tokens, personal access tokens and\nauthorizations were invalidated\n"
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided\n"
+                        "description": "\nNo valid OAuth 2.0 access token was provided, or\nthe user has not completed the authorization code\nflow\n"
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe used to revoke, or the access token belongs to a\nservice account or to a user who hasn't authorized\nthis application\n"
+                        "description": "\nA personal access token was provided, which cannot\nbe used to revoke, or the access token belongs to a\nservice account\n"
                     }
                 },
                 "summary": "Revoke all tokens and authorizations",
@@ -14316,7 +14316,7 @@
                         "description": "\nNo valid OAuth 2.0 access token was provided, or\nthe access token is about to expire and can't be\nexchanged for a fresh one, for one of the\nfollowing reasons:\n\n- The user has not completed the authorization code\n  flow.\n\n- The user's authorization of this application has\n  lapsed.\n\n- The access token stems from a completion of the\n  authorization code flow more than 12 hours\n  ago.\n\nIn each of these cases, the user must authorize this\napplication again. An access token stems from the\ncompletion of the authorization code flow that\nyielded it, or that yielded the access token it was\nexchanged for.\n"
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint\n"
+                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
                     }
                 },
                 "summary": "Obtain a fresh OAuth 2.0 access token in exchange for one that is about to expire",
@@ -14407,7 +14407,7 @@
                         "description": "\nNo valid OAuth 2.0 access token was provided, or the user\nhas not completed the authorization code flow\n"
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint\n"
+                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
                     }
                 },
                 "summary": "Retrieve information about the user, such as which contracts they accepted",
@@ -14496,7 +14496,7 @@
                         "description": "\nNo valid OAuth 2.0 access token was provided, or the user\nhas not completed the authorization code flow\n"
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint\n"
+                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
                     }
                 },
                 "summary": "Update information about the user, such as the contracts they accepted",

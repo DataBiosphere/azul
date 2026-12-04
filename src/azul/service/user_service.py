@@ -222,6 +222,14 @@ class UnknownUserException(Exception):
     """
 
 
+class ServiceAccountException(UnknownUserException):
+    """
+    The access token belongs to a service account. A service account can't
+    invoke the authorization code flow, so it is never a user of this
+    application.
+    """
+
+
 class InvalidPersonalAccessTokenError(Exception):
     """
     The token is a JWT but not a usable APAT. Subclasses represent the specific
@@ -473,7 +481,8 @@ class UserService:
         at_auth = AccessTokenAuthentication(
             token=access_token['access_token'],
             identity=self._identity(user),
-            expiration=access_token['expiration']
+            expiration=access_token['expiration'],
+            service_account=False
         )
         self._register_access_token(at_auth)
         return response
@@ -594,10 +603,28 @@ class UserService:
                         at_auth = AccessTokenAuthentication(
                             token=uat_auth.token,
                             identity=self._token_identity(token_info),
-                            expiration=self._now() + int(token_info['expires_in'])
+                            expiration=self._now() + int(token_info['expires_in']),
+                            service_account=True
                         )
                         self._register_access_token(at_auth)
         return at_auth
+
+    def _verify_user_access_token(self,
+                                  uat_auth: UnverifiedAccessTokenAuthentication
+                                  ) -> AccessTokenAuthentication:
+        """
+        Verify the given access token, like :meth:`verify_access_token` does,
+        and ensure that it belongs to a user.
+
+        :raise ServiceAccountException: if the token belongs to a service
+                                        account
+        """
+        at_auth = self.verify_access_token(uat_auth)
+        if at_auth.service_account:
+            log.warning('Rejected access token %s, it belongs to a service account', at_auth)
+            raise ServiceAccountException(*self._decode_identity(at_auth.identity()))
+        else:
+            return at_auth
 
     def _is_user_token(self, token_info: TokenInfoResponse) -> bool:
         """
@@ -648,7 +675,10 @@ class UserService:
                 at_auth = AccessTokenAuthentication(
                     token=uat_auth.token,
                     identity=item['identity']['S'],
-                    expiration=expiration
+                    expiration=expiration,
+                    # Items registered before the introduction of this attribute
+                    # lack it. They are treated as user tokens until they expire.
+                    service_account='service_account' in item and item['service_account']['BOOL']
                 )
                 verification_time = int(item['verification_time']['N'])
                 if verification_time + self.reverification_interval <= self._now():
@@ -686,7 +716,8 @@ class UserService:
                 self.access_token_key_attribute: {'S': self._access_token_key(at_auth.token)},
                 'identity': {'S': at_auth.identity()},
                 self.access_token_ttl_attribute: {'N': str(at_auth.expiration)},
-                'verification_time': {'N': str(self._now())}
+                'verification_time': {'N': str(self._now())},
+                'service_account': {'BOOL': at_auth.service_account}
             }
         )
 
@@ -751,7 +782,7 @@ class UserService:
         Return the stored information about the user identified by the given
         access token.
         """
-        at_auth = self.verify_access_token(uat_auth)
+        at_auth = self._verify_user_access_token(uat_auth)
         user = self._load_user(at_auth.identity())
         if user is None:
             raise UnknownUserException(*self._decode_identity(at_auth.identity()))
@@ -776,7 +807,7 @@ class UserService:
                                    mapping are left alone. None retracts the
                                    acceptance of every contract.
         """
-        at_auth = self.verify_access_token(uat_auth)
+        at_auth = self._verify_user_access_token(uat_auth)
         now = format_dcp2_datetime(datetime.now(timezone.utc))
 
         def callback(user: User) -> None:
@@ -835,7 +866,7 @@ class UserService:
                                           seconds ago
         """
         log.info('Minting APAT for %s', uat_auth)
-        at_auth = self.verify_access_token(uat_auth)
+        at_auth = self._verify_user_access_token(uat_auth)
 
         def callback(user: User) -> int:
             self._session(user, at_auth)
@@ -946,7 +977,8 @@ class UserService:
             at_auth = AccessTokenAuthentication(
                 token=response['access_token'],
                 identity=self._identity(user),
-                expiration=self._now() + response['expires_in']
+                expiration=self._now() + response['expires_in'],
+                service_account=False
             )
             # Otherwise, a concurrent exchange could find the token in the
             # session but not in the registry, and refresh needlessly. If this
@@ -1034,7 +1066,7 @@ class UserService:
         :raise InvalidRefreshTokenError: if the authorization server rejects
                                          the user's refresh token
         """
-        at_auth = self.verify_access_token(uat_auth)
+        at_auth = self._verify_user_access_token(uat_auth)
 
         expires_in = at_auth.expiration - self._now()
         if expires_in > self.reauthorization_window:
@@ -1125,7 +1157,8 @@ class UserService:
         at_reauth = AccessTokenAuthentication(
             token=response['access_token'],
             identity=self._identity(user),
-            expiration=self._now() + response['expires_in']
+            expiration=self._now() + response['expires_in'],
+            service_account=False
         )
         assert at_reauth.identity() == at_auth.identity()
         log.info('Reauthorized %s as %s', at_auth, at_reauth)
@@ -1143,7 +1176,7 @@ class UserService:
         end all of the user's sessions.
         """
         log.info('Revoking all APATs for %s', uat_auth)
-        at_auth = self.verify_access_token(uat_auth)
+        at_auth = self._verify_user_access_token(uat_auth)
 
         def callback(user: User) -> None:
             user['min_jti'] = user['max_jti']
