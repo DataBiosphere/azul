@@ -14,11 +14,24 @@ security requirements, globally or for any of its 16 operations. Older than this
 branch. Not filed.
 
 
-## Authorization errors don't follow RFC 6750
+## Authentication errors and their challenges
 
-Section 3.1 of RFC 6750 assigns a status and an error code to each way a request
-can fail to authenticate. The middleware (`_authenticate`,
-`lambdas/service/app.py:275`) deviates from it:
+Section 15.5.2 of RFC 9110 says that a 401 MUST carry a `WWW-Authenticate`
+header, and section 3.1 of RFC 6750 assigns a status and an error code to each
+way a request can fail to authenticate with a bearer token. Azul deviates from
+both, and the two have to be fixed together, since the error code is part of
+the challenge.
+
+Only the 401s raised as `InvalidBearerTokenError` (`src/azul/chalice.py`) carry
+a challenge. Those raised by the middleware and the plain `UnauthorizedError`s
+have none: for a missing token on the `/user` endpoints, for example, or for an
+unusable personal access token on the repository endpoints. The documentation
+of the 401 responses nevertheless promises the header whenever this application
+rejected the bearer token (`InvalidBearerTokenError.headers_spec`). Every 401
+should carry at least a bare `Bearer` challenge.
+
+The middleware (`_authenticate`, `lambdas/service/app.py:275`) also deviates
+from RFC 6750 in its statuses and error codes:
 
 - An `Authorization` header that isn't two words gets a 401. It should get a
   400 with `error="invalid_request"`, for a malformed request.
@@ -29,19 +42,10 @@ can fail to authenticate. The middleware (`_authenticate`,
 - A scheme other than `Bearer` gets a 401, which is right. The RFC treats it
   like a missing token, so the challenge should carry no error code.
 
-Separately, the `error` attribute of the challenges that are sent holds the name
-of an exception class (`InvalidBearerTokenError`, `src/azul/chalice.py`), not
-one of the RFC's error codes. Rule 1 for access tokens put it there. One option
-is the RFC's code in `error` and the class name in `error_description`.
-
-
-## 401 responses without a challenge
-
-Section 15.5.2 of RFC 9110 says that a 401 MUST carry a `WWW-Authenticate`
-header. Only the 401s raised as `InvalidBearerTokenError` do. Those raised by the
-middleware and the plain `UnauthorizedError`s, for a missing token on the `/user`
-endpoints for example, have none. They should carry at least a bare `Bearer`
-challenge.
+Finally, the `error` attribute of the challenges that are sent holds the name of
+an exception class, not one of the RFC's error codes. Rule 1 for access tokens
+put it there. One option is the RFC's code in `error` and the class name in
+`error_description`.
 
 
 ## APATs revived by the victim's logins
