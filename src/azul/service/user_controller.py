@@ -251,16 +251,15 @@ class UserController(Controller):
                             )
                         )
                     },
-                    '401': {
-                        'description': fd('''
-                            No valid OAuth 2.0 access token was provided, or
-                            the authorization code flow that yielded the access
-                            token, or the access token it was exchanged for,
-                            was completed more than {hours} hours ago. In the
-                            latter case, the user must authorize this
-                            application again.
-                        ''', hours=self._reauthorization_limit_hours)
-                    },
+                    '401': self._unauthorized_response(
+                        self._missing_token,
+                        self._malformed_header,
+                        InvalidAccessTokenError,
+                        RejectedAccessTokenError,
+                        UnknownUserException,
+                        UnknownSessionError,
+                        ReauthorizationLimitError
+                    ),
                     '403': {
                         'description': fd('''
                             A personal access token was provided, which cannot
@@ -298,13 +297,13 @@ class UserController(Controller):
                             authorizations were invalidated
                         ''')
                     },
-                    '401': {
-                        'description': fd('''
-                            No valid OAuth 2.0 access token was provided, or
-                            the user has not completed the authorization code
-                            flow
-                        ''')
-                    },
+                    '401': self._unauthorized_response(
+                        self._missing_token,
+                        self._malformed_header,
+                        InvalidAccessTokenError,
+                        RejectedAccessTokenError,
+                        UnknownUserException
+                    ),
                     '403': {
                         'description': fd('''
                             A personal access token was provided, which cannot
@@ -373,30 +372,21 @@ class UserController(Controller):
                         )
                     },
                     **self._user_error_responses,
-                    '401': {
-                        'description': fd('''
-                            No valid OAuth 2.0 access token was provided, or
-                            the access token is about to expire and can't be
-                            exchanged for a fresh one, for one of the
-                            following reasons:
-
-                            - The user has not completed the authorization code
-                              flow.
-
-                            - The user's authorization of this application has
-                              lapsed.
-
-                            - The access token stems from a completion of the
-                              authorization code flow more than {hours} hours
-                              ago.
-
-                            In each of these cases, the user must authorize this
-                            application again. An access token stems from the
-                            completion of the authorization code flow that
-                            yielded it, or that yielded the access token it was
-                            exchanged for.
-                        ''', hours=self._reauthorization_limit_hours)
-                    }
+                    '401': self._unauthorized_response(
+                        self._missing_token,
+                        self._malformed_header,
+                        InvalidAccessTokenError,
+                        RejectedAccessTokenError,
+                        # A fresh access token is returned without consulting
+                        # the user, so these cases only apply to one that is
+                        # about to expire
+                        *map(self._expiring, [
+                            UnknownUserException,
+                            UnknownSessionError,
+                            ReauthorizationLimitError,
+                            InvalidRefreshTokenError
+                        ])
+                    )
                 }
             }
         )
@@ -619,13 +609,7 @@ class UserController(Controller):
     def _reauthorize(self) -> JSON:
         auth = self._access_token('Cannot reauthorize with a personal access token')
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
-            try:
-                response = self._service.reauthorize(auth)
-            except InvalidRefreshTokenError:
-                raise UnauthorizedError(
-                    "The user's authorization of this application was revoked or has expired. "
-                    'They must authorize it again.'
-                )
+            response = self._service.reauthorize(auth)
         return self._token_response(response)
 
     @property
@@ -663,15 +647,76 @@ class UserController(Controller):
             )
         )
 
+    # The cases in which an endpoint of this controller responds with a 401.
+    # Each endpoint lists the ones that apply to it.
+
+    _missing_token = 'No OAuth 2.0 access token was provided in the `Authorization` header.'
+
+    _malformed_header = 'The `Authorization` header is malformed.'
+
+    @property
+    def _unauthorized_cases(self) -> Mapping[type[Exception], str]:
+        """
+        The cases in which an endpoint of this controller responds with a 401
+        because one of its methods raised an exception, by the class of that
+        exception.
+        """
+        cases = {
+            InvalidAccessTokenError: '''
+                The authorization server rejected the access token, for example
+                because it expired or was revoked.
+            ''',
+            RejectedAccessTokenError: '''
+                This application rejected the access token, for example because
+                it wasn't obtained from this application.
+            ''',
+            UnknownUserException: '''
+                This application has no record of the user's authorization of
+                this application, for example because it expired.
+            ''',
+            UnknownSessionError: '''
+                The access token can't be traced back to an authorization of
+                this application by the user.
+            ''',
+            ReauthorizationLimitError: '''
+                The access token was obtained, directly or through
+                `/user/reauthorize`, from an authorization of this application
+                that the user granted more than {hours} hours ago.
+            ''',
+            InvalidRefreshTokenError: '''
+                The user's authorization of this application was revoked or has
+                expired.
+            '''
+        }
+        hours = self._reauthorization_limit_hours
+        return {
+            cls: ' '.join(case.format(hours=hours).split())
+            for cls, case in cases.items()
+        }
+
+    def _unauthorized_case(self, case: str | type[Exception]) -> str:
+        return case if isinstance(case, str) else self._unauthorized_cases[case]
+
+    def _expiring(self, case: str | type[Exception]) -> str:
+        case = self._unauthorized_case(case)
+        return 'The access token is about to expire, and ' + case[0].lower() + case[1:]
+
+    def _unauthorized_response(self, *cases: str | type[Exception]) -> JSON:
+        items = ('- ' + self._unauthorized_case(case) for case in cases)
+        return {
+            'description': '\n\n'.join(['One of the following applies:', *items])
+        }
+
     @property
     def _user_error_responses(self) -> JSON:
         return {
-            '401': {
-                'description': fd('''
-                    No valid OAuth 2.0 access token was provided, or the user
-                    has not completed the authorization code flow
-                ''')
-            },
+            '401': self._unauthorized_response(
+                self._missing_token,
+                self._malformed_header,
+                InvalidAccessTokenError,
+                RejectedAccessTokenError,
+                UnknownUserException
+            ),
             '403': {
                 'description': fd('''
                     A personal access token was provided, which cannot be used
@@ -775,3 +820,8 @@ class UserController(Controller):
         except UnknownSessionError:
             raise UnauthorizedError('The access token cannot be exchanged. '
                                     'The user must authorize this application again.')
+        except InvalidRefreshTokenError:
+            raise UnauthorizedError(
+                "The user's authorization of this application was revoked or has expired. "
+                'They must authorize it again.'
+            )

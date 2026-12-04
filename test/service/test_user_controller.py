@@ -23,6 +23,9 @@ from unittest.mock import (
 )
 import urllib.parse
 
+from chalice.app import (
+    UnauthorizedError,
+)
 import jwt
 from more_itertools import (
     one,
@@ -66,6 +69,7 @@ from azul.logging import (
     configure_test_logging,
     get_test_logger,
 )
+import azul.oauth2
 from azul.oauth2 import (
     InvalidAccessTokenError,
     InvalidRefreshTokenError,
@@ -80,6 +84,7 @@ from azul.plugins import (
 from azul.service.index_service import (
     IndexService,
 )
+import azul.service.user_service
 from azul.service.user_service import (
     DeauthorizedPersonalAccessTokenError,
     ExpiredPersonalAccessTokenError,
@@ -1075,6 +1080,40 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         for response in responses:
             self.assertEqual(403, response.status)
             self.assertEqual(expected_body, json.loads(response.data))
+
+    def test_unauthorized_cases(self):
+        """
+        Every exception that the user endpoints translate into a 401 should be
+        documented as one of the cases of that response, and every documented
+        case should correspond to such an exception.
+        """
+        controller = self._app.user_controller  # type: ignore[attr-defined]
+        exceptions = {
+            cls
+            for module in [azul.oauth2, azul.service.user_service]
+            for cls in vars(module).values()
+            if (
+                isinstance(cls, type)
+                and issubclass(cls, Exception)
+                and cls.__module__ == module.__name__
+            )
+        }
+        unauthorized = set()
+        for cls in exceptions:
+            for context in [controller._rejecting_unusable_token,
+                            controller._rejecting_unusable_session]:
+                try:
+                    with context():
+                        raise cls()
+                except UnauthorizedError:
+                    unauthorized.add(cls)
+                except Exception:
+                    pass
+        cases = controller._unauthorized_cases
+        for cls in unauthorized:
+            with self.subTest(exception=cls.__name__):
+                self.assertTrue(any(base in cases for base in cls.__mro__))
+        self.assertLessEqual(cases.keys(), unauthorized)
 
     @patch.object(OAuth2Client, 'token_for_refresh')
     def test_reauthorize(self, token_for_refresh):

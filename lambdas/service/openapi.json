@@ -14199,7 +14199,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or\nthe authorization code flow that yielded the access\ntoken, or the access token it was exchanged for,\nwas completed more than 12 hours ago. In the\nlatter case, the user must authorize this\napplication again.\n"
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token can't be traced back to an authorization of this application by the user.\n\n- The access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago."
                     },
                     "403": {
                         "description": "\nA personal access token was provided, which cannot\nbe exchanged for another one, or the access token\nbelongs to a service account\n"
@@ -14237,7 +14237,7 @@
                         "description": "\nAll access tokens, personal access tokens and\nauthorizations were invalidated\n"
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or\nthe user has not completed the authorization code\nflow\n"
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired."
                     },
                     "403": {
                         "description": "\nA personal access token was provided, which cannot\nbe used to revoke, or the access token belongs to a\nservice account\n"
@@ -14313,7 +14313,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or\nthe access token is about to expire and can't be\nexchanged for a fresh one, for one of the\nfollowing reasons:\n\n- The user has not completed the authorization code\n  flow.\n\n- The user's authorization of this application has\n  lapsed.\n\n- The access token stems from a completion of the\n  authorization code flow more than 12 hours\n  ago.\n\nIn each of these cases, the user must authorize this\napplication again. An access token stems from the\ncompletion of the authorization code flow that\nyielded it, or that yielded the access token it was\nexchanged for.\n"
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and the access token can't be traced back to an authorization of this application by the user.\n\n- The access token is about to expire, and the access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired."
                     },
                     "403": {
                         "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
@@ -14404,7 +14404,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or the user\nhas not completed the authorization code flow\n"
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired."
                     },
                     "403": {
                         "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
@@ -14493,7 +14493,7 @@
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or the user\nhas not completed the authorization code flow\n"
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired."
                     },
                     "403": {
                         "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
