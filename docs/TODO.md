@@ -4,46 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## Rules for service account access tokens
-
-The premise: every endpoint outside `/user` accepts a service account's access
-token, and the `/user` endpoints reject it because they only apply to users.
-The rules have yet to be written down and enforced. Current behavior:
-
-- `/user/revoke` responds with a 403, "Cannot revoke without having authorized
-  this application" (`src/azul/service/user_controller.py:609`)
-
-- The other `/user` endpoints respond with a 401, "Valid access token required"
-
-- All other endpoints authenticate the token. The registered-access summary is
-  the exception in effect: it treats a missing user item as an unaccepted
-  contract and responds with a 403, "Registered access requires the acceptance
-  of the current version of contract …"
-  (`src/azul/service/index_controller.py:542`). A service account can't accept
-  a contract because `PATCH /user` is one of the `/user` endpoints. Whether
-  that is intended is open.
-
-A generalization of the 403 to all `/user` endpoints was implemented and then
-discarded, pending the rules.
-
-The rules:
-
-1) Invalid access tokens should be rejected with a 401. This includes invalid
-   service access tokens. The response should include the following header:
-
-   WWW-Authenticate: Bearer error="...", error_description="..."
-
-   where `error` is type(e).__name__ and `error_description` is str(e), and `e`
-   is the underlying exception. We may need to subclass UnauthorizedError to 
-   add attributes for error and error_description.
-
-2) Once a service access token makes it past validation, the /user endpoints
-   should reject it with a 403.
-
-3) The current behavior of the registered-access summary is OK.
-
-
-
 ## Wording of the 401 on `/user` endpoints
 
 Two descriptions still say "the user has not completed the authorization code
@@ -56,6 +16,35 @@ flow":
 
 The recommendation was to drop that clause or to list the causes positively.
 Undecided.
+
+
+## Gaps in the documented 401 responses
+
+Found by reading the code, not by sending requests. The descriptions of 400
+responses may stay general, so they aren't listed here.
+
+- `/user/token` (`src/azul/service/user_controller.py:254`): the description
+  lacks a user without a user item (`UnknownUserException`), and a token that
+  belongs to no session, for example one issued before the deployment of this
+  branch (`UnknownSessionError`). Its phrase "or the access token it was
+  exchanged for, was completed more than {hours} hours ago" is garbled.
+
+- `/user/reauthorize` (`src/azul/service/user_controller.py:376`): the list of
+  reasons lacks a token that belongs to no session (`UnknownSessionError`).
+
+- No 401 documents the `WWW-Authenticate` header that rule 1 added. OpenAPI can
+  declare it under `headers` in the response object.
+
+- `/user/authorize` documents no 401, but a malformed `Authorization` header gets
+  one from the middleware (`_authenticate`, `lambdas/service/app.py:275`). A
+  client has no reason to send that header to this endpoint.
+
+- Outside `/user`, and older than this branch: the index endpoints
+  (`src/azul/service/index_controller.py:432`, `:455`) and the repository
+  endpoints (`src/azul/service/repository_controller.py:239`, `:255`) verify a
+  token if one is sent, but don't document the 401 for an invalid one. The 401
+  of the registered-access summary (`src/azul/service/index_controller.py:322`)
+  only mentions a missing token.
 
 
 ## APATs revived by the victim's logins
@@ -80,6 +69,17 @@ so that each set becomes a split commit, `[a 1/N]` through `[a N/N]`.
 the client passes `access_type=offline` and, after the first authorization,
 `prompt=consent`. A client that doesn't gets a `KeyError` and a 500. This
 should be a 401 or a 403, which one is undecided. Not filed.
+
+
+## `/user/authorize` answers an outage at Google with a 400
+
+Inferred from the code, not tested. `token_for_code` asserts with `R` that
+Google's token endpoint responded with a 200
+(`src/azul/oauth2.py:165`), and `_authorize` turns every `R` assertion into a
+400 (`src/azul/service/user_controller.py:592`). A 5xx from Google therefore
+yields a 400, which blames the client and trips no alarm. It should be a 5xx.
+An authorization code that Google rejects, because it expired or was already
+used, should still yield a 400. Not filed.
 
 
 ## A rotated refresh token is ignored
