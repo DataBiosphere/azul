@@ -9,22 +9,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 Found by reading the code, not by sending requests. The descriptions of 400
 responses may stay general, so they aren't listed here.
 
-1) Three descriptions say "the user has not completed the authorization code
-   flow": the 401 of `/user/revoke` (`src/azul/service/user_controller.py:300`),
-   the list of 401 causes for `/user/reauthorize`
-   (`src/azul/service/user_controller.py:375`), and `_user_error_responses`
-   (`src/azul/service/user_controller.py:713`). The recommendation was to drop
-   that clause or to list the causes positively. Undecided.
-
-2) `/user/token` (`src/azul/service/user_controller.py:254`): the description
-   lacks a user without a user item (`UnknownUserException`), and a token that
-   belongs to no session, for example one issued before the deployment of this
-   branch (`UnknownSessionError`). Its phrase "or the access token it was
-   exchanged for, was completed more than {hours} hours ago" is garbled.
-
-3) `/user/reauthorize` (`src/azul/service/user_controller.py:375`): the list of
-   reasons lacks a token that belongs to no session (`UnknownSessionError`).
-
 4) No 401 documents the `WWW-Authenticate` header that rule 1 added. OpenAPI
    can declare it under `headers` in the response object.
 
