@@ -4,19 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## Documented 401 responses
-
-Found by reading the code, not by sending requests. The descriptions of 400
-responses may stay general, so they aren't listed here.
-
-6) Outside `/user`, and older than this branch: the index endpoints
-   (`src/azul/service/index_controller.py:432`, `:455`) and the repository
-   endpoints (`src/azul/service/repository_controller.py:239`, `:255`) verify a
-   token if one is sent, but don't document the 401 for an invalid one. The 401
-   of the registered-access summary (`src/azul/service/index_controller.py:322`)
-   only mentions a missing token.
-
-
 ## The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
