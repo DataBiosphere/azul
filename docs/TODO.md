@@ -64,6 +64,22 @@ either. Related to #4463, which concerns Azul conflating 401 and 403. Which
 service endpoints reach this path hasn't been traced.
 
 
+## The `/user` endpoints verify the access token in the handler
+
+`ServiceController._authentication` (`src/azul/service/controller.py:294`)
+verifies an access token before the handler runs, and translates
+`InvalidAccessTokenError` and `RejectedAccessTokenError` into an
+`InvalidBearerTokenError`. `UserController` derives from `Controller` instead,
+whose `_authentication` (`src/azul/chalice.py:1249`) doesn't verify. The token
+is verified by the `UserService` method that the handler calls, through
+`_verify_user_access_token` (`src/azul/service/user_service.py:608`), and
+`_rejecting_unusable_token` (`src/azul/service/user_controller.py:736`)
+translates the same two exceptions a second time, with a different message.
+Verifying the token upfront, as `ServiceController` does, would remove the
+duplicate and leave the context manager with the cases of a service account
+and an unknown user. Not filed.
+
+
 ## APATs revived by the victim's logins
 
 A deviation from the design in #452. An APAT is suspended while the user's most
