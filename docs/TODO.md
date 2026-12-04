@@ -9,9 +9,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 Found by reading the code, not by sending requests. The descriptions of 400
 responses may stay general, so they aren't listed here.
 
-4) No 401 documents the `WWW-Authenticate` header that rule 1 added. OpenAPI
-   can declare it under `headers` in the response object.
-
 5) `/user/authorize` documents no 401, but a malformed `Authorization` header
    gets one from the middleware (`_authenticate`, `lambdas/service/app.py:275`).
    A client has no reason to send that header to this endpoint.
