@@ -47,7 +47,18 @@ policy = {
             'Action': [
                 'es:DescribeElasticsearchDomain'
             ],
-            'Resource': f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{domain}'
+            'Resource': [
+                f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{name}'
+                for name in [
+                    domain,
+                    # For the state of the instance that isn't live
+                    *(
+                        config.instance_opensearch_domains.values()
+                        if config.deployment.is_instance else
+                        []
+                    )
+                ]
+            ]
         },
         {
             'Effect': 'Allow',
@@ -205,7 +216,15 @@ policy = {
                 'ssm:GetParameter'
             ],
             'Resource': [
-                f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter/dcp/*'
+                f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter/dcp/*',
+                *(
+                    [
+                        f'arn:aws:ssm:{aws.region_name}:{aws.account}:parameter'
+                        + config.live_instance_parameter
+                    ]
+                    if config.deployment.is_instance else
+                    []
+                )
             ]
         },
         *(

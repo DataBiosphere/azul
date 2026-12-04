@@ -161,6 +161,21 @@ reindex_args = --delete --index --purge
 reindex: check_aws check_python check_branch
 	python scripts/reindex.py ${reindex_args}
 
+.PHONY: wait_ready
+wait_ready: check_python
+	python scripts/manage_deployment.py wait_ready
+
+.PHONY: go_live
+go_live: check_aws check_python check_branch
+	python scripts/manage_deployment.py go_live
+
+# Rendering the configuration of the main Terraform component requires the
+# Lambda functions to be packaged
+#
+.PHONY: rest
+rest: check_aws check_python check_branch lambdas
+	python scripts/manage_deployment.py rest
+
 .PHONY: reindex_no_slots
 reindex_no_slots: check_aws check_python check_branch
 	python scripts/reindex.py ${reindex_args} --no-slots
@@ -237,6 +252,7 @@ absolute_sources = $(shell echo $(project_root)/src \
                                 $$(find $(project_root)/terraform{,/gitlab,/shared,/browser} \
                                         $(project_root)/lambdas/{indexer,service}{,/.chalice} \
                                         $(project_root)/.github \
+                                        $(project_root)/.gitlab \
                                         $(project_root)/resources \
                                         -maxdepth 1 \
                                         -name '*.template.py' \

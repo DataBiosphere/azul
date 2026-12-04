@@ -3,7 +3,7 @@ name: 'CI'
 on:
   pull_request:
   push:
-    branches: [ 'develop', 'prod', 'anvilprod' ]
+    branches: [ 'develop', 'prod', 'anvilprod', 'anvilprod1', 'anvilprod2' ]
 
 jobs:
 
@@ -39,12 +39,12 @@ jobs:
 
           # PRs targetting the `prod` branch should be built with the `prod`
           # deployment selected. The same goes for push builds of the `prod`
-          # branch. Likewise for `anvilprod`. All other PR and push builds
-          # should select the `dev` deployment. Note that this includes chained
-          # PRs whose target branch is not a protected branch but another PR
-          # branch.
+          # branch. Likewise for `anvilprod`, `anvilprod1` and `anvilprod2`.
+          # All other PR and push builds should select the `dev` deployment.
+          # Note that this includes chained PRs whose target branch is not a
+          # protected branch but another PR branch.
           #
-          azul_shared_deployments='{"": ["dev"], "prod": ["prod"], "anvilprod": ["anvilprod"]}'
+          azul_shared_deployments='{"": ["dev"], "prod": ["prod"], "anvilprod": ["anvilprod"], "anvilprod1": ["anvilprod1"], "anvilprod2": ["anvilprod2"]}'
 
           make virtualenv
           source .venv/bin/activate
@@ -71,6 +71,7 @@ jobs:
           make isort
           make -C lambdas openapi
           make -C .github
+          make -C .gitlab
           make anvil_schema
           make check_clean
           make pep8

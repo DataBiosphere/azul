@@ -1,9 +1,13 @@
 <!--
 This is the PR template for regular PRs against `develop`. Edit the URL in your
 browser's location bar, appending either `&template=anvilprod-promotion.md`,
-`&template=prod-promotion.md`, `&template=anvilprod-hotfix.md`, `&template=prod-
-hotfix.md`, `&template=backport.md` or `&template=upgrade.md` to switch the
-template.
+`&template=anvilprod1-promotion.md`, `&template=anvilprod1-blue-green-
+promotion.md`, `&template=anvilprod2-promotion.md`, `&template=anvilprod2-blue-
+green-promotion.md`, `&template=prod-promotion.md`, `&template=anvilprod-
+hotfix.md`, `&template=anvilprod1-hotfix.md`, `&template=anvilprod1-blue-green-
+hotfix.md`, `&template=anvilprod2-hotfix.md`, `&template=anvilprod2-blue-green-
+hotfix.md`, `&template=prod-hotfix.md`, `&template=backport.md` or
+`&template=upgrade.md` to switch the template.
 -->
 
 Linked issues: #0000
@@ -33,8 +37,7 @@ title is `Fix: ` followed by the issue title
 ### Author (partiality)
 
 - [ ] `B01` Added `p` tag to titles of partial commits
-- [ ] `B02` This PR is labeled `partial` <sub>or completely resolves all linked issues</sub>
-- [ ] `B03` This PR partially resolves each of the linked issues <sub>or does not have the `partial` label</sub>
+- [ ] `B02` This PR is labeled `partial` <sub>or completely resolves at least one of the linked issues</sub>
 
 
 ### Author (reindex)
@@ -44,7 +47,10 @@ title is `Fix: ` followed by the issue title
 - [ ] `C03` This PR is labeled `reindex:anvildev` <sub>or the changes introduced by it will not require reindexing of `anvildev`</sub>
 - [ ] `C04` This PR is labeled `reindex:anvilprod` <sub>or the changes introduced by it will not require reindexing of `anvilprod`</sub>
 - [ ] `C05` This PR is labeled `reindex:prod` <sub>or the changes introduced by it will not require reindexing of `prod`</sub>
-- [ ] `C06` This PR is labeled `reindex:partial` and its description documents the specific reindexing procedure for `dev`, `anvildev`, `anvilprod` and `prod` <sub>or requires a full reindex or carries none of the labels `reindex:dev`, `reindex:anvildev`, `reindex:anvilprod` and `reindex:prod`</sub>
+- [ ] `C06` This PR is labeled `deindex:catalogs` and its description lists the catalogs to delete in `dev`, `anvildev`, `anvilprod` and `prod` <sub>or this PR does not require that, or carries none of the labels `reindex:dev`, `reindex:anvildev`, `reindex:anvilprod` and `reindex:prod`</sub>
+- [ ] `C07` This PR is labeled `deindex:sources` and its description lists the sources to deindex in `dev`, `anvildev`, `anvilprod` and `prod` <sub>or this PR does not require that, or carries none of the labels `reindex:dev`, `reindex:anvildev`, `reindex:anvilprod` and `reindex:prod`</sub>
+- [ ] `C08` This PR is labeled `reindex:sources` and its description lists the sources to index in `dev`, `anvildev`, `anvilprod` and `prod` <sub>or this PR does not require that, or carries none of the labels `reindex:dev`, `reindex:anvildev`, `reindex:anvilprod` and `reindex:prod`</sub>
+- [ ] `C09` This PR is labeled `reindex:catalogs` and its description lists the catalogs to index in `dev`, `anvildev`, `anvilprod` and `prod` <sub>or this PR does not require that, or carries none of the labels `reindex:dev`, `reindex:anvildev`, `reindex:anvilprod` and `reindex:prod`</sub>
 
 
 ### Author (mirror)
@@ -77,7 +83,7 @@ title is `Fix: ` followed by the issue title
 ### Author (hotfixes)
 
 - [ ] `G01` Added `F` tag to main commit title <sub>or this PR does not include permanent fix for a temporary hotfix</sub>
-- [ ] `G02` Reverted the temporary hotfixes for any linked issues <sub>or the none of the stable branches (`anvilprod` and `prod`) have temporary hotfixes for any of the issues linked to this PR</sub>
+- [ ] `G02` Reverted the temporary hotfixes for any linked issues <sub>or the none of the stable branches (`anvilprod`, `anvilprod1`, `anvilprod2` and `prod`) have temporary hotfixes for any of the issues linked to this PR</sub>
 
 
 ### Author (before every review)
@@ -160,16 +166,16 @@ Note that after requesting changes, the PR must be assigned to only the author.
 - [ ] `Q07` Reviewed build logs for anomalies in `anvilbox` deployment <sub>or PR is labeled `no sandbox`</sub>
 - [ ] `Q08` Applied upgrade instructions from UPGRADING.rst to `sandbox` <sub>or this PR is not labeled `upgrade`, or upgrade instructions do not apply to `sandbox`</sub>
 - [ ] `Q09` Applied upgrade instructions from UPGRADING.rst to `anvilbox` <sub>or this PR is not labeled `upgrade`, or upgrade instructions do not apply to `anvilbox`</sub>
-- [ ] `Q10` In `sandbox`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q11` In `anvilbox`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q12` In `sandbox`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q13` In `anvilbox`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q14` In `sandbox`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q15` In `anvilbox`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q16` In `sandbox`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `Q17` In `anvilbox`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `Q18` Started full reindex in `sandbox` <sub>or this PR is not labeled `reindex:dev` or it is labeled reindex:partial</sub>
-- [ ] `Q19` Started full reindex in `anvilbox` <sub>or this PR is not labeled `reindex:anvildev` or it is labeled reindex:partial</sub>
+- [ ] `Q10` In `sandbox`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `deindex:catalogs`</sub>
+- [ ] `Q11` In `anvilbox`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `deindex:catalogs`</sub>
+- [ ] `Q12` In `sandbox`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `deindex:sources`</sub>
+- [ ] `Q13` In `anvilbox`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `deindex:sources`</sub>
+- [ ] `Q14` In `sandbox`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `reindex:sources`</sub>
+- [ ] `Q15` In `anvilbox`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `reindex:sources`</sub>
+- [ ] `Q16` In `sandbox`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `reindex:catalogs`</sub>
+- [ ] `Q17` In `anvilbox`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `reindex:catalogs`</sub>
+- [ ] `Q18` Started full reindex in `sandbox` <sub>or this PR is not labeled `reindex:dev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `Q19` Started full reindex in `anvilbox` <sub>or this PR is not labeled `reindex:anvildev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `Q20` Checked for failures in `sandbox` <sub>or this PR is not labeled `reindex:dev`</sub>
 - [ ] `Q21` Checked for failures in `anvilbox` <sub>or this PR is not labeled `reindex:anvildev`</sub>
 - [ ] `Q22` Started mirroring in `sandbox` <sub>or this PR is not labeled `mirror:dev`</sub>
@@ -206,25 +212,25 @@ Note that after requesting changes, the PR must be assigned to only the author.
 - [ ] `S13` PR is assigned to only the operator
 - [ ] `S14` Deleted PR branch from GitLab `dev`
 - [ ] `S15` Deleted PR branch from GitLab `anvildev`
-- [ ] `S16` Status of linked issues is *Lower*, or *Triage*, if PR is partial
+- [ ] `S16` The status of each linked issue is *Lower* (*Triage*) if the PR resolves the issue completely (partially)
 
 
 ### Operator (reindex)
 
-- [ ] `T01` In `dev`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `T02` In `anvildev`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `T03` In `dev`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `T04` In `anvildev`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `T05` In `dev`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `T06` In `anvildev`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `T07` In `dev`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:dev` label, or both</sub>
-- [ ] `T08` In `anvildev`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:anvildev` label, or both</sub>
-- [ ] `T09` Started full reindex in `dev` <sub>or this PR is not labeled `reindex:dev` or it is labeled reindex:partial</sub>
-- [ ] `T10` Started full reindex in `anvildev` <sub>or this PR is not labeled `reindex:anvildev` or it is labeled reindex:partial</sub>
-- [ ] `T11` Checked for, triaged and possibly requeued messages in both fail queues in `dev` <sub>or this PR is not labeled `reindex:dev` or it is labeled reindex:partial</sub>
-- [ ] `T12` Checked for, triaged and possibly requeued messages in both fail queues in `anvildev` <sub>or this PR is not labeled `reindex:anvildev` or it is labeled reindex:partial</sub>
-- [ ] `T13` Emptied fail queues in `dev` <sub>or this PR is not labeled `reindex:dev` or it is labeled reindex:partial</sub>
-- [ ] `T14` Emptied fail queues in `anvildev` <sub>or this PR is not labeled `reindex:anvildev` or it is labeled reindex:partial</sub>
+- [ ] `T01` In `dev`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `deindex:catalogs`</sub>
+- [ ] `T02` In `anvildev`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `deindex:catalogs`</sub>
+- [ ] `T03` In `dev`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `deindex:sources`</sub>
+- [ ] `T04` In `anvildev`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `deindex:sources`</sub>
+- [ ] `T05` In `dev`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `reindex:sources`</sub>
+- [ ] `T06` In `anvildev`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `reindex:sources`</sub>
+- [ ] `T07` In `dev`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:dev` and `reindex:catalogs`</sub>
+- [ ] `T08` In `anvildev`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:anvildev` and `reindex:catalogs`</sub>
+- [ ] `T09` Started full reindex in `dev` <sub>or this PR is not labeled `reindex:dev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T10` Started full reindex in `anvildev` <sub>or this PR is not labeled `reindex:anvildev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T11` Checked for, triaged and possibly requeued messages in both fail queues in `dev` <sub>or this PR is not labeled `reindex:dev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T12` Checked for, triaged and possibly requeued messages in both fail queues in `anvildev` <sub>or this PR is not labeled `reindex:anvildev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T13` Emptied fail queues in `dev` <sub>or this PR is not labeled `reindex:dev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T14` Emptied fail queues in `anvildev` <sub>or this PR is not labeled `reindex:anvildev`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `T15` Restarted the Data Browser pipeline for the [ucsc/hca/dev branch](https://gitlab.dev.singlecell.gi.ucsc.edu/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Fhca%2Fdev) on GitLab in `dev`, and it succeeded <sub>or this PR is not labeled `reindex:dev`</sub>
 - [ ] `T16` Restarted the Data Browser pipeline for the [ucsc/lungmap/dev branch](https://gitlab.dev.singlecell.gi.ucsc.edu/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Flungmap%2Fdev) on GitLab in `dev`, and it succeeded <sub>or this PR is not labeled `reindex:dev`</sub>
 - [ ] `T17` Restarted `deploy_browser` job in the GitLab pipeline for this PR in `dev`, and it succeeded <sub>or this PR is not labeled `reindex:dev`</sub>
@@ -244,9 +250,9 @@ Note that after requesting changes, the PR must be assigned to only the author.
 
 ### Operator
 
-- [ ] `V01` There is a promotion PR to `anvilprod` that includes these changes <sub>or this PR carries none of the labels `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `reindex:partial`, `reindex:anvilprod`, `reindex:prod`, `mirror:partial`, `mirror:anvilprod` or `mirror:prod`</sub>
-- [ ] `V02` There is a promotion PR to `prod` that includes these changes <sub>or this PR carries none of the labels `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `reindex:partial`, `reindex:anvilprod`, `reindex:prod`, `mirror:partial`, `mirror:anvilprod` or `mirror:prod`</sub>
-- [ ] `V03` Propagated the labels `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `reindex:partial`, `reindex:anvilprod`, `reindex:prod`, `mirror:partial`, `mirror:anvilprod` and `mirror:prod` to any open promotion PRs <sub>or this PR carries none of these labels, or is not included in an open promotion PR</sub>
+- [ ] `V01` There is a promotion PR to `anvilprod` that includes these changes <sub>or this PR carries none of the labels `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `deindex:catalogs`, `deindex:sources`, `reindex:sources`, `reindex:catalogs`, `reindex:anvilprod`, `reindex:prod`, `mirror:partial`, `mirror:anvilprod` or `mirror:prod`</sub>
+- [ ] `V02` There is a promotion PR to `prod` that includes these changes <sub>or this PR carries none of the labels `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `deindex:catalogs`, `deindex:sources`, `reindex:sources`, `reindex:catalogs`, `reindex:anvilprod`, `reindex:prod`, `mirror:partial`, `mirror:anvilprod` or `mirror:prod`</sub>
+- [ ] `V03` Propagated the labels `upgrade`, `API`, `deploy:shared`, `deploy:gitlab`, `deploy:runner`, `deindex:catalogs`, `deindex:sources`, `reindex:sources`, `reindex:catalogs`, `reindex:anvilprod`, `reindex:prod`, `mirror:partial`, `mirror:anvilprod` and `mirror:prod` to any open promotion PRs <sub>or this PR carries none of these labels, or is not included in an open promotion PR</sub>
 - [ ] `V04` Propagated any specific instructions related to those labels, from the description of this PR to that of any open promotion PRs <sub>or this PR carries none of those labels, or is not included in an open promotion PR</sub>
 - [ ] `V05` PR is assigned to no one
 

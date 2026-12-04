@@ -78,18 +78,18 @@ Linked issue: #0000
 - [ ] `S03` Reviewed build logs for anomalies on GitLab `prod`
 - [ ] `S04` Deleted PR branch from GitHub
 - [ ] `S05` PR is assigned to only the operator
-- [ ] `S06` Status of linked issue is *Stable*
+- [ ] `S06` The status of each linked issue is *Stable*
 
 
 ### Operator (reindex)
 
-- [ ] `T01` In `prod`, deleted the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T02` In `prod`, deindexed the sources sepcified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T03` In `prod`, indexed the sources specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T04` In `prod`, indexed the catalogs specified in the notes <sub>or this PR is missing either the `reindex:partial` or the `reindex:prod` label, or both</sub>
-- [ ] `T05` Started full reindex in `prod` <sub>or this PR is not labeled `reindex:prod` or it is labeled reindex:partial</sub>
-- [ ] `T06` Checked for, triaged and possibly requeued messages in both fail queues in `prod` <sub>or this PR is not labeled `reindex:prod` or it is labeled reindex:partial</sub>
-- [ ] `T07` Emptied fail queues in `prod` <sub>or this PR is not labeled `reindex:prod` or it is labeled reindex:partial</sub>
+- [ ] `T01` In `prod`, deleted the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `deindex:catalogs`</sub>
+- [ ] `T02` In `prod`, deindexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `deindex:sources`</sub>
+- [ ] `T03` In `prod`, indexed the sources specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `reindex:sources`</sub>
+- [ ] `T04` In `prod`, indexed the catalogs specified in the notes <sub>or this PR is not labeled both `reindex:prod` and `reindex:catalogs`</sub>
+- [ ] `T05` Started full reindex in `prod` <sub>or this PR is not labeled `reindex:prod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T06` Checked for, triaged and possibly requeued messages in both fail queues in `prod` <sub>or this PR is not labeled `reindex:prod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
+- [ ] `T07` Emptied fail queues in `prod` <sub>or this PR is not labeled `reindex:prod`, or carries any of the labels `deindex:catalogs`, `deindex:sources`, `reindex:sources` or `reindex:catalogs`</sub>
 - [ ] `T08` Restarted the Data Browser pipeline for the [ucsc/hca/prod branch](https://gitlab.azul.data.humancellatlas.org/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Fhca%2Fprod) on GitLab in `prod`, and it succeeded <sub>or this PR is not labeled `reindex:prod`</sub>
 - [ ] `T09` Restarted the Data Browser pipeline for the [ucsc/lungmap/prod branch](https://gitlab.azul.data.humancellatlas.org/ucsc/data-browser/-/pipelines/new?ref=ucsc%2Flungmap%2Fprod) on GitLab in `prod`, and it succeeded <sub>or this PR is not labeled `reindex:prod`</sub>
 - [ ] `T10` Restarted `deploy_browser` job in the GitLab pipeline for this PR in `prod`, and it succeeded <sub>or this PR is not labeled `reindex:prod`</sub>
