@@ -4,47 +4,40 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## Wording of the 401 on `/user` endpoints
-
-Two descriptions still say "the user has not completed the authorization code
-flow":
-
-- the list of 401 causes for `/user/reauthorize`
-  (`src/azul/service/user_controller.py:379`)
-
-- `_user_error_responses` (`src/azul/service/user_controller.py:672`)
-
-The recommendation was to drop that clause or to list the causes positively.
-Undecided.
-
-
-## Gaps in the documented 401 responses
+## Documented 401 responses
 
 Found by reading the code, not by sending requests. The descriptions of 400
 responses may stay general, so they aren't listed here.
 
-- `/user/token` (`src/azul/service/user_controller.py:254`): the description
-  lacks a user without a user item (`UnknownUserException`), and a token that
-  belongs to no session, for example one issued before the deployment of this
-  branch (`UnknownSessionError`). Its phrase "or the access token it was
-  exchanged for, was completed more than {hours} hours ago" is garbled.
+1) Three descriptions say "the user has not completed the authorization code
+   flow": the 401 of `/user/revoke` (`src/azul/service/user_controller.py:300`),
+   the list of 401 causes for `/user/reauthorize`
+   (`src/azul/service/user_controller.py:375`), and `_user_error_responses`
+   (`src/azul/service/user_controller.py:713`). The recommendation was to drop
+   that clause or to list the causes positively. Undecided.
 
-- `/user/reauthorize` (`src/azul/service/user_controller.py:376`): the list of
-  reasons lacks a token that belongs to no session (`UnknownSessionError`).
+2) `/user/token` (`src/azul/service/user_controller.py:254`): the description
+   lacks a user without a user item (`UnknownUserException`), and a token that
+   belongs to no session, for example one issued before the deployment of this
+   branch (`UnknownSessionError`). Its phrase "or the access token it was
+   exchanged for, was completed more than {hours} hours ago" is garbled.
 
-- No 401 documents the `WWW-Authenticate` header that rule 1 added. OpenAPI can
-  declare it under `headers` in the response object.
+3) `/user/reauthorize` (`src/azul/service/user_controller.py:375`): the list of
+   reasons lacks a token that belongs to no session (`UnknownSessionError`).
 
-- `/user/authorize` documents no 401, but a malformed `Authorization` header gets
-  one from the middleware (`_authenticate`, `lambdas/service/app.py:275`). A
-  client has no reason to send that header to this endpoint.
+4) No 401 documents the `WWW-Authenticate` header that rule 1 added. OpenAPI
+   can declare it under `headers` in the response object.
 
-- Outside `/user`, and older than this branch: the index endpoints
-  (`src/azul/service/index_controller.py:432`, `:455`) and the repository
-  endpoints (`src/azul/service/repository_controller.py:239`, `:255`) verify a
-  token if one is sent, but don't document the 401 for an invalid one. The 401
-  of the registered-access summary (`src/azul/service/index_controller.py:322`)
-  only mentions a missing token.
+5) `/user/authorize` documents no 401, but a malformed `Authorization` header
+   gets one from the middleware (`_authenticate`, `lambdas/service/app.py:275`).
+   A client has no reason to send that header to this endpoint.
+
+6) Outside `/user`, and older than this branch: the index endpoints
+   (`src/azul/service/index_controller.py:432`, `:455`) and the repository
+   endpoints (`src/azul/service/repository_controller.py:239`, `:255`) verify a
+   token if one is sent, but don't document the 401 for an invalid one. The 401
+   of the registered-access summary (`src/azul/service/index_controller.py:322`)
+   only mentions a missing token.
 
 
 ## APATs revived by the victim's logins
