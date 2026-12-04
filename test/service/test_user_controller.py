@@ -1073,8 +1073,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(401, response.status)
         expected_body = {
             'Code': 'UnauthorizedError',
-            'Message': "The user's authorization of this application was revoked "
-                       'or has expired. Authorize this application again.'
+            'Message':
+                "The user's authorization of this application was revoked or has expired. "
+                'They must authorize it again.'
         }
         self.assertEqual(expected_body, json.loads(response.data))
         self.assertEqual(self._mock_access_token, self._load_user()['access_token'])
@@ -1128,8 +1129,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     self.assertEqual(401, response.status)
                     expected_body = {
                         'Code': 'UnauthorizedError',
-                        'Message': 'The user authorized this application too long '
-                                   'ago. Authorize this application again.'
+                        'Message': 'The user authorized this application too long ago. '
+                                   'They must authorize it again.'
                     }
                     self.assertEqual(expected_body, body)
                     token_for_refresh.assert_not_called()

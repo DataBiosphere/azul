@@ -588,12 +588,13 @@ class UserController(Controller):
             try:
                 response = self._service.reauthorize(auth)
             except ReauthorizationLimitError:
-                raise UnauthorizedError('The user authorized this application too '
-                                        'long ago. Authorize this application again.')
+                raise UnauthorizedError('The user authorized this application too long ago. '
+                                        'They must authorize it again.')
             except InvalidRefreshTokenError:
-                raise UnauthorizedError("The user's authorization of this "
-                                        'application was revoked or has expired. '
-                                        'Authorize this application again.')
+                raise UnauthorizedError(
+                    "The user's authorization of this application was revoked or has expired. "
+                    'They must authorize it again.'
+                )
         return self._token_response(response)
 
     @property
