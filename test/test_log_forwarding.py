@@ -3,11 +3,13 @@ from io import (
     StringIO,
 )
 import json
+import os
 from typing import (
     Callable,
 )
 from unittest.mock import (
     MagicMock,
+    PropertyMock,
     patch,
 )
 
@@ -30,6 +32,9 @@ from azul.lib.strings import (
 )
 from azul.lib.types import (
     JSONs,
+)
+from azul.modules import (
+    load_app_module,
 )
 from service import (
     S3TestCase,
@@ -200,6 +205,28 @@ class TestLogForwarding(S3TestCase):
             'version_id': '-',
         }]
         self._test(self.controller.forward_s3_access_logs, input, expected_output)
+
+    def test_without_opensearch(self):
+        """
+        The log forwarders don't have the endpoint of the OpenSearch domain in
+        their environment, so that resting an instance in blue-green mode
+        doesn't destroy them. The indexer app they run must load without it.
+        """
+        with (
+            patch.dict(os.environ),
+            patch.object(type(config),
+                         'enable_log_forwarding',
+                         new_callable=PropertyMock,
+                         return_value=True),
+            patch.object(type(aws),
+                         '_opensearch_domain_status',
+                         new_callable=PropertyMock,
+                         side_effect=AssertionError('The OpenSearch domain was accessed'))
+        ):
+            os.environ.pop(config._opensearch_endpoint_env_name, None)
+            app = load_app_module('indexer').app
+            self.assertIn('forward_alb_logs', app.handler_map)
+            self.assertIn('forward_s3_logs', app.handler_map)
 
     def _test(self,
               forward_method: Callable[[chalice.app.S3Event], None],

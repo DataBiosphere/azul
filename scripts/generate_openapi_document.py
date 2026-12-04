@@ -53,6 +53,7 @@ def main():
     with (
         patch_config('catalogs', catalogs),
         patch_config(f'{app_name}_function_name', f'azul-{app_name}-dev'),
+        patch_config('effective_stage', 'dev'),
         patch_config('enable_log_forwarding', False),
         patch_config('enable_replicas', True),
         patch_config('monitoring_email', 'azul-group@ucsc.edu'),

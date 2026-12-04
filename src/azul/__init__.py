@@ -3,6 +3,7 @@ from collections import (
 )
 from collections.abc import (
     Mapping,
+    MutableMapping,
     Sequence,
     Set,
 )
@@ -84,9 +85,10 @@ class Config:
     See `environment` for documentation of these settings.
     """
 
-    @cached_property
-    def environ(self):
-        return ChainMap(os.environ, self._outsourced_environ)
+    def __init__(self, environ: MutableMapping[str, str] | None = None):
+        if environ is None:
+            environ = ChainMap(os.environ, self._outsourced_environ)
+        self.environ = environ
 
     @property
     def billing(self):
@@ -257,10 +259,17 @@ class Config:
         usage: str
         #: The AWS KMS key spec, e.g. 'RSA_2048' or 'HMAC_256'
         spec: str
+        #: Whether this key is used in conjunction with user state
+        user_state: bool = False
 
         @cached_property
         def alias(self) -> str:
-            return 'alias/' + self.config.qualified_resource_name(self.name)
+            # For a blue-green deployment, user state is shared by all instances
+            # in that deployment. The alias of a KMS key that affects user state
+            # therefore needs to reside in the alias stage. Note that the use of
+            # the term *alias* for both KMS keys and stages is coincidental.
+            stage = self.config.effective_stage if self.user_state else None
+            return 'alias/' + self.config.qualified_resource_name(self.name, stage=stage)
 
     @cached_property
     def manifest_kms_key(self) -> KMSKey:
@@ -274,7 +283,8 @@ class Config:
         return self.KMSKey(config=self,
                            name='apat',
                            usage='SIGN_VERIFY',
-                           spec='ECC_NIST_P256')
+                           spec='ECC_NIST_P256',
+                           user_state=True)
 
     @cached_property
     def kms_keys(self) -> tuple[KMSKey, ...]:
@@ -726,6 +736,65 @@ class Config:
         self.validate_deployment_name(deployment_name)
         return deployment_name
 
+    @property
+    def blue_green_mode(self) -> bool:
+        """
+        ``True`` if the current deployment is configured to be in blue-green
+        mode. Not available in a Lambda function, use
+        ``config.deployment.blue_green_mode`` there.
+        """
+        return self._boolean(self.environ['azul_blue_green_mode'])
+
+    @property
+    def effective_stage(self) -> str:
+        """
+        The deployment stage for stand-alone deployments, or the alias stage for
+        blue-green deployments.
+        """
+        alias = self.deployment.alias
+        return self.deployment_stage if alias is None else alias.name
+
+    @property
+    def live_instance_parameter(self) -> str:
+        """
+        The name of the SSM parameter that records which instance of the
+        current deployment is live, as the number of that instance. The
+        current deployment must be in blue-green mode, either as the alias or
+        as one of its instances. See docs/blue-green-mode.md.
+        """
+        assert self.deployment.alias is not None, R(
+            'Not in blue-green mode', self.deployment_stage)
+        return self.live_instance_parameter_for(self.effective_stage)
+
+    def live_instance_parameter_for(self, alias: str) -> str:
+        """
+        The name of the SSM parameter that records which instance of the
+        deployment in blue-green mode with the given alias is live. In an IAM
+        policy, the alias may be a wildcard.
+
+        >>> config.live_instance_parameter_for('anvilprod')
+        '/azul/anvilprod/live'
+        """
+        return f'/azul/{alias}/live'
+
+    @property
+    def instance_opensearch_domains(self) -> dict[int, str]:
+        """
+        The names of the OpenSearch domains of the two instances of the triad
+        that the current deployment belongs to, by the number of the instance.
+        The current deployment must be in blue-green mode, either as the alias
+        or as one of its instances. See docs/blue-green-mode.md.
+        """
+        alias = self.deployment.alias
+        assert alias is not None, R(
+            'Not in blue-green mode', self.deployment_stage)
+        domain, stage = self.opensearch_domain, self.deployment_stage
+        assert domain.endswith(stage), R(
+            'The name of the OpenSearch domain must end in that of the deployment',
+            domain, stage)
+        prefix = domain.removesuffix(stage)
+        return {number: prefix + alias.name + str(number) for number in (1, 2)}
+
     @cached_property
     def main_deployment_stage(self) -> str:
         """
@@ -762,8 +831,10 @@ class Config:
         # logs from every deployment in that account. We expect this to be more
         # efficient than having one forwarder per deployment because logs are
         # delivered very frequently so each log forwarder Lambda will be
-        # constantly active.
-        return self.deployment_stage == self.main_deployment_stage
+        # constantly active. In blue-green mode, both instances of the main
+        # deployment forward the logs, the one deployed most recently receiving
+        # them (see docs/blue-green-mode.md).
+        return self.effective_stage == self.main_deployment_stage
 
     @property
     def enable_verbatim_relations(self) -> bool:
@@ -1009,142 +1080,10 @@ class Config:
 
     @property
     def private_api(self) -> bool:
-        return self._boolean(self.environ['AZUL_PRIVATE_API'])
-
-    @frozen(kw_only=False, slots=False)
-    class Deployment:
-        name: str
-
-        test_name: ClassVar[str] = 'dummy'
-
-        @cached_property
-        def is_shared(self) -> bool:
-            """
-            ``True`` if this deployment is a shared deployment, or ``False`` if
-            it is a personal deployment.
-            """
-            return self in set(chain.from_iterable(config._shared_deployments.values()))
-
-        #: The set of branches that are used for development and that are
-        #: usually deployed to personal, lower and main deployments, but never
-        #: stable ones. The set member ``None`` represents a feature branch or
-        #: detached HEAD.
-        #:
-        unstable_branches: ClassVar[frozenset[str | None]] = frozenset({'develop', None})
-
-        @cached_property
-        def is_stable(self) -> bool:
-            """
-            ``True`` if this deployment must be kept functional for public use
-            at all times.
-            """
-            if self.is_sandbox:
-                return False
-            else:
-                branches = set(
-                    branch
-                    for branch, deployments in config._shared_deployments.items()
-                    if self in deployments
-                )
-                return bool(branches) and branches.isdisjoint(self.unstable_branches)
-
-        @property
-        def is_sandbox(self) -> bool:
-            """
-            ``True`` if this deployment is a shared deployment primarily used
-            for testing branches prior to merging.
-            """
-            return 'box' in self.name
-
-        @property
-        def is_personal(self) -> bool:
-            """
-            ``True`` if this deployment is managed by an individual developer.
-            """
-            return not self.is_shared
-
-        @property
-        def is_sandbox_or_personal(self) -> bool:
-            """
-            ``True`` if this deployment is managed by an individual developer or
-            is a shared deployment primarily used for testing branches prior to
-            merging.
-            """
-            return self.is_sandbox or self.is_personal
-
-        @property
-        def is_main(self) -> bool:
-            """
-            ``True`` if this deployment is a main deployment.
-
-            Main deployments are deployed from long-lived (as opposed to
-            feature) branches and serve some public-facing purpose, be that
-            testing (a lower deployment) or production (a stable deployment).
-            """
-            return not self.is_sandbox_or_personal
-
-        @property
-        def is_lower(self) -> bool:
-            """
-            ``True`` if this deployment is an unstable main deployment.
-            """
-            return self.is_main and not self.is_stable
-
-        @cached_property
-        def is_lower_sandbox(self) -> bool:
-            """
-            ``True`` if this deployment is a sandbox for a lower deployment.
-
-            Note: This method currently only works for the current deployment,
-                  i.e., the one created obtained from ``config.deployment``
-            """
-            if self.name != config.deployment_stage:
-                raise NotImplementedError
-            else:
-                return (
-                    self.is_sandbox
-                    and config.Deployment(config.main_deployment_stage).is_lower
-                )
-
-        @property
-        def is_unit_test(self):
-            return self.name == self.test_name
-
-        def render(self) -> JSON:
-            """
-            >>> original = config.deployment
-            >>> rendered = original.render()
-            >>> reconstituted = config.Deployment.reconstitute(name=original.name,
-            ...                                                rendered=rendered)
-
-            >>> rendered.keys()
-            dict_keys(['is_lower_sandbox', 'is_shared', 'is_stable'])
-
-            >>> reconstituted.is_shared == original.is_shared
-            True
-            >>> reconstituted.is_stable == original.is_stable
-            True
-            >>> reconstituted.is_lower_sandbox == original.is_lower_sandbox
-            True
-            """
-            cls = type(self)
-            rendered: MutableJSON = {}
-            # Invoke each cached property getter and capture its value
-            for attribute in dir(cls):
-                descriptor = getattr(cls, attribute)
-                if isinstance(descriptor, cached_property):
-                    rendered[attribute] = descriptor.fget(self)
-            return rendered
-
-        @classmethod
-        def reconstitute(cls, *, name: str, rendered: JSON) -> Self:
-            self = cls(name)
-            # Prime all cached properties so that the getter won't be invoked
-            for attribute in dir(cls):
-                descriptor = getattr(cls, attribute)
-                if isinstance(descriptor, cached_property):
-                    descriptor.fset(self, rendered[attribute])
-            return self
+        private_api = self._boolean(self.environ['AZUL_PRIVATE_API'])
+        assert not (private_api and self.deployment.blue_green_mode), R(
+            'Blue-green mode requires public APIs')
+        return private_api
 
     @property
     def _deployment_env(self) -> dict[str, str]:
@@ -1155,10 +1094,10 @@ class Config:
         try:
             deployment = self.environ['azul_deployment']
         except KeyError:
-            return self.Deployment(self.deployment_stage)
+            return Deployment(self.deployment_stage)
         else:
-            return self.Deployment.reconstitute(name=self.deployment_stage,
-                                                rendered=json.loads(deployment))
+            return Deployment.reconstitute(name=self.deployment_stage,
+                                           rendered=json.loads(deployment))
 
     @property
     def _shared_deployments(self) -> Mapping[str | None, Sequence[Deployment]]:
@@ -1171,7 +1110,7 @@ class Config:
         assert all(isinstance(v, list) and v for v in deployments.values()), R(
             'Invalid value for azul_shared_deployments')
         return frozendict(
-            (k if k else None, tuple(self.Deployment(n) for n in v))
+            (k if k else None, tuple(Deployment(n) for n in v))
             for k, v in deployments.items()
         )
 
@@ -1357,7 +1296,7 @@ class Config:
     term_re = re.compile(r'[a-z][a-z0-9_]{1,38}[a-z0-9]')
 
     def _term_from_env(self, env_var_name: str, optional=False) -> str:
-        value = self.environ.get(env_var_name, default='')
+        value = self.environ.get(env_var_name, '')
         if value == '' and optional:
             return value
         else:
@@ -1377,7 +1316,7 @@ class Config:
     def validate_qualifier(cls, qualifier: str) -> None:
         cls._validate_term(qualifier, name='qualifier')
 
-    def secret_path(self, *args):
+    def secret_path(self, *args, stage: str | None = None):
         """
         The fully qualified name of a secret in AWS Secrets Manager. Internally,
         we use the term "secret path" for this in order to better distinguish
@@ -1387,14 +1326,20 @@ class Config:
         is made up of the secrets's account ID, its fully qualified name and an
         optional suffix consisting of a dash followed by six characters. We
         don't use ARNs in Azul to refer to secrets.
+
+        The path is qualified with the name of the current deployment, unless
+        the name of another deployment is given.
         """
-        return '/'.join(['dcp', 'azul', self.deployment_stage, *args])
+        if stage is None:
+            stage = self.deployment_stage
+        return '/'.join(['dcp', 'azul', stage, *args])
 
     def hmac_secret_path(self):
         return self.secret_path('indexer', 'hmac')
 
     def oauth2_client_secret_path(self):
-        return self.secret_path('service', 'google_oauth2_client_secret')
+        return self.secret_path('service', 'google_oauth2_client_secret',
+                                stage=self.effective_stage)
 
     def enable_gcp(self):
         return self.google_project() is not None
@@ -1628,11 +1573,11 @@ class Config:
 
     @property
     def dynamo_user_table_name(self) -> str:
-        return self.qualified_resource_name('users')
+        return self.qualified_resource_name('users', stage=self.effective_stage)
 
     @property
     def dynamo_access_token_table_name(self) -> str:
-        return self.qualified_resource_name('access_tokens')
+        return self.qualified_resource_name('access_tokens', stage=self.effective_stage)
 
     @property
     def dynamo_object_cache_table_name(self) -> str:
@@ -1881,6 +1826,323 @@ class Config:
 
 
 config = Config()
+
+
+@frozen(kw_only=False, slots=False)
+class Deployment:
+    name: str
+
+    test_name: ClassVar[str] = 'dummy'
+
+    def __attrs_post_init__(self):
+        """
+        >>> Deployment('anvilprod.base')
+        Traceback (most recent call last):
+        ...
+        AssertionError: R("Deployment name 'anvilprod.base' is too short, too long or contains invalid characters.")
+        """
+        Config.validate_deployment_name(self.name)
+
+    @cached_property
+    def is_shared(self) -> bool:
+        """
+        ``True`` if this deployment is a shared deployment, or ``False`` if
+        it is a personal deployment.
+        """
+        return self in set(chain.from_iterable(config._shared_deployments.values()))
+
+    #: The set of branches that are used for development and that are
+    #: usually deployed to personal, lower and main deployments, but never
+    #: stable ones. The set member ``None`` represents a feature branch or
+    #: detached HEAD.
+    #:
+    unstable_branches: ClassVar[frozenset[str | None]] = frozenset({'develop', None})
+
+    @cached_property
+    def is_stable(self) -> bool:
+        """
+        ``True`` if this deployment must be kept functional for public use
+        at all times.
+        """
+        if self.is_sandbox:
+            return False
+        else:
+            branches = set(
+                branch
+                for branch, deployments in config._shared_deployments.items()
+                if self in deployments
+            )
+            return bool(branches) and branches.isdisjoint(self.unstable_branches)
+
+    @property
+    def is_sandbox(self) -> bool:
+        """
+        ``True`` if this deployment is a shared deployment primarily used
+        for testing branches prior to merging.
+        """
+        return 'box' in self.name
+
+    @property
+    def is_personal(self) -> bool:
+        """
+        ``True`` if this deployment is managed by an individual developer.
+        """
+        return not self.is_shared
+
+    @property
+    def is_sandbox_or_personal(self) -> bool:
+        """
+        ``True`` if this deployment is managed by an individual developer or
+        is a shared deployment primarily used for testing branches prior to
+        merging.
+        """
+        return self.is_sandbox or self.is_personal
+
+    @property
+    def is_main(self) -> bool:
+        """
+        ``True`` if this deployment is a main deployment.
+
+        Main deployments are deployed from long-lived (as opposed to
+        feature) branches and serve some public-facing purpose, be that
+        testing (a lower deployment) or production (a stable deployment).
+        """
+        return not self.is_sandbox_or_personal
+
+    @property
+    def is_lower(self) -> bool:
+        """
+        ``True`` if this deployment is an unstable main deployment.
+        """
+        return self.is_main and not self.is_stable
+
+    @cached_property
+    def is_lower_sandbox(self) -> bool:
+        """
+        ``True`` if this deployment is a sandbox for a lower deployment.
+
+        Note: This method currently only works for the current deployment,
+              i.e., the one created obtained from ``config.deployment``
+        """
+        if self.name != config.deployment_stage:
+            raise NotImplementedError
+        else:
+            return (
+                self.is_sandbox
+                and Deployment(config.main_deployment_stage).is_lower
+            )
+
+    @property
+    def is_unit_test(self):
+        return self.name == self.test_name
+
+    #: The suffix of the name of the directory of a personal deployment
+    #:
+    local_suffix: ClassVar[str] = '.local'
+
+    @classmethod
+    def all(cls) -> list[Self]:
+        """
+        Every deployment with a directory in the `deployments` directory of
+        the project. The directory of a shared deployment is named after
+        it, that of a personal deployment has an additional `.local`
+        suffix, as in `hannes.local`. The directories of components, such
+        as `anvilprod.base` or `hannes.base.local`, are skipped.
+
+        >>> deployments = Deployment.all()
+        >>> {'anvilprod', 'dev', 'prod'} <= {d.name for d in deployments}
+        True
+        """
+        path = Path(config.project_root) / 'deployments'
+        deployments = [
+            cls(name)
+            for child in sorted(path.iterdir())
+            if child.is_dir()
+            for name in [child.name.removesuffix(cls.local_suffix)]
+            if config._is_valid_qualifier(name)
+        ]
+        assert len(set(deployments)) == len(deployments), R(
+            'A personal deployment has the name of a shared one', deployments)
+        return deployments
+
+    @property
+    def directory(self) -> Path:
+        """
+        The directory in the `deployments` directory of the project that
+        contains the configuration of this deployment.
+
+        >>> Deployment('anvilprod').directory.name
+        'anvilprod'
+        """
+        path = Path(config.project_root) / 'deployments'
+        return one(
+            directory
+            for directory in [path / self.name, path / (self.name + self.local_suffix)]
+            if directory.is_dir()
+        )
+
+    def environment(self) -> dict[str, str]:
+        """
+        The environment of this deployment, as compiled from the
+        `environment.py` files that make up its configuration. Unlike
+        ``config.environ``, which is the environment of the current
+        deployment, this works for any deployment that has a directory in
+        the `deployments` directory of the project.
+
+        >>> Deployment('anvilprod').environment()['AZUL_DEPLOYMENT_STAGE']
+        'anvilprod'
+        """
+        from azul.modules import (
+            load_script,
+        )
+        script = load_script('export_environment')
+        env, warning = script.load_env(self.directory.name)
+        assert warning is None, R('Unexpected warning', warning)
+        return script.filter_env(script.resolve_env(env))
+
+    @property
+    def config(self) -> Config:
+        """
+        The configuration of this deployment. Unlike the global ``config``,
+        which is that of the current deployment, this works for any
+        deployment that has a directory in the `deployments` directory of
+        the project.
+
+        >>> Deployment('anvilprod').config.deployment_stage
+        'anvilprod'
+        """
+        return Config(environ=self.environment())
+
+    @cached_property
+    def blue_green_mode(self) -> bool:
+        """
+        ``True`` if this deployment is configured to be in blue-green mode.
+        For the current deployment, the value comes from the environment,
+        for any other deployment, from the `environment.py` files that make
+        up its configuration. The Lambda functions have neither, but get
+        the value of the current deployment through :meth:`render`.
+
+        >>> Deployment('anvilprod').blue_green_mode
+        False
+        """
+        if self.name == config.deployment_stage:
+            return config.blue_green_mode
+        else:
+            return self.config.blue_green_mode
+
+    @property
+    def alias(self) -> Self | None:
+        """
+        None, if this deployment is stand-alone. Otherwise, the alias of the
+        deployment in blue-green mode that this deployment belongs to, which is
+        this deployment itself if it is the alias.
+
+        >>> Deployment('anvilprod').alias is None
+        True
+        """
+        if self.blue_green_mode:
+            # instance or alias
+            match = re.fullmatch(r'(.*\D)(\d+)', self.name)
+            if match is None:
+                # alias
+                return self
+            else:
+                # instance
+                alias, number = match.groups()
+                assert number in ('1', '2'), R(
+                    'The number of an instance must be 1 or 2', self.name)
+                return type(self)(alias)
+        else:
+            # stand-alone
+            return None
+
+    @property
+    def alias_of_instance(self) -> Self | None:
+        """
+        Like :meth:`alias` but returns None if self is an alias.
+        """
+        alias = self.alias
+        return None if alias is self else alias
+
+    @property
+    def is_alias(self) -> bool:
+        """
+        ``True`` if this deployment is the alias of a deployment in
+        blue-green mode, ``False`` otherwise. The alias is the deployment
+        in blue-green mode whose name has no numeric suffix.
+
+        >>> Deployment('anvilprod').is_alias
+        False
+        """
+        return self.alias == self
+
+    @property
+    def is_instance(self) -> bool:
+        """
+        ``True`` if this deployment is an instance of a deployment in
+        blue-green mode, ``False`` otherwise.
+
+        >>> Deployment('anvilprod').is_instance
+        False
+        """
+        return self.alias_of_instance is not None
+
+    @property
+    def instance_info(self) -> tuple[Self, int] | None:
+        """
+        The alias of the deployment in blue-green mode that this deployment is
+        an instance of, and the number of this instance, or ``None`` if this
+        deployment isn't an instance.
+
+        >>> Deployment('anvilprod2').instance_info
+        (Deployment(name='anvilprod'), 2)
+
+        >>> Deployment('anvilprod').instance_info is None
+        True
+        """
+        alias = self.alias_of_instance
+        if alias is None:
+            return None
+        else:
+            return alias, int(self.name.removeprefix(alias.name))
+
+    def render(self) -> JSON:
+        """
+        >>> original = config.deployment
+        >>> rendered = original.render()
+        >>> reconstituted = Deployment.reconstitute(name=original.name,
+        ...                                                rendered=rendered)
+
+        >>> rendered.keys()
+        dict_keys(['blue_green_mode', 'is_lower_sandbox', 'is_shared', 'is_stable'])
+
+        >>> reconstituted.is_shared == original.is_shared
+        True
+        >>> reconstituted.is_stable == original.is_stable
+        True
+        >>> reconstituted.is_lower_sandbox == original.is_lower_sandbox
+        True
+        >>> reconstituted.blue_green_mode == original.blue_green_mode
+        True
+        """
+        cls = type(self)
+        rendered: MutableJSON = {}
+        # Invoke each cached property getter and capture its value
+        for attribute in dir(cls):
+            descriptor = getattr(cls, attribute)
+            if isinstance(descriptor, cached_property):
+                rendered[attribute] = descriptor.fget(self)
+        return rendered
+
+    @classmethod
+    def reconstitute(cls, *, name: str, rendered: JSON) -> Self:
+        self = cls(name)
+        # Prime all cached properties so that the getter won't be invoked
+        for attribute in dir(cls):
+            descriptor = getattr(cls, attribute)
+            if isinstance(descriptor, cached_property):
+                descriptor.fset(self, rendered[attribute])
+        return self
 
 
 def _check_submodule_conflicts():

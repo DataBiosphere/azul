@@ -740,6 +740,18 @@ class Chalice:
             resource_name = app_name + '_' + resource_name
         return resource_name
 
+    @property
+    def logs_bucket_notification(self) -> str:
+        """
+        The name of the TF resource that causes S3 to invoke a Lambda function
+        whenever an object is created in a logs bucket. Chalice emits such a
+        resource for every handler that is decorated with `@on_s3_event`. Such
+        handlers currently exist in the indexer only, and they only mention the
+        logs bucket.
+        """
+        resource_name = self._rename_chalice_resource('indexer', f'{aws.logs_bucket}_notify')
+        return resource_name.replace('.', '_')
+
     @cache
     def tf_config(self, app_name):
         with open(self.tf_config_path(app_name)) as f:
@@ -766,24 +778,31 @@ class Chalice:
                 '${aws_vpc_endpoint.%s.id}' % app_name
             ]
 
+        log_forwarders = self._log_forwarder_functions(resources)
+
         for resource_name, resource in resource_items('aws_lambda_function'):
             # Publishing a new Lambda function version each time lets us perform
             # an atomic update of the function, avoiding a race condition
             # between the update of the function's configuration and its code.
             resource['publish'] = True
-            env = config.opensearch_endpoint_env(
-                endpoint=(
-                    aws.opensearch_endpoint
-                    if config.share_opensearch_domain else
-                    '${aws_opensearch_domain.index.endpoint}:443'
-                ),
-                instance_count=(
-                    not_none(aws.opensearch_instance_count)
-                    if config.share_opensearch_domain else
-                    '${aws_opensearch_domain.index.cluster_config[0].instance_count}'
+            # Log forwarders don't use OpenSearch and shouldn't depend on it.
+            # Omitting the dependency prevents them from being destroyed as a
+            # collateral of the OpenSearch domain when a blue-green instance
+            # is being rested.
+            if resource_name not in log_forwarders:
+                env = config.opensearch_endpoint_env(
+                    endpoint=(
+                        aws.opensearch_endpoint
+                        if config.share_opensearch_domain else
+                        '${aws_opensearch_domain.index.endpoint}:443'
+                    ),
+                    instance_count=(
+                        not_none(aws.opensearch_instance_count)
+                        if config.share_opensearch_domain else
+                        '${aws_opensearch_domain.index.cluster_config[0].instance_count}'
+                    )
                 )
-            )
-            json_dict(json_dict(resource['environment'])['variables']).update(env)
+                json_dict(json_dict(resource['environment'])['variables']).update(env)
 
             # Chalice assumes that we deploy the app as source code. Patch the
             # the resource definition to use the custom Docker image instead:
@@ -925,6 +944,8 @@ class Chalice:
                 key.replace('.', '_'): value
                 for key, value in json_item_dicts(bucket_notifications)
             }
+            notification_names = json_dict(resources[resource_type]).keys()
+            assert notification_names == {self.logs_bucket_notification}, notification_names
             # To prevent a race condition by Terraform, we make the bucket
             # notifications depend on the related aws_lambda_permission.
             permissions = defaultdict(set)
@@ -992,12 +1013,12 @@ class Chalice:
         #
         # https://docs.aws.amazon.com/apigateway/latest/developerguide/request-response-data-mappings.html#mapping-response-parameters
         #
-        security_headers: MutableJSON = {
+        standard_headers: MutableJSON = {
             f'gatewayresponse.header.{k}': f"'{v}'"
-            for k, v in AzulChaliceApp.security_headers().items()
+            for k, v in AzulChaliceApp.standard_headers().items()
         }
         default_responses: MutableJSON = {
-            f'DEFAULT_{response_type}': {'responseParameters': security_headers}
+            f'DEFAULT_{response_type}': {'responseParameters': standard_headers}
             for response_type in ['4XX', '5XX']
         }
         error_responses: MutableJSON = {
@@ -1005,14 +1026,14 @@ class Chalice:
                 response_type: {
                     'statusCode': '429',
                     'responseParameters': {
-                        **security_headers,
+                        **standard_headers,
                         'gatewayresponse.header.Retry-After': "'30'"
                     }
                 } for response_type in ['QUOTA_EXCEEDED', 'THROTTLED']
             },
             'INTEGRATION_FAILURE': {
                 'statusCode': '502',
-                'responseParameters': security_headers,
+                'responseParameters': standard_headers,
                 'responseTemplates': {
                     "application/json": json.dumps({
                         'message': '502 Bad Gateway. The server was unable '
@@ -1054,6 +1075,18 @@ class Chalice:
             'data': data,
             'locals': locals
         }
+
+    def _log_forwarder_functions(self, resources: MutableJSON) -> set[str]:
+        prefix, suffix = '${aws_lambda_function.', '.arn}'
+        log_forwarders = {
+            reference.removeprefix(prefix).removesuffix(suffix)
+            for notification in json_dict(resources.get('aws_s3_bucket_notification', {})).values()
+            for function in json_element_dicts(json_dict(notification)['lambda_function'])
+            for reference in [json_str(function['lambda_function_arn'])]
+        }
+        functions = json_dict(resources['aws_lambda_function']).keys()
+        assert log_forwarders <= functions, (log_forwarders, functions)
+        return log_forwarders
 
 
 chalice = Chalice()

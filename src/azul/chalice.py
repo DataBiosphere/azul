@@ -60,12 +60,16 @@ from azul.auth import (
 from azul.csp import (
     CSP,
 )
+from azul.deployment import (
+    DeploymentService,
+)
 from azul.http import (
     parse_header,
     redact_header,
 )
 from azul.lib import (
     R,
+    cached_property,
     mutable_furl,
 )
 from azul.lib.collections import (
@@ -87,7 +91,9 @@ from azul.lib.types import (
     LambdaContext,
     MutableJSON,
     json_dict,
+    json_element_mappings,
     json_list,
+    json_mapping,
     json_str,
     not_none,
 )
@@ -155,13 +161,13 @@ class AzulChaliceApp(Chalice):
         self.loaded_dynamically = module_loaded_dynamically(globals)
         self.non_interactive_routes: set[tuple[str, str]] = set()
         assert 'paths' not in spec, R('The top-level spec must not define paths')
-        self._specs = self._add_contact_to_spec(spec)
-        self._specs['paths'] = {}
+        self._specs: JSON = self._add_contact_to_spec(spec)
+        self._paths: MutableJSON = {}
         # The `debug` arg controls whether tracebacks appear in error responses
         super().__init__(app_name, debug=config.debug > 1, configure_logs=False)
         # Middleware is invoked in order of registration
         self.register_middleware(self._logging_middleware, 'http')
-        self.register_middleware(self._security_headers_middleware, 'http')
+        self.register_middleware(self._standard_headers_middleware, 'http')
         self.register_middleware(self._retry_after, 'http')
         self.register_middleware(self._api_gateway_context_middleware, 'http')
         self.register_middleware(self._authentication_middleware, 'http')
@@ -240,10 +246,12 @@ class AzulChaliceApp(Chalice):
             config.lambda_is_handling_api_gateway_request = False
 
     @classmethod
-    def security_headers(cls, cors: bool = False) -> dict[str, str]:
+    def standard_headers(cls, cors: bool = False) -> dict[str, str]:
         """
         Default values for headers added to every response from the app, as well
-        as canned 4XX and 5XX responses from API Gateway. Pass ``cors`` for the
+        as canned 4XX and 5XX responses from API Gateway. Besides the headers
+        concerning security, these include ``X-Azul-Deployment``, which names
+        the deployment that produced the response. Pass ``cors`` for the
         response to a request against a route that enables CORS.
         """
         hsts_max_age = 60 * 60 * 24 * 365 * 2
@@ -254,6 +262,7 @@ class AzulChaliceApp(Chalice):
             'Strict-Transport-Security': jw(f'max-age={hsts_max_age};',
                                             'includeSubDomains;',
                                             'preload'),
+            'X-Azul-Deployment': config.deployment_stage,
             'X-Content-Type-Options': 'nosniff',
             'X-Frame-Options': 'DENY',
             'X-XSS-Protection': '1; mode=block'
@@ -264,7 +273,7 @@ class AzulChaliceApp(Chalice):
             headers['Access-Control-Expose-Headers'] = '*'
         return headers
 
-    def _security_headers_middleware(self, event, get_response):
+    def _standard_headers_middleware(self, event, get_response):
         """
         Add headers to the response
         """
@@ -274,9 +283,9 @@ class AzulChaliceApp(Chalice):
             cors = route.cors is not None
         except KeyError:
             route, cors = None, False
-        # Add security headers to the response without overwriting any headers
+        # Add standard headers to the response without overwriting any headers
         # that might have been added already (e.g. Content-Security-Policy)
-        for k, v in self.security_headers(cors=cors).items():
+        for k, v in self.standard_headers(cors=cors).items():
             response.headers.setdefault(k, v)
         if self.is_running_locally or route is None:
             # Caching defeats the automatic reloading of application source code
@@ -403,19 +412,43 @@ class AzulChaliceApp(Chalice):
         """
         used_tags = set(
             json_str(tag)
-            for path in json_dict(self._specs['paths']).values()
+            for path in self._paths.values()
             for method in json_dict(path).values() if isinstance(method, dict)
             for tag in json_list(method.get('tags', []))
         )
         assert 'servers' not in self._specs, R("The 'servers' entry is computed")
+        info = json_mapping(self._specs['info'])
         return {
             **self._specs,
+            'info': {
+                **info,
+                'title': f'{json_str(info['title'])} ({self._effective_app_name})'
+            },
+            'paths': self._paths,
             'tags': [
-                tag for tag in json_list(self._specs.get('tags', []))
-                if json_dict(tag)['name'] in used_tags
+                tag for tag in json_element_mappings(self._specs.get('tags', []))
+                if tag['name'] in used_tags
             ],
             'servers': [{'url': str(self.base_url.add(path='/'))}]
         }
+
+    @property
+    def _effective_app_name(self) -> str:
+        app_name = self.unqualified_app_name
+        if self.base_url.netloc == config.api_lambda_domain(app_name):
+            # If the page was requested via the canonical host name, use the
+            # canonical app name, so that it matches. This branch is taken if a
+            # stand-alone deployment is addressed through its only host name, or
+            # when an instance in a blue-green deployment is addressed through
+            # its own instance-specific host name.
+            return self.app_name
+        else:
+            # In all other cases, use the alias app name. Most prominently,
+            # this branch is taken when a live instance in a blue-green
+            # deployment is addressed through the alias host name. This branch
+            # is also taken during `make local`. Counter-intuitively, the alias
+            # app name in a stand-alone deployment is the canonical one.
+            return config.qualified_resource_name(app_name, stage=config.effective_stage)
 
     @property
     def self_url(self) -> mutable_furl:
@@ -474,7 +507,7 @@ class AzulChaliceApp(Chalice):
         """
         Add a route's specifications to the specification object.
         """
-        paths = json_dict(self._specs['paths'])
+        paths = self._paths
         if path_spec is not None:
             assert path not in paths, R('Only specify path_spec once per route path')
             paths[path] = copy_json(path_spec)
@@ -754,6 +787,10 @@ class AzulChaliceApp(Chalice):
         for handler_name in self.event_source_handlers:
             yield f'{self.unqualified_app_name}_{handler_name}'
 
+    @cached_property
+    def deployment_controller(self) -> DeploymentController:
+        return DeploymentController(app=self)
+
     def default_routes(self):
         @self.route(
             '/',
@@ -912,6 +949,49 @@ class AzulChaliceApp(Chalice):
             return {
                 'git': config.git_status
             }
+
+        @self.route(
+            '/deployment',
+            methods=['GET'],
+            cors=True,
+            spec={
+                'summary': 'Describe the deployment that answered the request',
+                'tags': ['Auxiliary'],
+                'responses': {
+                    '200': {
+                        'description': format_and_dedent('''
+                            Deployment endpoint is reachable. The
+                            `deployment_stage` property names the deployment
+                            that answered the request. The `blue_green_mode`
+                            property is `true` if that deployment is an instance
+                            in blue-green mode, in which case the
+                            `effective_stage` property names the alias of the
+                            triad that the instance belongs to. Otherwise,
+                            `effective_stage` is the same as `deployment_stage`.
+                            The `live_instance` property names the live instance
+                            of the triad, and is `null` if no instance has been
+                            made live yet, or if `blue_green_mode` is `false`.
+                            The `other_instance` property is the state of the
+                            instance that isn't live, `standby` if it is fully
+                            provisioned, or `resting` if its OpenSearch domain
+                            doesn't exist, and is `null` whenever
+                            `live_instance` is.
+                        '''),
+                        **responses.json_content(
+                            schema.object(
+                                deployment_stage=str,
+                                blue_green_mode=bool,
+                                effective_stage=str,
+                                live_instance=schema.nullable(str),
+                                other_instance=schema.nullable(schema.enum('resting', 'standby'))
+                            )
+                        )
+                    }
+                }
+            }
+        )
+        def deployment():
+            return self.deployment_controller.deployment()
 
         @self.route(
             '/robots.txt',
@@ -1079,3 +1159,19 @@ def cache_per_catalog[C: Controller, **P, R](f: Callable[Concatenate[C, P], R]
         return caller(self, self.app.catalog, *args, **kwargs)  # type: ignore[arg-type]
 
     return wrapper
+
+
+class DeploymentController(Controller):
+
+    @cached_property
+    def _service(self) -> DeploymentService:
+        return DeploymentService()
+
+    def deployment(self) -> JSON:
+        return {
+            'deployment_stage': config.deployment_stage,
+            'blue_green_mode': config.deployment.blue_green_mode,
+            'effective_stage': config.effective_stage,
+            'live_instance': self._service.live_instance,
+            'other_instance': self._service.other_instance_state
+        }

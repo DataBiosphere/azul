@@ -3,10 +3,44 @@ import shlex
 from azul import (
     config,
 )
+from azul.deployment import (
+    aws,
+)
 from azul.infra.terraform import (
     emit_tf,
 )
+from azul.lib.functions import (
+    iif,
+)
+from azul.service.user_service import (
+    UserService,
+)
 
+
+# FIXME: Remove this function along with the `import` section below
+#        https://github.com/DataBiosphere/azul/issues/8518
+#
+def _table_exists(table_name: str) -> bool:
+    try:
+        aws.dynamodb.describe_table(TableName=table_name)
+    except aws.dynamodb.exceptions.ResourceNotFoundException:
+        return False
+    else:
+        return True
+
+
+# In blue-green mode, the `base` component of the alias owns the user state,
+# that of each instance everything else. In stand-alone mode, the `base`
+# component owns both.
+#
+owns_user_state = not config.deployment.is_instance
+owns_instance_state = not config.deployment.is_alias
+
+kms_keys = [
+    key
+    for key in config.kms_keys
+    if (owns_user_state if key.user_state else owns_instance_state)
+]
 
 emit_tf({
     'resource': [
@@ -45,6 +79,7 @@ emit_tf({
                     ]
                 }
                 for service_account in config.ServiceAccount
+                if owns_instance_state
             },
             **(
                 {
@@ -76,10 +111,10 @@ emit_tf({
                         },
                     }
                 }
-                if config.is_tdr_enabled() else
+                if config.is_tdr_enabled() and owns_instance_state else
                 {}
             ),
-            'null_resource': {
+            'null_resource': iif(owns_instance_state, {
                 'hmac_secret': {
                     'provisioner': [
                         {
@@ -104,21 +139,70 @@ emit_tf({
                         }
                     ]
                 }
-            },
+            }),
             'aws_kms_key': {
                 key.name: {
                     'key_usage': key.usage,
                     'customer_master_key_spec': key.spec,
                 }
-                for key in config.kms_keys
+                for key in kms_keys
             },
             'aws_kms_alias': {
                 key.name: {
                     'name': key.alias,
                     'target_key_id': '${aws_kms_key.%s.key_id}' % key.name
                 }
-                for key in config.kms_keys
-            }
+                for key in kms_keys
+            },
+            'aws_dynamodb_table': iif(owns_user_state, {
+                'users': {
+                    'name': config.dynamo_user_table_name,
+                    'billing_mode': 'PAY_PER_REQUEST',
+                    'hash_key': UserService.user_key_attribute,
+                    'attribute': [
+                        {
+                            'name': UserService.user_key_attribute,
+                            'type': 'S'
+                        }
+                    ],
+                    'ttl': {
+                        'attribute_name': UserService.user_ttl_attribute,
+                        'enabled': True
+                    }
+                },
+                'access_tokens': {
+                    'name': config.dynamo_access_token_table_name,
+                    'billing_mode': 'PAY_PER_REQUEST',
+                    'hash_key': UserService.access_token_key_attribute,
+                    'attribute': [
+                        {
+                            'name': UserService.access_token_key_attribute,
+                            'type': 'S'
+                        }
+                    ],
+                    'ttl': {
+                        'attribute_name': UserService.access_token_ttl_attribute,
+                        'enabled': True
+                    }
+                }
+            })
         },
+    ],
+    # The user tables moved here from the main component. Adopt the existing
+    # ones during the first apply.
+    #
+    # FIXME: Remove this section once every deployment has been upgraded
+    #        https://github.com/DataBiosphere/azul/issues/8518
+    #
+    'import': [
+        {
+            'to': f'aws_dynamodb_table.{name}',
+            'id': table_name
+        }
+        for name, table_name in [
+            ('users', config.dynamo_user_table_name),
+            ('access_tokens', config.dynamo_access_token_table_name)
+        ]
+        if owns_user_state and _table_exists(table_name)
     ]
 })
