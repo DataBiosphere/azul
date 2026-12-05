@@ -203,7 +203,7 @@ class ParseInspectorFindings:
             # for main deployments are representative of stable deployments.
             # The tag starts with the deployment name, which can't contain a
             # hyphen (see lambda_image_uri).
-            deployment, separator, _ = tag.partition('-')
+            deployment, separator, app_and_platform = tag.partition('-')
             assert separator, R('Malformed app image tag', tag)
             return not Deployment(deployment).is_main
 
