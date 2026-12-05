@@ -389,7 +389,6 @@ def lambda_image_repository_name() -> str:
     The name, relative to the registry, of the repository that holds the app
     images of all deployments in the current AWS account.
     """
-    # Must agree with `docker_repo` in lambdas/lambdas.mk
     return config.domain_name + '/azul/lambda'
 
 
