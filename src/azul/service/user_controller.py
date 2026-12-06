@@ -768,7 +768,7 @@ class UserController(Controller, HasUnauthorizedResponses):
             raise LapsedAuthorizationError(cause=e)
         except UnknownSessionError as e:
             raise ReauthorizationRequiredError(
-                'Access token cannot be exchanged',
+                'Access token not associated with an authorization',
                 cause=e
             )
         except InvalidRefreshTokenError as e:

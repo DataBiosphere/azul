@@ -119,8 +119,8 @@ class HasUnauthorizedResponses:
                 this application, for example because it expired.
             ''',
             UnknownSessionError: '''
-                The access token can't be traced back to an authorization of
-                this application by the user.
+                This application no longer associates the access token with an
+                authorization of this application by the user.
             ''',
             ReauthorizationLimitError: '''
                 The access token was obtained, directly or through

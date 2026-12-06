@@ -298,11 +298,15 @@ class ReauthorizationLimitError(Exception):
 
 class UnknownSessionError(Exception):
     """
-    The access token belongs to none of its user's sessions that permit the
-    requested operation, typically because the token was obtained in exchange
-    for an APAT, or before the introduction of sessions. The access tokens of a
-    session that ended are unregistered, so they are usually rejected before
-    their session is even looked up.
+    The access token doesn't belong to any of its user's non-APAT sessions.
+    This can happen in the following rare or transitional situations:
+
+    1) The token was obtained less than one hour before the introduction of
+       sessions is deployed. This is transitional.
+
+    2) The token makes it past verification in one request right after a second,
+       concurrent request ends the session, but before that second request
+       unregisters the token. This race is rare.
     """
 
 

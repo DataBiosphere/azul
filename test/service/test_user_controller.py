@@ -1282,7 +1282,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
 
     _unknown_session_body = {
         'Code': 'UnauthorizedError',
-        'Message': 'Access token cannot be exchanged. '
+        'Message': 'Access token not associated with an authorization. '
                    'The user must authorize this application again.'
     }
 
