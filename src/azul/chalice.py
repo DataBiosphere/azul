@@ -235,6 +235,13 @@ class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
     error = 'invalid_token'
 
 
+class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
+    """
+    The request is malformed, as far as the bearer token is concerned.
+    """
+    error = 'invalid_request'
+
+
 class LambdaMetric(Enum):
     """
     For the full list of supported metrics in the `AWS/Lambda` namespace, see:
@@ -371,6 +378,8 @@ class AzulChaliceApp(Chalice):
     def _authentication_middleware(self, event, get_response):
         try:
             self.__authenticate()
+        except BearerChallengeError as e:
+            response = e.to_response()
         except ChaliceViewError as e:
             response = Response(body={'Code': type(e).__name__, 'Message': str(e)},
                                 status_code=e.STATUS_CODE)

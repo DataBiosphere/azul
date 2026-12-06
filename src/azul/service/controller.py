@@ -79,7 +79,9 @@ class HasUnauthorizedResponses:
 
     _missing_token = 'No OAuth 2.0 access token was provided in the `Authorization` header.'
 
-    _malformed_header = 'The `Authorization` header is malformed.'
+    _unsupported_scheme = 'The `Authorization` header uses a scheme other than `Bearer`.'
+
+    _unexpected_token_syntax = 'The token in the `Authorization` header has an unexpected syntax.'
 
     _unaccepted_personal_access_token = fd('''
         A personal access token was provided, which this endpoint does not
@@ -282,7 +284,8 @@ class ServiceController(SourceController, HasUnauthorizedResponses):
         else:
             apat_cases = [self._unaccepted_personal_access_token]
         return [
-            self._malformed_header,
+            self._unsupported_scheme,
+            self._unexpected_token_syntax,
             InvalidAccessTokenError,
             RejectedAccessTokenError,
             *apat_cases

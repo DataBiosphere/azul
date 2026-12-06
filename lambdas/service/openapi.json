@@ -1117,7 +1117,7 @@
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index__entity_type_).\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -3018,7 +3018,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -4920,7 +4920,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -6800,7 +6800,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -6878,7 +6878,7 @@
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index_summary).\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -8600,7 +8600,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -10303,7 +10303,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12017,7 +12017,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12106,7 +12106,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13835,7 +13835,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13893,7 +13893,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14008,7 +14008,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14133,7 +14133,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The personal access token is malformed or wasn't issued by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14328,7 +14328,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token can't be traced back to an authorization of this application by the user.\n\n- The access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token can't be traced back to an authorization of this application by the user.\n\n- The access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14374,7 +14374,7 @@
                         "description": "\nAll access tokens, personal access tokens and\nauthorizations were invalidated\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14458,7 +14458,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and the access token can't be traced back to an authorization of this application by the user.\n\n- The access token is about to expire, and the access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and the access token can't be traced back to an authorization of this application by the user.\n\n- The access token is about to expire, and the access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14557,7 +14557,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14654,7 +14654,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header is malformed.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {

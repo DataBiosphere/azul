@@ -1,15 +1,16 @@
 import logging.config
 
-from chalice.app import (
-    UnauthorizedError,
-)
-
 from azul import (
     config,
 )
 from azul.auth import (
     UnexpectedTokenSyntaxError,
     UnverifiedBearerTokenAuthentication,
+)
+from azul.chalice import (
+    InvalidBearerRequestError,
+    InvalidBearerTokenError,
+    MissingBearerTokenError,
 )
 from azul.health import (
     HealthApp,
@@ -282,18 +283,18 @@ class ServiceApp(HealthApp):
             try:
                 auth_type, auth_token = header.split()
             except ValueError:
-                raise UnauthorizedError('Malformed Authorization header')
+                raise InvalidBearerRequestError('Malformed Authorization header')
             else:
                 if auth_type.lower() == 'bearer':
                     if not is_redactable(auth_token):
-                        raise UnauthorizedError('Unexpected token syntax')
+                        raise InvalidBearerTokenError('Unexpected token syntax')
                     else:
                         try:
                             return UnverifiedBearerTokenAuthentication.for_token(auth_token)
                         except UnexpectedTokenSyntaxError:
-                            raise UnauthorizedError('Unexpected token syntax')
+                            raise InvalidBearerTokenError('Unexpected token syntax')
                 else:
-                    raise UnauthorizedError('Unsupported authorization scheme')
+                    raise MissingBearerTokenError('Unsupported authorization scheme')
 
     def _default_challenge(self) -> str | None:
         return 'Bearer'

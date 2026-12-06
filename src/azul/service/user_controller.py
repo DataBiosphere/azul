@@ -257,7 +257,8 @@ class UserController(Controller, HasUnauthorizedResponses):
                     },
                     '401': self._unauthorized_response(
                         self._missing_token,
-                        self._malformed_header,
+                        self._unsupported_scheme,
+                        self._unexpected_token_syntax,
                         InvalidAccessTokenError,
                         RejectedAccessTokenError,
                         UnknownUserException,
@@ -303,7 +304,8 @@ class UserController(Controller, HasUnauthorizedResponses):
                     },
                     '401': self._unauthorized_response(
                         self._missing_token,
-                        self._malformed_header,
+                        self._unsupported_scheme,
+                        self._unexpected_token_syntax,
                         InvalidAccessTokenError,
                         RejectedAccessTokenError,
                         UnknownUserException
@@ -378,7 +380,8 @@ class UserController(Controller, HasUnauthorizedResponses):
                     **self._user_error_responses,
                     '401': self._unauthorized_response(
                         self._missing_token,
-                        self._malformed_header,
+                        self._unsupported_scheme,
+                        self._unexpected_token_syntax,
                         InvalidAccessTokenError,
                         RejectedAccessTokenError,
                         # A fresh access token is returned without consulting
@@ -652,7 +655,8 @@ class UserController(Controller, HasUnauthorizedResponses):
         return {
             '401': self._unauthorized_response(
                 self._missing_token,
-                self._malformed_header,
+                self._unsupported_scheme,
+                self._unexpected_token_syntax,
                 InvalidAccessTokenError,
                 RejectedAccessTokenError,
                 UnknownUserException
