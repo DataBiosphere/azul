@@ -149,7 +149,7 @@ class MockCredentials(ServiceAccountCredentials):
 class MockCredentialsProvider(TerraCredentialsProvider):
     project_id: str
 
-    def insufficient_access(self, resource: str) -> Exception:
+    def forbidden(self, resource: str) -> Exception:
         pass
 
     def scoped_credentials(self) -> ScopedCredentials:

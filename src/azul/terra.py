@@ -199,7 +199,11 @@ class TDRSourceRef(SourceRef[TDRSourceSpec]):
 class TerraCredentialsProvider(CredentialsProvider, metaclass=ABCMeta):
 
     @abstractmethod
-    def insufficient_access(self, resource: str) -> Exception:
+    def forbidden(self, resource: str) -> Exception:
+        """
+        The exception to raise when the given resource accepts the credentials
+        but refuses access, or doesn't exist
+        """
         raise NotImplementedError
 
 
@@ -222,7 +226,7 @@ class ServiceAccountCredentialsProvider(TerraCredentialsProvider):
         credentials.refresh(Request())  # Obtain access token
         return credentials
 
-    def insufficient_access(self, resource: str):
+    def forbidden(self, resource: str):
         return AssertionError(
             f'The service account (SA) {self.scoped_credentials().service_account_email!r} is not '
             f'authorized to access {resource} or that resource does not exist. Make sure '
@@ -254,7 +258,7 @@ class UserCredentialsProvider(TerraCredentialsProvider):
         # FIXME: this assumes the user has selected all required scopes.
         return TokenCredentials(self.token, scopes=self.oauth2_scopes())
 
-    def insufficient_access(self, resource: str):
+    def forbidden(self, resource: str):
         scopes = ', '.join(self.oauth2_scopes())
         return UnauthorizedError(
             f'The current user is not authorized to access {resource} or that '
@@ -372,8 +376,8 @@ class SAMClient(TerraClient):
         else:
             raise TerraStatusException(endpoint, response)
 
-    def _insufficient_access(self, resource: str) -> Exception:
-        return self.credentials_provider.insufficient_access(resource)
+    def _forbidden(self, resource: str) -> Exception:
+        return self.credentials_provider.forbidden(resource)
 
 
 class TDRClient(SAMClient, DRSClient):
@@ -423,7 +427,7 @@ class TDRClient(SAMClient, DRSClient):
         response = self._check_response(endpoint, response)
         total = json_int(response['filteredTotal'])
         if total == 0:
-            raise self._insufficient_access(str(endpoint))
+            raise self._forbidden(str(endpoint))
         elif total == 1:
             return json_dict(one(json_list(response['items'])))
         else:
@@ -441,7 +445,7 @@ class TDRClient(SAMClient, DRSClient):
                 LIMIT 1
             ''')
         except Forbidden:
-            raise self._insufficient_access(resource)
+            raise self._forbidden(resource)
         else:
             log.info('TDR client is authorized to access tables in %s', resource)
 
@@ -590,7 +594,7 @@ class TDRClient(SAMClient, DRSClient):
         # FIXME: Azul sometimes conflates 401 and 403
         #        https://github.com/DataBiosphere/azul/issues/4463
         elif response.status in (401, 403):
-            raise self._insufficient_access(str(endpoint))
+            raise self._forbidden(str(endpoint))
         else:
             raise TerraStatusException(endpoint, response)
 
