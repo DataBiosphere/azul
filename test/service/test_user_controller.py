@@ -1109,7 +1109,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             responses = self._token_responses(self._mock_service_account_token)
             token_info.assert_called_once()
         expected_body = {
-            'Code': 'ForbiddenError',
+            'Code': 'UnacceptedServiceAccountTokenError',
             'Message': 'Service account access tokens unsupported by this endpoint'
         }
         for response in responses:
@@ -1120,7 +1120,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         """
         Every exception that an endpoint translates into a 401 should be
         documented as one of the cases of that response, and every documented
-        case should correspond to such an exception.
+        case of an exception from the modules examined here should correspond
+        to such an exception. The other cases are exceptions that an endpoint
+        raises directly.
         """
         controller = self._app.user_controller  # type: ignore[attr-defined]
         exceptions = {
@@ -1167,7 +1169,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         for cls in unauthorized:
             with self.subTest(exception=cls.__name__):
                 self.assertTrue(any(base in cases for base in cls.__mro__))
-        self.assertLessEqual(cases.keys(), unauthorized)
+        self.assertLessEqual(cases.keys() & exceptions, unauthorized)
 
     def test_insufficient_authentication(self):
         # A repository plugin that doesn't support the kind of authentication
@@ -1215,7 +1217,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._request('GET', '/repository/sources')
         self.assertEqual(403, response.status)
         self.assertEqual({
-            'Code': 'ForbiddenError',
+            'Code': 'RepositoryRefusedAccessError',
             'Message': 'Access forbidden by repository'
         }, json.loads(response.data))
 
@@ -1773,7 +1775,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'other scheme',
                 'Basic dXNlcjpwYXNz',
                 401,
-                'MissingBearerTokenError',
+                'UnsupportedAuthorizationSchemeError',
                 'Unsupported authorization scheme',
                 'Bearer'
             ),
@@ -1897,7 +1899,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         response = self._http_client.request('GET', url, headers=headers)
         self.assertEqual(403, response.status)
         self.assertEqual({
-            'Code': 'ForbiddenError',
+            'Code': 'UnacceptedPersonalAccessTokenError',
             'Message': 'Personal access tokens unsupported by this endpoint'
         }, json.loads(response.data))
         self.assertNotIn('WWW-Authenticate', response.headers)
@@ -2144,7 +2146,7 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
                         [other_identity],
                         403,
                         {
-                            'Code': 'ForbiddenError',
+                            'Code': 'ExcludedIdentityError',
                             'Message': message + ' to the requesting user'
                         }
                     ),

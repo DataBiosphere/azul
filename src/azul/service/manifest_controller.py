@@ -32,6 +32,7 @@ from azul.auth import (
 )
 from azul.chalice import (
     GoneError,
+    RepositoryRejectedBearerTokenError,
 )
 from azul.filters import (
     Filters,
@@ -65,6 +66,7 @@ from azul.openapi import (
 )
 from azul.plugins import (
     ManifestFormat,
+    RepositoryForbiddenError,
 )
 from azul.service.async_manifest_service import (
     AsyncManifestService,
@@ -192,12 +194,12 @@ class ManifestController(QueryController):
                 *self._token_unauthorized_cases,
                 # Only the initiating request lists the sources the user can
                 # access, which requires the repository to accept the token
-                *iif(initiate, [self._repository_rejected_token]),
+                *iif(initiate, [RepositoryRejectedBearerTokenError]),
                 note=' '.join(note.split())
             ),
             '403': self._forbidden_response(
                 *self._token_forbidden_cases,
-                *iif(initiate, [self._repository_forbidden])
+                *iif(initiate, [RepositoryForbiddenError])
             )
         }
         return self.app.route(

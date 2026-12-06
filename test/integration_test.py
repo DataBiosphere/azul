@@ -2579,7 +2579,7 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
             elif identities is not None and self._user_identity not in identities:
                 self.assertEqual(403, response.status)
                 self.assertEqual({
-                    'Code': 'ForbiddenError',
+                    'Code': 'ExcludedIdentityError',
                     'Message': 'This instance does not offer registered '
                                'access to the requesting user'
                 }, json.loads(response.data))

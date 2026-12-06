@@ -223,6 +223,24 @@ class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
     error = None
 
 
+class MissingAccessTokenError(MissingBearerTokenError):
+    """
+    The request lacked a bearer token.
+    """
+
+    def __init__(self):
+        super().__init__('Missing access token')
+
+
+class UnsupportedAuthorizationSchemeError(MissingBearerTokenError):
+    """
+    The request authenticated with a scheme other than `Bearer`.
+    """
+
+    def __init__(self):
+        super().__init__('Unsupported authorization scheme')
+
+
 class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
     """
     This application or the authorization server rejected the bearer token in
@@ -291,6 +309,36 @@ class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
     The request is malformed, as far as the bearer token is concerned.
     """
     error = 'invalid_request'
+
+
+class UnacceptedPersonalAccessTokenError(ForbiddenError):
+    """
+    The request carried a personal access token, which the endpoint doesn't
+    accept.
+    """
+
+    def __init__(self):
+        super().__init__('Personal access tokens unsupported by this endpoint')
+
+
+class UnacceptedServiceAccountTokenError(ForbiddenError):
+    """
+    The request carried the access token of a service account, which the
+    endpoint doesn't accept.
+    """
+
+    def __init__(self):
+        super().__init__('Service account access tokens unsupported by this endpoint')
+
+
+class RepositoryRefusedAccessError(ForbiddenError):
+    """
+    The repository accepted the authentication of the request but refused the
+    user access.
+    """
+
+    def __init__(self):
+        super().__init__('Access forbidden by repository')
 
 
 class LambdaMetric(Enum):
@@ -1305,9 +1353,7 @@ class Controller:
                 isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication)
                 and not self.accepts_personal_access_token
             ):
-                raise ForbiddenError(
-                    'Personal access tokens unsupported by this endpoint'
-                )
+                raise UnacceptedPersonalAccessTokenError
         return authentication
 
     def _query_params(self, request: Request) -> MultiDict:

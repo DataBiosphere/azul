@@ -32,6 +32,7 @@ from azul.auth import (
 )
 from azul.chalice import (
     MissingBearerTokenError,
+    RepositoryRejectedBearerTokenError,
 )
 from azul.deployment import (
     aws,
@@ -70,6 +71,7 @@ from azul.openapi import (
     schema,
 )
 from azul.plugins import (
+    RepositoryForbiddenError,
     Sorting,
 )
 from azul.service import (
@@ -101,6 +103,37 @@ from azul.service.user_service import (
 )
 
 log = logging.getLogger(__name__)
+
+
+class RegisteredAccessTokenMissingError(MissingBearerTokenError):
+    """
+    Registered access was requested without a bearer token.
+    """
+
+    def __init__(self):
+        super().__init__('Registered access requires authentication')
+
+
+class ExcludedIdentityError(ForbiddenError):
+    """
+    Registered access was requested by a user to whom this instance doesn't
+    offer it.
+    """
+
+    def __init__(self):
+        super().__init__('This instance does not offer registered access to the requesting user')
+
+
+class UnacceptedContractError(ForbiddenError):
+    """
+    Registered access was requested by a user who has yet to accept the
+    current version of the contract for it.
+    """
+
+    def __init__(self, name: str):
+        super().__init__(
+            f'Registered access requires the acceptance of the current version of contract {name!r}'
+        )
 
 
 class IndexController(QueryController):
@@ -177,37 +210,58 @@ class IndexController(QueryController):
         }
 
     @property
+    def _unauthorized_cases(self) -> Mapping[type[Exception], str]:
+        return {
+            **super()._unauthorized_cases,
+            RegisteredAccessTokenMissingError: '''
+                Registered access was requested without an access token.
+            '''
+        }
+
+    @property
+    def _forbidden_cases(self) -> Mapping[type[Exception], str]:
+        return {
+            **super()._forbidden_cases,
+            ExcludedIdentityError: '''
+                Registered access was requested by a user to whom this instance
+                doesn't offer it.
+            ''',
+            UnacceptedContractError: '''
+                Registered access was requested by a user who has yet to
+                accept the current version of the
+                [corresponding contract][1].
+            '''
+        }
+
+    @property
     def _index_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
             *self._token_unauthorized_cases,
-            self._repository_rejected_token
+            RepositoryRejectedBearerTokenError
         )
 
     @property
     def _summary_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
-            'Registered access was requested without an access token.',
+            RegisteredAccessTokenMissingError,
             *self._token_unauthorized_cases,
-            self._repository_rejected_token
+            RepositoryRejectedBearerTokenError
         )
 
     @property
     def _index_forbidden_response(self) -> JSON:
         return self._forbidden_response(
             *self._token_forbidden_cases,
-            self._repository_forbidden
+            RepositoryForbiddenError
         )
 
     @property
     def _summary_forbidden_response(self) -> JSON:
         return self._forbidden_response(
             *self._token_forbidden_cases,
-            ' '.join('''
-                Registered access was requested by a user who has yet to
-                accept the current version of the
-                [corresponding contract][1].
-            '''.split()),
-            self._repository_forbidden,
+            ExcludedIdentityError,
+            UnacceptedContractError,
+            RepositoryForbiddenError,
             note=f'[1]: {self._registered_access_contract_url}'
         )
 
@@ -569,9 +623,9 @@ class IndexController(QueryController):
             if name is None:
                 raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer registered access')
             elif authentication is None:
-                raise MissingBearerTokenError('Registered access requires authentication')
+                raise RegisteredAccessTokenMissingError
             elif identities is not None and authentication.identity() not in identities:
-                raise ForbiddenError('This instance does not offer registered access to the requesting user')
+                raise ExcludedIdentityError
             else:
                 assert isinstance(authentication, AccessTokenAuthentication), type(authentication)
                 try:
@@ -582,9 +636,7 @@ class IndexController(QueryController):
                     accepted = user['accepted_contracts'].get(name)
                 contract = self._contract_service.contract(name)
                 if accepted is None or accepted['version'] != contract.current:
-                    raise ForbiddenError(
-                        f'Registered access requires the acceptance of the current version of contract {name!r}'
-                    )
+                    raise UnacceptedContractError(name)
 
     @cached_property
     def _contract_service(self) -> ContractService:

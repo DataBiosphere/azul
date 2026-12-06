@@ -9,8 +9,8 @@ from azul.auth import (
 )
 from azul.chalice import (
     InvalidBearerRequestError,
-    MissingBearerTokenError,
     UnexpectedBearerTokenSyntaxError,
+    UnsupportedAuthorizationSchemeError,
 )
 from azul.health import (
     HealthApp,
@@ -294,7 +294,7 @@ class ServiceApp(HealthApp):
                         except UnexpectedTokenSyntaxError:
                             raise UnexpectedBearerTokenSyntaxError()
                 else:
-                    raise MissingBearerTokenError('Unsupported authorization scheme')
+                    raise UnsupportedAuthorizationSchemeError
 
     def _default_challenge(self) -> str | None:
         return 'Bearer'

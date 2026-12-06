@@ -14,7 +14,6 @@ import urllib.parse
 
 from chalice.app import (
     BadRequestError,
-    ForbiddenError,
     Response,
 )
 import chevron
@@ -27,8 +26,12 @@ from azul.chalice import (
     Controller,
     InvalidBearerAccessTokenError,
     LapsedAuthorizationError,
-    MissingBearerTokenError,
+    MissingAccessTokenError,
     ReauthorizationRequiredError,
+    UnacceptedPersonalAccessTokenError,
+    UnacceptedServiceAccountTokenError,
+    UnexpectedBearerTokenSyntaxError,
+    UnsupportedAuthorizationSchemeError,
 )
 from azul.csp import (
     CSP,
@@ -75,6 +78,7 @@ from azul.service.contract_service import (
     NoSuchContractError,
 )
 from azul.service.controller import (
+    HasForbiddenResponses,
     HasUnauthorizedResponses,
 )
 from azul.service.user_service import (
@@ -94,7 +98,9 @@ class UserUpdate(JSONTypedDict):
     accepted_contracts: NotRequired[dict[str, ContractAcceptance | None] | None]
 
 
-class UserController(Controller, HasUnauthorizedResponses):
+class UserController(Controller,
+                     HasUnauthorizedResponses,
+                     HasForbiddenResponses):
     accepts_personal_access_token = True
     _json_content_type = 'application/json'
     _form_content_type = 'application/x-www-form-urlencoded'
@@ -258,22 +264,16 @@ class UserController(Controller, HasUnauthorizedResponses):
                         )
                     },
                     '401': self._unauthorized_response(
-                        self._missing_token,
-                        self._unsupported_scheme,
-                        self._unexpected_token_syntax,
+                        MissingAccessTokenError,
+                        UnsupportedAuthorizationSchemeError,
+                        UnexpectedBearerTokenSyntaxError,
                         InvalidAccessTokenError,
                         RejectedAccessTokenError,
                         UnknownUserException,
                         UnknownSessionError,
                         ReauthorizationLimitError
                     ),
-                    '403': {
-                        'description': fd('''
-                            A personal access token was provided, which cannot
-                            be exchanged for another one, or the access token
-                            belongs to a service account
-                        ''')
-                    }
+                    '403': self._user_forbidden_response
                 }
             }
         )
@@ -305,20 +305,14 @@ class UserController(Controller, HasUnauthorizedResponses):
                         ''')
                     },
                     '401': self._unauthorized_response(
-                        self._missing_token,
-                        self._unsupported_scheme,
-                        self._unexpected_token_syntax,
+                        MissingAccessTokenError,
+                        UnsupportedAuthorizationSchemeError,
+                        UnexpectedBearerTokenSyntaxError,
                         InvalidAccessTokenError,
                         RejectedAccessTokenError,
                         UnknownUserException
                     ),
-                    '403': {
-                        'description': fd('''
-                            A personal access token was provided, which cannot
-                            be used to revoke, or the access token belongs to a
-                            service account
-                        ''')
-                    }
+                    '403': self._user_forbidden_response
                 }
             }
         )
@@ -381,20 +375,20 @@ class UserController(Controller, HasUnauthorizedResponses):
                     },
                     **self._user_error_responses,
                     '401': self._unauthorized_response(
-                        self._missing_token,
-                        self._unsupported_scheme,
-                        self._unexpected_token_syntax,
+                        MissingAccessTokenError,
+                        UnsupportedAuthorizationSchemeError,
+                        UnexpectedBearerTokenSyntaxError,
                         InvalidAccessTokenError,
                         RejectedAccessTokenError,
                         # A fresh access token is returned without consulting
                         # the user, so these cases only apply to one that is
                         # about to expire
-                        *map(self._expiring, [
+                        expiring=[
                             UnknownUserException,
                             UnknownSessionError,
                             ReauthorizationLimitError,
                             InvalidRefreshTokenError
-                        ])
+                        ]
                     )
                 }
             }
@@ -604,19 +598,19 @@ class UserController(Controller, HasUnauthorizedResponses):
         return {k: v for k, v in json_untyped_dict(response).items() if k in keys}
 
     def _token(self) -> JSON:
-        auth = self._access_token('Cannot exchange a personal access token for another')
+        auth = self._access_token()
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             apat_auth = self._service.mint_personal_access_token(auth)
         return {'token': apat_auth.token}
 
     def _revoke(self) -> Response:
-        auth = self._access_token('Cannot revoke using a personal access token')
+        auth = self._access_token()
         with self._rejecting_unusable_token():
             self._service.revoke_personal_access_tokens(auth)
         return Response(status_code=204, body='')
 
     def _reauthorize(self) -> JSON:
-        auth = self._access_token('Cannot reauthorize with a personal access token')
+        auth = self._access_token()
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             response = self._service.reauthorize(auth)
         return self._token_response(response)
@@ -656,30 +650,31 @@ class UserController(Controller, HasUnauthorizedResponses):
     def _user_error_responses(self) -> JSON:
         return {
             '401': self._unauthorized_response(
-                self._missing_token,
-                self._unsupported_scheme,
-                self._unexpected_token_syntax,
+                MissingAccessTokenError,
+                UnsupportedAuthorizationSchemeError,
+                UnexpectedBearerTokenSyntaxError,
                 InvalidAccessTokenError,
                 RejectedAccessTokenError,
                 UnknownUserException
             ),
-            '403': {
-                'description': fd('''
-                    A personal access token was provided, which cannot be used
-                    for this endpoint, or the access token belongs to a service
-                    account
-                ''')
-            }
+            '403': self._user_forbidden_response
         }
 
+    @property
+    def _user_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            UnacceptedPersonalAccessTokenError,
+            ServiceAccountException
+        )
+
     def _get_user(self) -> JSON:
-        auth = self._access_token('Cannot retrieve a user with a personal access token')
+        auth = self._access_token()
         with self._rejecting_unusable_token():
             user = self._service.get_user(auth)
         return self._user_json(user)
 
     def _update_user(self) -> JSON:
-        auth = self._access_token('Cannot update a user with a personal access token')
+        auth = self._access_token()
         request = self.current_request.json_body
         if not is_of_type(request, UserUpdate):
             raise BadRequestError('Invalid request body')
@@ -719,20 +714,17 @@ class UserController(Controller, HasUnauthorizedResponses):
             }
         }
 
-    def _access_token(self, message: str) -> UnverifiedAccessTokenAuthentication:
+    def _access_token(self) -> UnverifiedAccessTokenAuthentication:
         """
         Return the access token the current request is authenticated with.
-
-        :param message: The message of the error to raise if the request is
-                          authenticated with a personal access token
         """
         auth = self._authentication()
         if isinstance(auth, UnverifiedPersonalAccessTokenAuthentication):
-            raise ForbiddenError(message)
+            raise UnacceptedPersonalAccessTokenError
         elif isinstance(auth, UnverifiedAccessTokenAuthentication):
             return auth
         else:
-            raise MissingBearerTokenError('Missing access token')
+            raise MissingAccessTokenError
 
     @contextmanager
     def _rejecting_unusable_token(self) -> Iterator[None]:
@@ -747,9 +739,7 @@ class UserController(Controller, HasUnauthorizedResponses):
         except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
             raise InvalidBearerAccessTokenError(cause=e)
         except ServiceAccountException:
-            raise ForbiddenError(
-                'Service account access tokens unsupported by this endpoint'
-            )
+            raise UnacceptedServiceAccountTokenError
         except UnknownUserException as e:
             raise ReauthorizationRequiredError(
                 'Application has no record of the user',

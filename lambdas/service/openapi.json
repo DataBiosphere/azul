@@ -6901,7 +6901,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- Registered access was requested by a user to whom this instance doesn't offer it.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8626,7 +8626,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- Registered access was requested by a user to whom this instance doesn't offer it.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
                     }
                 },
                 "summary": "Statistics on the data present across all entities.",
@@ -14375,7 +14375,7 @@
                         }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe exchanged for another one, or the access token\nbelongs to a service account\n"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The access token belongs to a service account, which this endpoint does not accept."
                     }
                 },
                 "summary": "Obtain a personal access token",
@@ -14421,7 +14421,7 @@
                         }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe used to revoke, or the access token belongs to a\nservice account\n"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The access token belongs to a service account, which this endpoint does not accept."
                     }
                 },
                 "summary": "Revoke all tokens and authorizations",
@@ -14505,7 +14505,7 @@
                         }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The access token belongs to a service account, which this endpoint does not accept."
                     }
                 },
                 "summary": "Obtain a fresh OAuth 2.0 access token in exchange for one that is about to expire",
@@ -14604,7 +14604,7 @@
                         }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The access token belongs to a service account, which this endpoint does not accept."
                     }
                 },
                 "summary": "Retrieve information about the user, such as which contracts they accepted",
@@ -14701,7 +14701,7 @@
                         }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint, or the access token belongs to a service\naccount\n"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The access token belongs to a service account, which this endpoint does not accept."
                     }
                 },
                 "summary": "Update information about the user, such as the contracts they accepted",

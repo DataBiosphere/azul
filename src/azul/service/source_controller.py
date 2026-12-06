@@ -1,7 +1,6 @@
 import logging
 
 from chalice.app import (
-    ForbiddenError,
     TooManyRequestsError,
 )
 
@@ -14,6 +13,7 @@ from azul.auth import (
 from azul.chalice import (
     BadGatewayError,
     Controller,
+    RepositoryRefusedAccessError,
     RepositoryRejectedBearerTokenError,
     TemporaryRedirectError,
 )
@@ -54,7 +54,7 @@ class SourceController(Controller):
         except (UnsupportedAuthenticationError, RepositoryUnauthorizedError) as e:
             raise RepositoryRejectedBearerTokenError(cause=e)
         except RepositoryForbiddenError:
-            raise ForbiddenError('Access forbidden by repository')
+            raise RepositoryRefusedAccessError
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:
@@ -84,7 +84,7 @@ class SourceController(Controller):
         except (UnsupportedAuthenticationError, RepositoryUnauthorizedError) as e:
             raise RepositoryRejectedBearerTokenError(cause=e)
         except RepositoryForbiddenError:
-            raise ForbiddenError('Access forbidden by repository')
+            raise RepositoryRefusedAccessError
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:

@@ -30,6 +30,7 @@ from azul.auth import (
 )
 from azul.chalice import (
     InvalidBearerTokenError,
+    RepositoryRejectedBearerTokenError,
     TemporaryRedirectError,
 )
 from azul.drs import (
@@ -129,7 +130,7 @@ class RepositoryController(ServiceController):
     def _repository_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
             *self._token_unauthorized_cases,
-            self._repository_rejected_token
+            RepositoryRejectedBearerTokenError
         )
 
     def handlers(self) -> dict[str, Any]:
