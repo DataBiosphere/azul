@@ -147,31 +147,6 @@ duplicate and leave the context manager with the cases of a service account
 and an unknown user. Not filed.
 
 
-## `UnknownSessionError` is documented with a cause that doesn't occur
-
-Inferred from the code, not tested. The docstring of `UnknownSessionError`
-(`src/azul/service/user_service.py:295`) names an access token obtained in
-exchange for an APAT as the typical cause. No response hands such a token to a
-client: the only controller that accepts APATs and exchanges them for access
-tokens is `RepositoryController`, whose responses carry source specs or a download
-location, and every `/user` endpoint answers an APAT with a 403. Only
-`test_apat_session_token` (`test/service/test_user_controller.py:1490`) uses such
-a token, obtained by calling `UserService.exchange_token` directly.
-
-The causes that do occur are an access token obtained before the introduction of
-sessions (`test_legacy_user`, `test/service/test_user_controller.py:1509`), and a
-race in which a new authorization evicts or drops the token's session after the
-request verified the token but before it looked up the session. The tokens of
-such a session are unregistered only after the user item is written
-(`_unregister_dropped_access_tokens`, `src/azul/service/user_service.py:1284`).
-
-The documented 401 for this case, "The access token can't be traced back to an
-authorization of this application by the user"
-(`src/azul/service/controller.py:121`), describes neither cause precisely. The
-message, currently "Access token cannot be exchanged", depends on how these are
-resolved. Not filed.
-
-
 ## APATs revived by the victim's logins
 
 A deviation from the design in #452. An APAT is suspended while the user's most
