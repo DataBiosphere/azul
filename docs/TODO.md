@@ -55,29 +55,6 @@ Renaming `UnknownUserException` to `UnknownUserError`, and
 undone. Older than this branch. Not filed.
 
 
-## A builtin `PermissionError` becomes a 401
-
-Inferred from the code, not tested. The source controller turns any
-`PermissionError` from listing the sources into a 401 saying that the repository
-rejected the access token, by raising `RepositoryRejectedBearerTokenError`
-(`src/azul/service/source_controller.py:48` and
-`src/azul/service/source_controller.py:76`). `PermissionError` is a builtin
-subclass of `OSError` that Python raises for `EACCES` and `EPERM`, among others,
-so a bug or a misconfiguration under `list_sources` or `list_source_ids` would be
-reported as a client problem instead of a 500 that trips an alarm. Of the two
-deliberate raises, only the one for a token that SAM rejects
-(`src/azul/terra.py:371`) is about the token. The other one, for an unsupported
-kind of authentication (`src/azul/plugins/repository/tdr.py:159`), suggests a bug
-in Azul, and whether any path reaches it hasn't been checked. The SAM case should
-raise a dedicated exception that the controller catches and passes as the
-`cause` of the `RepositoryRejectedBearerTokenError`, whose constructor takes no
-`cause` so far. The TDR case should become an assertion if it is unreachable.
-Passing the builtin as the `cause` would put `('Unsupported authentication',
-<class '…'>)` into the challenge. Related to "TDR's refusals get the default
-challenge" and "The repository's DRS 401 differs from the source controller's".
-Not filed.
-
-
 ## The repository's DRS 401 differs from the source controller's
 
 Inferred from the code, not tested. When the repository's DRS server answers a
