@@ -195,7 +195,10 @@ class ManifestController(QueryController):
                 *iif(initiate, [self._repository_rejected_token]),
                 note=' '.join(note.split())
             ),
-            **iif(initiate, {'403': self._repository_forbidden_response})
+            '403': self._forbidden_response(
+                *self._token_forbidden_cases,
+                *iif(initiate, [self._repository_forbidden])
+            )
         }
         return self.app.route(
             # The path parameter could be a token *or* an object key, but we don't

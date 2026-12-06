@@ -101,11 +101,6 @@ class HasUnauthorizedResponses:
 
     _unexpected_token_syntax = 'The token in the `Authorization` header has an unexpected syntax.'
 
-    _unaccepted_personal_access_token = fd('''
-        A personal access token was provided, which this endpoint does not
-        accept.
-    ''').strip().replace('\n', ' ')
-
     _repository_rejected_token = fd('''
         The repository rejected the access token, for example because it was
         revoked.
@@ -205,6 +200,11 @@ class HasForbiddenResponses:
     A controller mixin for documenting the various causes of a 403 response from
     an endpoint.
     """
+
+    _unaccepted_personal_access_token = fd('''
+        A personal access token was provided, which this endpoint does not
+        accept.
+    ''').strip().replace('\n', ' ')
 
     _repository_forbidden = fd('''
         The repository refused the user access, for example because the user
@@ -325,7 +325,7 @@ class ServiceController(SourceController,
                 DeauthorizedPersonalAccessTokenError
             ]
         else:
-            apat_cases = [self._unaccepted_personal_access_token]
+            apat_cases = []
         return [
             self._unsupported_scheme,
             self._unexpected_token_syntax,
@@ -333,6 +333,18 @@ class ServiceController(SourceController,
             RejectedAccessTokenError,
             *apat_cases
         ]
+
+    @property
+    def _token_forbidden_cases(self) -> list[str]:
+        """
+        The cases in which an endpoint responds with a 403 because
+        :meth:`_authentication` doesn't accept the kind of token in the
+        `Authorization` header.
+        """
+        if self.accepts_personal_access_token:
+            return []
+        else:
+            return [self._unaccepted_personal_access_token]
 
     def _authentication(self) -> Authentication | None:
         authentication = super()._authentication()

@@ -40,6 +40,7 @@ from chalice.app import (
     ChaliceUnhandledError,
     ChaliceViewError,
     EventSourceHandler,
+    ForbiddenError,
     HeadersType,
     MultiDict,
     NotFoundError,
@@ -1309,7 +1310,7 @@ class Controller:
                 isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication)
                 and not self.accepts_personal_access_token
             ):
-                raise InvalidBearerTokenError(
+                raise ForbiddenError(
                     'Personal access tokens unsupported by this endpoint'
                 )
         return authentication

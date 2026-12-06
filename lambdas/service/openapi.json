@@ -1117,7 +1117,7 @@
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index__entity_type_).\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -1128,7 +1128,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -3021,7 +3021,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -3032,7 +3032,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n, with filters provided in the request body.\n",
@@ -4926,7 +4926,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -4937,7 +4937,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n.\n",
@@ -6809,7 +6809,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -6820,7 +6820,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
                     },
                     "404": {
                         "description": "\nNo entity of the given type has the given UUID, in the\ngiven catalog and among the sources the request is\nauthorized to access.\n"
@@ -6890,7 +6890,7 @@
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index_summary).\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -6901,7 +6901,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8615,7 +8615,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -8626,7 +8626,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
                     }
                 },
                 "summary": "Statistics on the data present across all entities.",
@@ -10318,7 +10318,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -10329,7 +10329,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "tags": [
@@ -12035,7 +12035,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12044,6 +12044,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "A personal access token was provided, which this endpoint does not accept."
                     },
                     "410": {
                         "description": "\nThe manifest preparation job has expired. Request a\nnew preparation using the `PUT /manifest/files`\nendpoint.\n"
@@ -12124,7 +12127,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- The repository rejected the access token, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12135,7 +12138,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, which this endpoint does not accept.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "tags": [
@@ -13856,7 +13859,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\n- A personal access token was provided, which this endpoint does not accept.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header has an unexpected syntax.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- This application rejected the access token, for example because it wasn't obtained from this application.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13865,6 +13868,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "A personal access token was provided, which this endpoint does not accept."
                     }
                 },
                 "tags": [

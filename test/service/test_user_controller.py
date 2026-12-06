@@ -1890,11 +1890,12 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         url = str(self.base_url.set(path='/index/summary'))
         headers = {'Authorization': f'Bearer {apat.token}'}
         response = self._http_client.request('GET', url, headers=headers)
-        self.assertEqual(401, response.status)
+        self.assertEqual(403, response.status)
         self.assertEqual({
-            'Code': 'UnauthorizedError',
+            'Code': 'ForbiddenError',
             'Message': 'Personal access tokens unsupported by this endpoint'
         }, json.loads(response.data))
+        self.assertNotIn('WWW-Authenticate', response.headers)
 
     def test_registered_access_unsupported(self):
         response = self._registered_access_summary()
