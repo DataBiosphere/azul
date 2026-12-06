@@ -217,8 +217,8 @@ def format_authorized_until(user: User) -> str:
 
 class UnknownUserException(Exception):
     """
-    The access token was issued to this application but the user hasn't invoked
-    the authorization code flow.
+    This application has no record of the user, for example because the user
+    never authorized this application or because the record expired.
     """
 
 
