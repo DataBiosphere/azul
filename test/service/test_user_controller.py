@@ -83,9 +83,13 @@ from azul.oauth2 import (
 )
 from azul.plugins import (
     MetadataPlugin,
+    UnsupportedAuthenticationError,
 )
 from azul.service.index_service import (
     IndexService,
+)
+from azul.service.source_service import (
+    SourceService,
 )
 from azul.service.user_controller import (
     UserController,
@@ -1162,6 +1166,28 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             with self.subTest(exception=cls.__name__):
                 self.assertTrue(any(base in cases for base in cls.__mro__))
         self.assertLessEqual(cases.keys(), unauthorized)
+
+    def test_insufficient_authentication(self):
+        # A repository plugin that doesn't support the kind of authentication
+        # causes a 401
+        error = UnsupportedAuthenticationError('Unsupported kind of authentication')
+        with patch.object(SourceService, 'list_sources', side_effect=error):
+            response = self._request('GET', '/repository/sources')
+        self.assertEqual(401, response.status)
+        self.assertEqual({
+            'Code': 'UnauthorizedError',
+            'Message': 'Authentication rejected by repository'
+        }, json.loads(response.data))
+        self.assertEqual(
+            'Bearer error="invalid_token", '
+            'error_description="UnsupportedAuthenticationError: Unsupported kind of authentication"',
+            response.headers['WWW-Authenticate']
+        )
+        # A builtin PermissionError is not mistaken for one
+        error = PermissionError('Operation not permitted')
+        with patch.object(SourceService, 'list_sources', side_effect=error):
+            response = self._request('GET', '/repository/sources')
+        self.assertEqual(500, response.status)
 
     @patch.object(OAuth2Client, 'token_for_refresh')
     def test_reauthorize(self, token_for_refresh):

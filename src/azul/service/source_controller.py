@@ -26,6 +26,9 @@ from azul.lib import (
 from azul.lib.types import (
     JSONs,
 )
+from azul.plugins import (
+    UnsupportedAuthenticationError,
+)
 from azul.service.source_service import (
     SourceService,
 )
@@ -45,8 +48,8 @@ class SourceController(Controller):
                      ) -> JSONs:
         try:
             sources = self._source_service.list_sources(catalog, authentication)
-        except PermissionError:
-            raise RepositoryRejectedBearerTokenError()
+        except UnsupportedAuthenticationError as e:
+            raise RepositoryRejectedBearerTokenError(cause=e)
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:
@@ -73,8 +76,8 @@ class SourceController(Controller):
                          ) -> set[str]:
         try:
             source_ids = self._source_service.list_source_ids(catalog, authentication)
-        except PermissionError:
-            raise RepositoryRejectedBearerTokenError()
+        except UnsupportedAuthenticationError as e:
+            raise RepositoryRejectedBearerTokenError(cause=e)
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:

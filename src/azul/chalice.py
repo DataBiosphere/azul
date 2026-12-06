@@ -250,8 +250,8 @@ class RepositoryRejectedBearerTokenError(InvalidBearerTokenError):
     The repository rejected the authentication of the request.
     """
 
-    def __init__(self):
-        super().__init__('Authentication rejected by repository')
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authentication rejected by repository', cause=cause)
 
 
 class InvalidBearerAccessTokenError(InvalidBearerTokenError):
