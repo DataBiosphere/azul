@@ -55,6 +55,16 @@ Renaming `UnknownUserException` to `UnknownUserError`, and
 undone. Older than this branch. Not filed.
 
 
+## `TerraNameConflictException` defines `__int__` instead of `__init__`
+
+The constructor of `TerraNameConflictException` (`src/azul/terra.py:315`) is
+misspelled as `__int__`, so `Exception.__init__` runs instead, and the exception
+raised by `_lookup_source` (`src/azul/terra.py:467`) carries the endpoint, the
+source name and the response as its arguments, without the message "More than
+one source named …", and with the endpoint as a `furl` rather than a string.
+Older than this branch. Not filed.
+
+
 ## The repository's DRS 401 differs from the source controller's
 
 Inferred from the code, not tested. When the repository's DRS server answers a
