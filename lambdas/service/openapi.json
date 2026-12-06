@@ -1123,7 +1123,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -3024,7 +3024,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -4926,7 +4926,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -6806,7 +6806,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -6884,7 +6884,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -8606,7 +8606,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -10309,7 +10309,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -12023,7 +12023,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -12112,7 +12112,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -13841,7 +13841,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -13899,7 +13899,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -14014,7 +14014,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -14139,7 +14139,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -14334,7 +14334,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14380,7 +14380,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14464,7 +14464,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14563,7 +14563,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14660,7 +14660,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute names the reason for the rejection, and its\n`error_description` attribute explains it, for example:\n\n`Bearer error=\"RejectedAccessTokenError\", error_description=\"OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nPresent if this application or the authorization server rejected\nthe bearer token in the `Authorization` header. The value is a\nchallenge as specified by [RFC 6750, section 3][1]. Its `error`\nattribute is `invalid_token`, and its `error_description`\nattribute names the reason for the rejection and explains it,\nfor example:\n\n`error_description=\"RejectedAccessTokenError: OAuth 2.0 client does not match\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },

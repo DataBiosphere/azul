@@ -139,8 +139,9 @@ class ServiceUnavailableError(ChaliceViewError):
 class InvalidBearerTokenError(UnauthorizedError, ChaliceUnhandledError):
     """
     A request carried a bearer token that this application rejects. The response
-    explains why in the `WWW-Authenticate` header (RFC 6750, section 3), naming
-    the underlying exception and quoting its message.
+    explains why in the `WWW-Authenticate` header (RFC 6750, section 3), with
+    the error code `invalid_token`, naming the underlying exception and quoting
+    its message.
 
     Chalice renders a ChaliceViewError raised by a view function without any
     headers. A ChaliceUnhandledError, on the other hand, propagates from the
@@ -149,7 +150,9 @@ class InvalidBearerTokenError(UnauthorizedError, ChaliceUnhandledError):
 
     def __init__(self, msg: str, *, cause: Exception):
         super().__init__(msg)
-        self.error, self.error_description = type(cause).__name__, str(cause)
+        self.error = 'invalid_token'
+        name, message = type(cause).__name__, str(cause)
+        self.error_description = name if message == '' else f'{name}: {message}'
 
     #: The OpenAPI specification of the header, for the `headers` property of
     #: a 401 response that can be caused by this exception
@@ -159,10 +162,11 @@ class InvalidBearerTokenError(UnauthorizedError, ChaliceUnhandledError):
             Present if this application or the authorization server rejected
             the bearer token in the `Authorization` header. The value is a
             challenge as specified by [RFC 6750, section 3][1]. Its `error`
-            attribute names the reason for the rejection, and its
-            `error_description` attribute explains it, for example:
+            attribute is `invalid_token`, and its `error_description`
+            attribute names the reason for the rejection and explains it,
+            for example:
 
-            `Bearer error="RejectedAccessTokenError", error_description="OAuth 2.0 client does not match"`
+            `error_description="RejectedAccessTokenError: OAuth 2.0 client does not match"`
 
             [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
         ''')

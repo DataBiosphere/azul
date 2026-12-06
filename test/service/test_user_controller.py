@@ -1719,20 +1719,21 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             (
                 'rejected by the authorization server',
                 patch.object(OAuth2Client, 'token_info', side_effect=rejected),
-                'error="InvalidAccessTokenError", '
-                f'error_description="{message}"'
+                'error="invalid_token", '
+                f'error_description="InvalidAccessTokenError: {message}"'
             ),
             (
                 'issued to another client',
                 self._mock_token_info(aud='456-other_client_id.apps.googleusercontent.com'),
-                'error="RejectedAccessTokenError", '
-                'error_description="OAuth 2.0 client does not match"'
+                'error="invalid_token", '
+                'error_description="RejectedAccessTokenError: OAuth 2.0 client does not match"'
             ),
             (
                 'issued to an unknown user',
                 self._mock_token_info(),
-                'error="RejectedAccessTokenError", '
-                'error_description="OAuth 2.0 access token was not obtained by this application"'
+                'error="invalid_token", '
+                'error_description="RejectedAccessTokenError: '
+                'OAuth 2.0 access token was not obtained by this application"'
             )
         ]
         for description, context, challenge in contexts:

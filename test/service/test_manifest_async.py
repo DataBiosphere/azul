@@ -850,8 +850,8 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                 }
                 self.assertEqual(expected_response, response.json())
                 expected_challenge = (
-                    'Bearer error="InvalidAccessTokenError", '
-                    f'error_description="{message}"'
+                    'Bearer error="invalid_token", '
+                    f'error_description="InvalidAccessTokenError: {message}"'
                 )
                 self.assertEqual(expected_challenge, response.headers['WWW-Authenticate'])
                 token_info.assert_called_once_with(access_token)
