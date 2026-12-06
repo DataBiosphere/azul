@@ -8,9 +8,6 @@ from typing import (
 import unicodedata
 
 import attr
-from chalice.app import (
-    UnauthorizedError,
-)
 
 from azul import (
     config,
@@ -56,6 +53,12 @@ class UnverifiedAuthentication(metaclass=ABCMeta):
         raise NotImplementedError
 
 
+class UnexpectedTokenSyntaxError(Exception):
+    """
+    A bearer token is neither a JWT nor an OAuth 2.0 access token.
+    """
+
+
 @attr.s(auto_attribs=True, frozen=True)
 class UnverifiedBearerTokenAuthentication(UnverifiedAuthentication,
                                           metaclass=ABCMeta):
@@ -63,12 +66,17 @@ class UnverifiedBearerTokenAuthentication(UnverifiedAuthentication,
 
     @classmethod
     def for_token(cls, token: str) -> UnverifiedBearerTokenAuthentication:
+        """
+        :raise UnexpectedTokenSyntaxError: if the given token has the syntax of
+                                           neither kind of bearer token
+        """
         if looks_like_redactable_jwt(token):
             return UnverifiedPersonalAccessTokenAuthentication(token)
         elif looks_like_access_token(token):
             return UnverifiedAccessTokenAuthentication(token)
         else:
-            raise UnauthorizedError('Unexpected token syntax')
+            # Omitting the token because it can't be redacted
+            raise UnexpectedTokenSyntaxError
 
     def identity(self) -> str:
         return self.token

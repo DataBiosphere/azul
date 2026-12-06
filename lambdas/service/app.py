@@ -8,6 +8,7 @@ from azul import (
     config,
 )
 from azul.auth import (
+    UnexpectedTokenSyntaxError,
     UnverifiedBearerTokenAuthentication,
 )
 from azul.health import (
@@ -287,7 +288,10 @@ class ServiceApp(HealthApp):
                     if not is_redactable(auth_token):
                         raise UnauthorizedError('Unexpected token syntax')
                     else:
-                        return UnverifiedBearerTokenAuthentication.for_token(auth_token)
+                        try:
+                            return UnverifiedBearerTokenAuthentication.for_token(auth_token)
+                        except UnexpectedTokenSyntaxError:
+                            raise UnauthorizedError('Unexpected token syntax')
                 else:
                     raise UnauthorizedError('Unsupported authorization scheme')
 
