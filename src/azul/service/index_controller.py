@@ -546,13 +546,11 @@ class IndexController(QueryController):
         else:
             name = self._metadata_plugin.registered_access_contract
             if name is None:
-                raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer '
-                                      f'registered access')
+                raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer registered access')
             elif authentication is None:
                 raise UnauthorizedError('Registered access requires authentication')
             elif identities is not None and authentication.identity() not in identities:
-                raise ForbiddenError('This instance does not offer registered '
-                                     'access to the requesting user')
+                raise ForbiddenError('This instance does not offer registered access to the requesting user')
             else:
                 assert isinstance(authentication, AccessTokenAuthentication), type(authentication)
                 try:
@@ -563,8 +561,9 @@ class IndexController(QueryController):
                     accepted = user['accepted_contracts'].get(name)
                 contract = self._contract_service.contract(name)
                 if accepted is None or accepted['version'] != contract.current:
-                    raise ForbiddenError(f'Registered access requires the acceptance of '
-                                         f'the current version of contract {name!r}')
+                    raise ForbiddenError(
+                        f'Registered access requires the acceptance of the current version of contract {name!r}'
+                    )
 
     @cached_property
     def _contract_service(self) -> ContractService:
