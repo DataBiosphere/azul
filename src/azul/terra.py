@@ -312,7 +312,7 @@ class TerraStatusException(TerraClientException):
 
 class TerraNameConflictException(TerraClientException):
 
-    def __int__(self, url: furl, source_name: str, response_json: JSON):
+    def __init__(self, url: furl, source_name: str, response_json: JSON):
         super().__init__(f'More than one source named {source_name!r}',
                          str(url), response_json)
 
