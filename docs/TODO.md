@@ -4,30 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## An unaccepted kind of token gets a 401 or a 403
-
-An endpoint that doesn't accept the kind of token in the request rejects it
-with either status. A controller that doesn't accept APATs answers one with a
-401 and `error="invalid_token"` (`_authentication`, `src/azul/chalice.py:1279`).
-`UserController` accepts APATs (`src/azul/service/user_controller.py:98`), only
-to answer them with a 403 (`_access_token`,
-`src/azul/service/user_controller.py:731`), and it answers the access token of a
-service account with a 403 as well (`_rejecting_unusable_token`,
-`src/azul/service/user_controller.py:750`). In each case, the token is valid,
-and a fresh token of the same kind wouldn't help, so all should be a 403. That
-matches `insufficient_scope` in section 3.1 of RFC 6750 ("The request requires
-higher privileges than provided by the access token"), whereas `invalid_token`
-is meant for a token that is "expired, revoked, malformed, or invalid for other
-reasons". The documentation of the 401 responses lists the unaccepted APAT
-(`_unaccepted_personal_access_token`, `src/azul/service/controller.py:88`).
-
-None of the 403s carries a `WWW-Authenticate` header. Read literally, section 3
-of RFC 6750 requires the challenge whenever the request "does not contain an
-access token that enables access to the protected resource", which would call
-for `Bearer error="insufficient_scope"` on these 403s. Related to #4463, which
-concerns Azul conflating 401 and 403. Not filed.
-
-
 ## A documented 401 or 403 case can be a string
 
 The controller mixins that document the causes of a 401 and a 403
