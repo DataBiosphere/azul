@@ -21,19 +21,19 @@ raises. Existing classes cover the unexpected token syntax
 (`RepositoryForbiddenError`) and the token of a service account
 (`ServiceAccountException`). New ones are needed for the unsupported scheme
 (`lambdas/service/app.py:297`), raised as a `MissingBearerTokenError`, the
-unaccepted APAT (`src/azul/chalice.py:1313` and
-`src/azul/service/user_controller.py:731`), the unaccepted contract
-(`src/azul/service/index_controller.py:569`) and the registered access limited
+unaccepted APAT, raised as a `ForbiddenError` at two sites
+(`src/azul/chalice.py:1314` and `src/azul/service/user_controller.py:731`),
+which could share one class, the unaccepted contract
+(`src/azul/service/index_controller.py:585`) and the registered access limited
 to identities that exclude the user
-(`src/azul/service/index_controller.py:558`). Whether the missing token for
-registered access (`src/azul/service/index_controller.py:556`) is a case of its
+(`src/azul/service/index_controller.py:574`). Whether the missing token for
+registered access (`src/azul/service/index_controller.py:572`) is a case of its
 own, or the same as `_missing_token`, is undecided. The 403 for the excluded
 identity isn't documented at all, and neither are the 403s for requester pays
 (`src/azul/service/repository_controller.py:358`) and for filtering by
-inaccessible sources (`src/azul/filters.py:630`). Depends on "An unaccepted kind
-of token gets a 401 or a 403", which decides whether the unaccepted APAT is a
-401 or a 403, and whether a 403 carries a challenge, and thus whether the new
-403 classes derive from `BearerChallengeError`. Not filed.
+inaccessible sources (`src/azul/filters.py:630`). Since a 403 carries no
+challenge, the new 403 classes would derive from `ForbiddenError`, not from
+`BearerChallengeError`. Not filed.
 
 
 ## The indexer's OpenAPI spec omits authentication
