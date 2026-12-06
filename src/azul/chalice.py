@@ -235,6 +235,61 @@ class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
     error = 'invalid_token'
 
 
+class UnexpectedBearerTokenSyntaxError(InvalidBearerTokenError):
+    """
+    The bearer token in the request has a syntax that this application doesn't
+    expect of any kind of token it accepts.
+    """
+
+    def __init__(self):
+        super().__init__('Unexpected token syntax')
+
+
+class RepositoryRejectedBearerTokenError(InvalidBearerTokenError):
+    """
+    The repository rejected the authentication of the request.
+    """
+
+    def __init__(self):
+        super().__init__('Authentication rejected by repository')
+
+
+class InvalidBearerAccessTokenError(InvalidBearerTokenError):
+    """
+    This application or the authorization server rejected the OAuth 2.0 access
+    token in the request.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Invalid access token', cause=cause)
+
+
+class ReauthorizationRequiredError(InvalidBearerTokenError):
+    """
+    The bearer token in the request can't be accepted until the user authorizes
+    this application again.
+    """
+
+    def __init__(self, msg: str, *, cause: Exception):
+        super().__init__(
+            msg + '. The user must authorize this application again.',
+            cause=cause
+        )
+
+
+class LapsedAuthorizationError(ReauthorizationRequiredError):
+    """
+    The user authorized this application too long ago for the bearer token in
+    the request to be accepted.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__(
+            'Authorization lapsed',
+            cause=cause
+        )
+
+
 class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
     """
     The request is malformed, as far as the bearer token is concerned.

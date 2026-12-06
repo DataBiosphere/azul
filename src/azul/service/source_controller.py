@@ -13,7 +13,7 @@ from azul.auth import (
 from azul.chalice import (
     BadGatewayError,
     Controller,
-    InvalidBearerTokenError,
+    RepositoryRejectedBearerTokenError,
     TemporaryRedirectError,
 )
 from azul.http import (
@@ -46,7 +46,7 @@ class SourceController(Controller):
         try:
             sources = self._source_service.list_sources(catalog, authentication)
         except PermissionError:
-            raise InvalidBearerTokenError('Authentication rejected by repository')
+            raise RepositoryRejectedBearerTokenError()
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:
@@ -74,7 +74,7 @@ class SourceController(Controller):
         try:
             source_ids = self._source_service.list_source_ids(catalog, authentication)
         except PermissionError:
-            raise InvalidBearerTokenError('Authentication rejected by repository')
+            raise RepositoryRejectedBearerTokenError()
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:

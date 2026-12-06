@@ -23,7 +23,9 @@ from azul.auth import (
 )
 from azul.chalice import (
     BearerChallengeError,
+    InvalidBearerAccessTokenError,
     InvalidBearerTokenError,
+    LapsedAuthorizationError,
 )
 from azul.filters import (
     Filters,
@@ -297,17 +299,14 @@ class ServiceController(SourceController, HasUnauthorizedResponses):
             try:
                 authentication = self._user_service.exchange_token(authentication)
             except SuspendedPersonalAccessTokenError as e:
-                raise InvalidBearerTokenError(
-                    'Authorization lapsed. The user must authorize this application again.',
-                    cause=e
-                )
+                raise LapsedAuthorizationError(cause=e)
             except InvalidPersonalAccessTokenError as e:
                 raise InvalidBearerTokenError('Invalid personal access token', cause=e)
         elif isinstance(authentication, UnverifiedAccessTokenAuthentication):
             try:
                 authentication = self._user_service.verify_access_token(authentication)
             except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
-                raise InvalidBearerTokenError('Invalid access token', cause=e)
+                raise InvalidBearerAccessTokenError(cause=e)
         else:
             assert authentication is None, type(authentication)
         return authentication

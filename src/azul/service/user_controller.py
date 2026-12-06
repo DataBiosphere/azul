@@ -25,8 +25,10 @@ from azul.auth import (
 )
 from azul.chalice import (
     Controller,
-    InvalidBearerTokenError,
+    InvalidBearerAccessTokenError,
+    LapsedAuthorizationError,
     MissingBearerTokenError,
+    ReauthorizationRequiredError,
 )
 from azul.csp import (
     CSP,
@@ -743,14 +745,14 @@ class UserController(Controller, HasUnauthorizedResponses):
         try:
             yield
         except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
-            raise InvalidBearerTokenError('Invalid access token', cause=e)
+            raise InvalidBearerAccessTokenError(cause=e)
         except ServiceAccountException:
             raise ForbiddenError(
                 'Service account access tokens unsupported by this endpoint'
             )
         except UnknownUserException as e:
-            raise InvalidBearerTokenError(
-                'Application has no record of the user. The user must authorize this application again.',
+            raise ReauthorizationRequiredError(
+                'Application has no record of the user',
                 cause=e
             )
 
@@ -763,17 +765,14 @@ class UserController(Controller, HasUnauthorizedResponses):
         try:
             yield
         except ReauthorizationLimitError as e:
-            raise InvalidBearerTokenError(
-                'Authorization lapsed. The user must authorize this application again.',
-                cause=e
-            )
+            raise LapsedAuthorizationError(cause=e)
         except UnknownSessionError as e:
-            raise InvalidBearerTokenError(
-                'Access token cannot be exchanged. The user must authorize this application again.',
+            raise ReauthorizationRequiredError(
+                'Access token cannot be exchanged',
                 cause=e
             )
         except InvalidRefreshTokenError as e:
-            raise InvalidBearerTokenError(
-                'Authorization was revoked or has expired. The user must authorize this application again.',
+            raise ReauthorizationRequiredError(
+                'Authorization was revoked or has expired',
                 cause=e
             )

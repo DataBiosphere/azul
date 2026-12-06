@@ -9,8 +9,8 @@ from azul.auth import (
 )
 from azul.chalice import (
     InvalidBearerRequestError,
-    InvalidBearerTokenError,
     MissingBearerTokenError,
+    UnexpectedBearerTokenSyntaxError,
 )
 from azul.health import (
     HealthApp,
@@ -287,12 +287,12 @@ class ServiceApp(HealthApp):
             else:
                 if auth_type.lower() == 'bearer':
                     if not is_redactable(auth_token):
-                        raise InvalidBearerTokenError('Unexpected token syntax')
+                        raise UnexpectedBearerTokenSyntaxError()
                     else:
                         try:
                             return UnverifiedBearerTokenAuthentication.for_token(auth_token)
                         except UnexpectedTokenSyntaxError:
-                            raise InvalidBearerTokenError('Unexpected token syntax')
+                            raise UnexpectedBearerTokenSyntaxError()
                 else:
                     raise MissingBearerTokenError('Unsupported authorization scheme')
 
