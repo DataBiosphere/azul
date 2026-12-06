@@ -64,6 +64,107 @@ either. Related to #4463, which concerns Azul conflating 401 and 403. Which
 service endpoints reach this path hasn't been traced.
 
 
+## Exception classes named `…Exception`
+
+Most of Azul's exception classes end in `Error`, as is the convention in Python,
+but 14 end in `Exception`, outside of `attic/`:
+
+- `DRSStatusException` (`src/azul/drs.py:477`)
+- `LimitedTimeoutException` (`src/azul/http.py:314`)
+- `TooManyRequestsException` (`src/azul/http.py:320`)
+- `IndexExistsAndDiffersException` (`src/azul/indexer/index_service.py:112`)
+- `EventualConsistencyException` (`src/azul/indexer/index_service.py:1006`)
+- `NotInLambdaContextException` (`src/azul/resources.py:85`)
+- `BadArgumentException` (`src/azul/service/__init__.py:17`)
+- `SchemaUpdateException` (`src/azul/service/avro_pfb.py:663`)
+- `UnknownUserException` (`src/azul/service/user_service.py:214`)
+- `ServiceAccountException` (`src/azul/service/user_service.py:221`)
+- `TerraClientException` (`src/azul/terra.py:268`)
+- `TerraStatusException` (`src/azul/terra.py:272`)
+- `TerraNameConflictException` (`src/azul/terra.py:279`)
+- `TerraConcurrentModificationException` (`src/azul/terra.py:286`)
+
+Renaming `UnknownUserException` to `UnknownUserError`, and
+`ServiceAccountException` to `ServiceAccountError`, was tried on this branch and
+undone. Older than this branch. Not filed.
+
+
+## A builtin `PermissionError` becomes a 401
+
+Inferred from the code, not tested. The source controller turns any
+`PermissionError` from listing the sources into a 401 saying that the repository
+rejected the access token, by raising `RepositoryRejectedBearerTokenError`
+(`src/azul/service/source_controller.py:48` and
+`src/azul/service/source_controller.py:76`). `PermissionError` is a builtin
+subclass of `OSError` that Python raises for `EACCES` and `EPERM`, among others,
+so a bug or a misconfiguration under `list_sources` or `list_source_ids` would be
+reported as a client problem instead of a 500 that trips an alarm. Of the two
+deliberate raises, only the one for a token that SAM rejects
+(`src/azul/terra.py:371`) is about the token. The other one, for an unsupported
+kind of authentication (`src/azul/plugins/repository/tdr.py:159`), suggests a bug
+in Azul, and whether any path reaches it hasn't been checked. The SAM case should
+raise a dedicated exception that the controller catches and passes as the
+`cause` of the `RepositoryRejectedBearerTokenError`, whose constructor takes no
+`cause` so far. The TDR case should become an assertion if it is unreachable.
+Passing the builtin as the `cause` would put `('Unsupported authentication',
+<class '…'>)` into the challenge. Related to "TDR's refusals get the default
+challenge" and "The repository's DRS 401 differs from the source controller's".
+Not filed.
+
+
+## The repository's DRS 401 differs from the source controller's
+
+Inferred from the code, not tested. When the repository's DRS server answers a
+request for a file's download URL with a 401, the repository controller raises
+a plain `InvalidBearerTokenError` with the message of the `DRSStatusException`
+(`src/azul/service/repository_controller.py:350`), which reads `Unexpected
+response from <url>` (`src/azul/drs.py:480`). When the repository rejects the
+access token while the sources are listed, the source controller raises a
+`RepositoryRejectedBearerTokenError` instead, whose message is `Access token
+rejected by repository`. Both cases are the repository rejecting the access
+token, so both should raise `RepositoryRejectedBearerTokenError`, the DRS case
+possibly with the `DRSStatusException` as the `cause`. The current message also doesn't
+state what's wrong, and it exposes the URL of the DRS server. Not filed.
+
+
+
+## An unaccepted kind of token gets a 401 or a 403
+
+An endpoint that doesn't accept the kind of token in the request rejects it
+with either status. A controller that doesn't accept APATs answers one with a
+401 and `error="invalid_token"` (`_authentication`, `src/azul/chalice.py:1279`).
+`UserController` accepts APATs (`src/azul/service/user_controller.py:98`), only
+to answer them with a 403 (`_access_token`,
+`src/azul/service/user_controller.py:731`), and it answers the access token of a
+service account with a 403 as well (`_rejecting_unusable_token`,
+`src/azul/service/user_controller.py:750`). In each case, the token is valid,
+and a fresh token of the same kind wouldn't help, so all should be a 403. That
+matches `insufficient_scope` in section 3.1 of RFC 6750 ("The request requires
+higher privileges than provided by the access token"), whereas `invalid_token`
+is meant for a token that is "expired, revoked, malformed, or invalid for other
+reasons". The documentation of the 401 responses lists the unaccepted APAT
+(`_unaccepted_personal_access_token`, `src/azul/service/controller.py:88`).
+
+None of the 403s carries a `WWW-Authenticate` header. Read literally, section 3
+of RFC 6750 requires the challenge whenever the request "does not contain an
+access token that enables access to the protected resource", which would call
+for `Bearer error="insufficient_scope"` on these 403s. Related to #4463, which
+concerns Azul conflating 401 and 403. Not filed.
+
+
+## Rename APAT to API token (APIT)
+
+Both the personal access token (APAT) and the OAuth 2.0 access token use the
+term "access". The APAT should be called an API token, abbreviated APIT. The
+term occurs on about 250 lines, mostly in `src/azul/service/user_service.py`,
+`src/azul/service/user_controller.py` and `test/service/test_user_controller.py`,
+including class names like `UnverifiedPersonalAccessTokenAuthentication` and
+`InvalidPersonalAccessTokenError`, as well as the descriptions in the OpenAPI
+spec. The paths of the endpoints, `/user/token` and `/user/revoke`, don't contain
+the term. Whether APATs have been promoted to `prod` hasn't been checked. Not
+filed.
+
+
 ## The `/user` endpoints verify the access token in the handler
 
 `ServiceController._authentication` (`src/azul/service/controller.py:294`)
@@ -78,6 +179,31 @@ translates the same two exceptions a second time, with a different message.
 Verifying the token upfront, as `ServiceController` does, would remove the
 duplicate and leave the context manager with the cases of a service account
 and an unknown user. Not filed.
+
+
+## `UnknownSessionError` is documented with a cause that doesn't occur
+
+Inferred from the code, not tested. The docstring of `UnknownSessionError`
+(`src/azul/service/user_service.py:295`) names an access token obtained in
+exchange for an APAT as the typical cause. No response hands such a token to a
+client: the only controller that accepts APATs and exchanges them for access
+tokens is `RepositoryController`, whose responses carry source specs or a download
+location, and every `/user` endpoint answers an APAT with a 403. Only
+`test_apat_session_token` (`test/service/test_user_controller.py:1490`) uses such
+a token, obtained by calling `UserService.exchange_token` directly.
+
+The causes that do occur are an access token obtained before the introduction of
+sessions (`test_legacy_user`, `test/service/test_user_controller.py:1509`), and a
+race in which a new authorization evicts or drops the token's session after the
+request verified the token but before it looked up the session. The tokens of
+such a session are unregistered only after the user item is written
+(`_unregister_dropped_access_tokens`, `src/azul/service/user_service.py:1284`).
+
+The documented 401 for this case, "The access token can't be traced back to an
+authorization of this application by the user"
+(`src/azul/service/controller.py:121`), describes neither cause precisely. The
+message, currently "Access token cannot be exchanged", depends on how these are
+resolved. Not filed.
 
 
 ## APATs revived by the victim's logins
