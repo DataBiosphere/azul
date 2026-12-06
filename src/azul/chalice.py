@@ -1255,7 +1255,7 @@ class Controller:
                 and not self.accepts_personal_access_token
             ):
                 raise InvalidBearerTokenError(
-                    'This endpoint does not support a personal access token (APAT)'
+                    'Personal access tokens unsupported by this endpoint'
                 )
         return authentication
 

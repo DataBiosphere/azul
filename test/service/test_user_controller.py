@@ -794,7 +794,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         if status == 401:
                             expected_body = {
                                 'Code': 'UnauthorizedError',
-                                'Message': 'Valid access token required'
+                                'Message': 'Invalid access token'
                             }
                             self.assertEqual(expected_body, json.loads(response.data))
 
@@ -1104,7 +1104,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             token_info.assert_called_once()
         expected_body = {
             'Code': 'ForbiddenError',
-            'Message': 'This endpoint does not accept the access token of a service account'
+            'Message': 'Service account access tokens unsupported by this endpoint'
         }
         for response in responses:
             self.assertEqual(403, response.status)
@@ -1252,7 +1252,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(401, response.status)
                 expected_body = {
                     'Code': 'UnauthorizedError',
-                    'Message': 'Valid access token required'
+                    'Message': 'Invalid access token'
                 }
                 self.assertEqual(expected_body, json.loads(response.data))
                 token_for_refresh.assert_not_called()
@@ -1274,28 +1274,27 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(401, response.status)
         expected_body = {
             'Code': 'UnauthorizedError',
-            'Message':
-                "The user's authorization of this application was revoked or has expired. "
-                'They must authorize it again.'
+            'Message': 'Authorization was revoked or has expired. '
+                       'The user must authorize this application again.'
         }
         self.assertEqual(expected_body, json.loads(response.data))
         self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
 
     _unknown_session_body = {
         'Code': 'UnauthorizedError',
-        'Message': 'The access token cannot be exchanged. '
+        'Message': 'Access token cannot be exchanged. '
                    'The user must authorize this application again.'
     }
 
     _unregistered_body = {
         'Code': 'UnauthorizedError',
-        'Message': 'Valid access token required'
+        'Message': 'Invalid access token'
     }
 
     _past_limit_body = {
         'Code': 'UnauthorizedError',
-        'Message': 'The user authorized this application too long ago. '
-                   'They must authorize it again.'
+        'Message': 'Authorization lapsed. '
+                   'The user must authorize this application again.'
     }
 
     def test_reauthorize_limit(self):
@@ -1790,7 +1789,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         self.assertEqual(401, response.status)
                         expected_body = {
                             'Code': 'UnauthorizedError',
-                            'Message': 'Valid access token required'
+                            'Message': 'Invalid access token'
                         }
                         self.assertEqual(expected_body, json.loads(response.data))
                         self.assertEqual(f'Bearer {challenge}',
@@ -1838,8 +1837,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(401, response.status)
         self.assertEqual({
             'Code': 'UnauthorizedError',
-            'Message': 'This endpoint does not support a '
-                       'personal access token (APAT)'
+            'Message': 'Personal access tokens unsupported by this endpoint'
         }, json.loads(response.data))
 
     def test_registered_access_unsupported(self):

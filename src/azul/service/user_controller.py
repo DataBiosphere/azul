@@ -730,7 +730,7 @@ class UserController(Controller, HasUnauthorizedResponses):
         elif isinstance(auth, UnverifiedAccessTokenAuthentication):
             return auth
         else:
-            raise MissingBearerTokenError('Valid access token required')
+            raise MissingBearerTokenError('Missing access token')
 
     @contextmanager
     def _rejecting_unusable_token(self) -> Iterator[None]:
@@ -743,12 +743,16 @@ class UserController(Controller, HasUnauthorizedResponses):
         try:
             yield
         except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
-            raise InvalidBearerTokenError('Valid access token required', cause=e)
+            raise InvalidBearerTokenError('Invalid access token', cause=e)
         except ServiceAccountException:
-            raise ForbiddenError('This endpoint does not accept the access '
-                                 'token of a service account')
+            raise ForbiddenError(
+                'Service account access tokens unsupported by this endpoint'
+            )
         except UnknownUserException as e:
-            raise InvalidBearerTokenError('Valid access token required', cause=e)
+            raise InvalidBearerTokenError(
+                'Application has no record of the user. The user must authorize this application again.',
+                cause=e
+            )
 
     @contextmanager
     def _rejecting_unusable_session(self) -> Iterator[None]:
@@ -760,17 +764,16 @@ class UserController(Controller, HasUnauthorizedResponses):
             yield
         except ReauthorizationLimitError as e:
             raise InvalidBearerTokenError(
-                'The user authorized this application too long ago. They must authorize it again.',
+                'Authorization lapsed. The user must authorize this application again.',
                 cause=e
             )
         except UnknownSessionError as e:
             raise InvalidBearerTokenError(
-                'The access token cannot be exchanged. The user must authorize this application again.',
+                'Access token cannot be exchanged. The user must authorize this application again.',
                 cause=e
             )
         except InvalidRefreshTokenError as e:
             raise InvalidBearerTokenError(
-                "The user's authorization of this application was revoked or has expired. "
-                'They must authorize it again.',
+                'Authorization was revoked or has expired. The user must authorize this application again.',
                 cause=e
             )

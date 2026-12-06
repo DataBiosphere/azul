@@ -298,7 +298,7 @@ class ServiceController(SourceController, HasUnauthorizedResponses):
                 authentication = self._user_service.exchange_token(authentication)
             except SuspendedPersonalAccessTokenError as e:
                 raise InvalidBearerTokenError(
-                    'The user authorized this application too long ago. They must authorize it again.',
+                    'Authorization lapsed. The user must authorize this application again.',
                     cause=e
                 )
             except InvalidPersonalAccessTokenError as e:
