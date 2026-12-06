@@ -165,6 +165,7 @@ class IndexController(QueryController):
                     **responses.json_content(self._hit_schema)
                 },
                 '401': self._index_unauthorized_response,
+                '403': self._repository_forbidden_response,
                 '404': {
                     'description': fd('''
                         No entity of the given type has the given UUID, in the
@@ -234,7 +235,8 @@ class IndexController(QueryController):
                         )
                     )
                 },
-                '401': self._index_unauthorized_response
+                '401': self._index_unauthorized_response,
+                '403': self._repository_forbidden_response
             }
         }
 
@@ -306,7 +308,8 @@ class IndexController(QueryController):
                     self._summary_unauthorized_response
                     if for_summary else
                     self._index_unauthorized_response
-                )
+                ),
+                '403': self._repository_forbidden_response
             }
         }
 
@@ -344,15 +347,15 @@ class IndexController(QueryController):
     def _summary_error_responses(self) -> JSON:
         return {
             '401': self._summary_unauthorized_response,
-            '403': {
-                'description': fd(f'''
+            '403': self._forbidden_response(
+                ' '.join('''
                     Registered access was requested by a user who has yet to
                     accept the current version of the
                     [corresponding contract][1].
-
-                    [1]: {self._registered_access_contract_url}
-                ''')
-            }
+                '''.split()),
+                self._repository_forbidden,
+                note=f'[1]: {self._registered_access_contract_url}'
+            )
         }
 
     @property

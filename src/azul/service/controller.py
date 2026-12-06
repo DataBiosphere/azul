@@ -1,6 +1,7 @@
 from typing import (
     Any,
     Callable,
+    Iterable,
     Mapping,
 )
 
@@ -71,6 +72,21 @@ from azul.service.user_service import (
     UnknownUserException,
     UserService,
 )
+
+
+def _cases_description(cases: Iterable[str], note: str | None) -> str:
+    """
+    The description of a response that occurs in the given cases, optionally
+    followed by the given note.
+    """
+    cases = list(cases)
+    if len(cases) == 1:
+        paragraphs = cases
+    else:
+        paragraphs = ['One of the following applies:', *('- ' + case for case in cases)]
+    if note is not None:
+        paragraphs.append(note)
+    return '\n\n'.join(paragraphs)
 
 
 class HasUnauthorizedResponses:
@@ -177,17 +193,42 @@ class HasUnauthorizedResponses:
         The OpenAPI specification of a 401 response that occurs in the given
         cases, optionally followed by the given note.
         """
-        items = ('- ' + self._unauthorized_case(case) for case in cases)
-        paragraphs = ['One of the following applies:', *items]
-        if note is not None:
-            paragraphs.append(note)
+        descriptions = (self._unauthorized_case(case) for case in cases)
         return {
-            'description': '\n\n'.join(paragraphs),
+            'description': _cases_description(descriptions, note),
             'headers': BearerChallengeError.headers_spec
         }
 
 
-class ServiceController(SourceController, HasUnauthorizedResponses):
+class HasForbiddenResponses:
+    """
+    A controller mixin for documenting the various causes of a 403 response from
+    an endpoint.
+    """
+
+    _repository_forbidden = fd('''
+        The repository refused the user access, for example because the user
+        isn't registered with Terra.
+    ''').strip().replace('\n', ' ')
+
+    @property
+    def _repository_forbidden_response(self) -> JSON:
+        return self._forbidden_response(self._repository_forbidden)
+
+    def _forbidden_response(self,
+                            *cases: str,
+                            note: str | None = None
+                            ) -> JSON:
+        """
+        The OpenAPI specification of a 403 response that occurs in the given
+        cases, optionally followed by the given note.
+        """
+        return {'description': _cases_description(cases, note)}
+
+
+class ServiceController(SourceController,
+                        HasUnauthorizedResponses,
+                        HasForbiddenResponses):
     _file_fqid_parameters_spec = [
         params.path(
             'file_uuid',

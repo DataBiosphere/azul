@@ -83,6 +83,8 @@ from azul.oauth2 import (
 )
 from azul.plugins import (
     MetadataPlugin,
+    RepositoryForbiddenError,
+    RepositoryUnauthorizedError,
     UnsupportedAuthenticationError,
 )
 from azul.service.index_service import (
@@ -1189,6 +1191,34 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._request('GET', '/repository/sources')
         self.assertEqual(500, response.status)
 
+    def test_repository_unauthorized(self):
+        # A repository that rejects the authentication causes a 401
+        error = RepositoryUnauthorizedError('Not authorized')
+        with patch.object(SourceService, 'list_sources', side_effect=error):
+            response = self._request('GET', '/repository/sources')
+        self.assertEqual(401, response.status)
+        self.assertEqual({
+            'Code': 'UnauthorizedError',
+            'Message': 'Authentication rejected by repository'
+        }, json.loads(response.data))
+        self.assertEqual(
+            'Bearer error="invalid_token", '
+            'error_description="RepositoryUnauthorizedError: Not authorized"',
+            response.headers['WWW-Authenticate']
+        )
+
+    def test_repository_forbidden(self):
+        # A repository that accepts the authentication but refuses access
+        # causes a 403
+        error = RepositoryForbiddenError('Not registered')
+        with patch.object(SourceService, 'list_sources', side_effect=error):
+            response = self._request('GET', '/repository/sources')
+        self.assertEqual(403, response.status)
+        self.assertEqual({
+            'Code': 'ForbiddenError',
+            'Message': 'Access forbidden by repository'
+        }, json.loads(response.data))
+
     @patch.object(OAuth2Client, 'token_for_refresh')
     def test_reauthorize(self, token_for_refresh):
         refreshed_token = 'ya29.refreshed_access_token'
@@ -2151,7 +2181,7 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
             with self.subTest(description=description):
                 self.assertIn('[corresponding contract][1]', description)
                 link = f'/contracts/{self._contract}/current'
-                self.assertIn(f'\n[1]: {link}\n', description)
+                self.assertIn(f'[1]: {link}', description.splitlines())
 
     def test_accept_contract_from_files(self):
         with self._mock_token_for_code():

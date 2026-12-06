@@ -719,6 +719,19 @@ class UnsupportedAuthenticationError(Exception):
     """
 
 
+class RepositoryUnauthorizedError(Exception):
+    """
+    The plugin supports the given authentication but the repository rejected it
+    anyway.
+    """
+
+
+class RepositoryForbiddenError(Exception):
+    """
+    The repository accepted the given authentication but refused access.
+    """
+
+
 # Without slots=False, attrs creates a copy of the class as opposed to
 # augmenting the original. A weak reference to the original remains present in
 # the __subclasses__ attribute of the superclass until a GC run is performed.
@@ -799,6 +812,13 @@ class RepositoryPlugin[BUNDLE: Bundle = Bundle[SourcedBundleFQID],
         :raise UnsupportedAuthenticationError: if the plugin doesn't support
                                                the kind of the provided
                                                authentication
+
+        :raise RepositoryUnauthorizedError: if the repository rejects the
+                                            provided authentication
+
+        :raise RepositoryForbiddenError: if the repository accepts the
+                                         provided authentication but refuses
+                                         access
         """
         raise NotImplementedError
 
@@ -819,6 +839,13 @@ class RepositoryPlugin[BUNDLE: Bundle = Bundle[SourcedBundleFQID],
         :raise UnsupportedAuthenticationError: if the plugin doesn't support
                                                the kind of the provided
                                                authentication
+
+        :raise RepositoryUnauthorizedError: if the repository rejects the
+                                            provided authentication
+
+        :raise RepositoryForbiddenError: if the repository accepts the
+                                         provided authentication but refuses
+                                         access
         """
         return {source.id for source in self.list_sources(authentication)}
 

@@ -170,7 +170,8 @@ class RepositoryController(ServiceController):
                             '''))
                         }
                     },
-                    '401': self._repository_unauthorized_response
+                    '401': self._repository_unauthorized_response,
+                    '403': self._repository_forbidden_response
                 }
             }
         )
@@ -209,7 +210,8 @@ class RepositoryController(ServiceController):
                             )
                         )
                     },
-                    '401': self._repository_unauthorized_response
+                    '401': self._repository_unauthorized_response,
+                    '403': self._repository_forbidden_response
                 }
             }
         )
@@ -240,7 +242,8 @@ class RepositoryController(ServiceController):
                             ))
                         )
                     },
-                    '401': self._repository_unauthorized_response
+                    '401': self._repository_unauthorized_response,
+                    '403': self._repository_forbidden_response
                 }
             }
         )

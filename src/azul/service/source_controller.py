@@ -1,6 +1,7 @@
 import logging
 
 from chalice.app import (
+    ForbiddenError,
     TooManyRequestsError,
 )
 
@@ -27,6 +28,8 @@ from azul.lib.types import (
     JSONs,
 )
 from azul.plugins import (
+    RepositoryForbiddenError,
+    RepositoryUnauthorizedError,
     UnsupportedAuthenticationError,
 )
 from azul.service.source_service import (
@@ -48,8 +51,10 @@ class SourceController(Controller):
                      ) -> JSONs:
         try:
             sources = self._source_service.list_sources(catalog, authentication)
-        except UnsupportedAuthenticationError as e:
+        except (UnsupportedAuthenticationError, RepositoryUnauthorizedError) as e:
             raise RepositoryRejectedBearerTokenError(cause=e)
+        except RepositoryForbiddenError:
+            raise ForbiddenError('Access forbidden by repository')
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:
@@ -76,8 +81,10 @@ class SourceController(Controller):
                          ) -> set[str]:
         try:
             source_ids = self._source_service.list_source_ids(catalog, authentication)
-        except UnsupportedAuthenticationError as e:
+        except (UnsupportedAuthenticationError, RepositoryUnauthorizedError) as e:
             raise RepositoryRejectedBearerTokenError(cause=e)
+        except RepositoryForbiddenError:
+            raise ForbiddenError('Access forbidden by repository')
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:

@@ -22,9 +22,6 @@ from typing import (
 )
 
 import attrs
-from chalice.app import (
-    UnauthorizedError,
-)
 from furl import (
     furl,
 )
@@ -199,6 +196,13 @@ class TDRSourceRef(SourceRef[TDRSourceSpec]):
 class TerraCredentialsProvider(CredentialsProvider, metaclass=ABCMeta):
 
     @abstractmethod
+    def unauthorized(self, resource: str) -> Exception:
+        """
+        The exception to raise when the given resource rejects the credentials
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     def forbidden(self, resource: str) -> Exception:
         """
         The exception to raise when the given resource accepts the credentials
@@ -225,6 +229,12 @@ class ServiceAccountCredentialsProvider(TerraCredentialsProvider):
         credentials = credentials.with_scopes(self.oauth2_scopes())
         credentials.refresh(Request())  # Obtain access token
         return credentials
+
+    def unauthorized(self, resource: str):
+        return AssertionError(
+            f'{resource} rejected the credentials of the service account (SA) '
+            f'{self.scoped_credentials().service_account_email!r}.'
+        )
 
     def forbidden(self, resource: str):
         return AssertionError(
@@ -258,19 +268,39 @@ class UserCredentialsProvider(TerraCredentialsProvider):
         # FIXME: this assumes the user has selected all required scopes.
         return TokenCredentials(self.token, scopes=self.oauth2_scopes())
 
+    def unauthorized(self, resource: str):
+        return TerraUnauthorizedError(
+            f'{resource} rejected the access token of the current user, for '
+            f'example because it expired.'
+        )
+
     def forbidden(self, resource: str):
         scopes = ', '.join(self.oauth2_scopes())
-        return UnauthorizedError(
+        return TerraForbiddenError(
             f'The current user is not authorized to access {resource} or that '
             f'resource does not exist. Make sure that it exists, that the user '
-            f'is registered with Terra, that the provided access token is not '
-            f'expired, and that the following access scopes were granted when '
-            f'authenticating: {scopes}.'
+            f'is registered with Terra, and that the following access scopes '
+            f'were granted when authenticating: {scopes}.'
         )
 
 
 class TerraClientException(Exception):
     pass
+
+
+class TerraUnauthorizedError(TerraClientException):
+    """
+    A Terra service responded with a 401 to a request made with a user's
+    credentials, because it rejected those credentials.
+    """
+
+
+class TerraForbiddenError(TerraClientException):
+    """
+    A Terra service responded with a 403 to a request made with a user's
+    credentials, because it accepted those credentials but refused the user
+    access, or it found no resource accessible to the user.
+    """
 
 
 class TerraStatusException(TerraClientException):
@@ -375,6 +405,9 @@ class SAMClient(TerraClient):
             raise PermissionError('The provided authentication is invalid')
         else:
             raise TerraStatusException(endpoint, response)
+
+    def _unauthorized(self, resource: str) -> Exception:
+        return self.credentials_provider.unauthorized(resource)
 
     def _forbidden(self, resource: str) -> Exception:
         return self.credentials_provider.forbidden(resource)
@@ -591,9 +624,9 @@ class TDRClient(SAMClient, DRSClient):
                         ) -> MutableJSON:
         if response.status == 200:
             return json.loads(response.data)
-        # FIXME: Azul sometimes conflates 401 and 403
-        #        https://github.com/DataBiosphere/azul/issues/4463
-        elif response.status in (401, 403):
+        elif response.status == 401:
+            raise self._unauthorized(str(endpoint))
+        elif response.status == 403:
             raise self._forbidden(str(endpoint))
         else:
             raise TerraStatusException(endpoint, response)

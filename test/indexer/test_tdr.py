@@ -149,6 +149,9 @@ class MockCredentials(ServiceAccountCredentials):
 class MockCredentialsProvider(TerraCredentialsProvider):
     project_id: str
 
+    def unauthorized(self, resource: str) -> Exception:
+        pass
+
     def forbidden(self, resource: str) -> Exception:
         pass
 

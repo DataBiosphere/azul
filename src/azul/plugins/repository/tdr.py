@@ -54,13 +54,17 @@ from azul.lib.types import (
 )
 from azul.plugins import (
     File,
+    RepositoryForbiddenError,
     RepositoryPlugin,
+    RepositoryUnauthorizedError,
     UnsupportedAuthenticationError,
 )
 from azul.terra import (
     TDRClient,
     TDRSourceRef,
     TDRSourceSpec,
+    TerraForbiddenError,
+    TerraUnauthorizedError,
 )
 
 log = logging.getLogger(__name__)
@@ -108,7 +112,12 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                      authentication: Authentication | None
                      ) -> list[TDRSourceRef]:
         tdr = self._authenticated_tdr(authentication)
-        snapshots_by_id = tdr.list_snapshots(filter=self._common_source_filter)
+        try:
+            snapshots_by_id = tdr.list_snapshots(filter=self._common_source_filter)
+        except TerraUnauthorizedError as e:
+            raise RepositoryUnauthorizedError(*e.args) from e
+        except TerraForbiddenError as e:
+            raise RepositoryForbiddenError(*e.args) from e
         return [
             TDRSourceRef(id=id,
                          spec=TDRSourceSpec(name=snapshot['name'],
@@ -123,7 +132,12 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                         authentication: Authentication | None
                         ) -> set[str]:
         tdr = self._authenticated_tdr(authentication)
-        return tdr.list_snapshot_ids()
+        try:
+            return tdr.list_snapshot_ids()
+        except TerraUnauthorizedError as e:
+            raise RepositoryUnauthorizedError(*e.args) from e
+        except TerraForbiddenError as e:
+            raise RepositoryForbiddenError(*e.args) from e
 
     @property
     def tdr(self):

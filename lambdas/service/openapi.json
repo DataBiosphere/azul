@@ -1126,6 +1126,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -3027,6 +3030,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n, with filters provided in the request body.\n",
@@ -4929,6 +4935,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n.\n",
@@ -6810,6 +6819,9 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                    },
                     "404": {
                         "description": "\nNo entity of the given type has the given UUID, in the\ngiven catalog and among the sources the request is\nauthorized to access.\n"
                     }
@@ -6887,6 +6899,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8611,7 +8626,7 @@
                         }
                     },
                     "403": {
-                        "description": "\nRegistered access was requested by a user who has yet to\naccept the current version of the\n[corresponding contract][1].\n\n[1]: #operations-tag-Contracts\n"
+                        "description": "One of the following applies:\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract][1].\n\n- The repository refused the user access, for example because the user isn't registered with Terra.\n\n[1]: #operations-tag-Contracts"
                     }
                 },
                 "summary": "Statistics on the data present across all entities.",
@@ -10312,6 +10327,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "tags": [
@@ -12115,6 +12133,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "tags": [
@@ -13902,6 +13923,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "tags": [
@@ -14017,6 +14041,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "tags": [
@@ -14142,6 +14169,9 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
                     }
                 },
                 "summary": "List available data sources",

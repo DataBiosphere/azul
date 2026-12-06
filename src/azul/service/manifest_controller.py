@@ -194,7 +194,8 @@ class ManifestController(QueryController):
                 # access, which requires the repository to accept the token
                 *iif(initiate, [self._repository_rejected_token]),
                 note=' '.join(note.split())
-            )
+            ),
+            **iif(initiate, {'403': self._repository_forbidden_response})
         }
         return self.app.route(
             # The path parameter could be a token *or* an object key, but we don't

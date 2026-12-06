@@ -2013,7 +2013,10 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
         self.assertEqual(public_source_ids, list_source_ids())
         invalid_client = BearerTokenHttpClient(self._plain_http, 'ya29.invalid')
         with self._unregistered_service_account_credentials:
-            self.assertEqual(401, self._get_url_unchecked(GET, url).status)
+            response = self._get_url_unchecked(GET, url)
+            self.assertEqual(403, response.status)
+            code = json.loads(response.data)['Code']
+            self.assertEqual('RepositoryRefusedAccessError', code)
         with self._authorization_context(invalid_client):
             self.assertEqual(401, self._get_url_unchecked(GET, url).status)
 
