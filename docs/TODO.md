@@ -4,6 +4,62 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
+## An unaccepted kind of token gets a 401 or a 403
+
+An endpoint that doesn't accept the kind of token in the request rejects it
+with either status. A controller that doesn't accept APATs answers one with a
+401 and `error="invalid_token"` (`_authentication`, `src/azul/chalice.py:1279`).
+`UserController` accepts APATs (`src/azul/service/user_controller.py:98`), only
+to answer them with a 403 (`_access_token`,
+`src/azul/service/user_controller.py:731`), and it answers the access token of a
+service account with a 403 as well (`_rejecting_unusable_token`,
+`src/azul/service/user_controller.py:750`). In each case, the token is valid,
+and a fresh token of the same kind wouldn't help, so all should be a 403. That
+matches `insufficient_scope` in section 3.1 of RFC 6750 ("The request requires
+higher privileges than provided by the access token"), whereas `invalid_token`
+is meant for a token that is "expired, revoked, malformed, or invalid for other
+reasons". The documentation of the 401 responses lists the unaccepted APAT
+(`_unaccepted_personal_access_token`, `src/azul/service/controller.py:88`).
+
+None of the 403s carries a `WWW-Authenticate` header. Read literally, section 3
+of RFC 6750 requires the challenge whenever the request "does not contain an
+access token that enables access to the protected resource", which would call
+for `Bearer error="insufficient_scope"` on these 403s. Related to #4463, which
+concerns Azul conflating 401 and 403. Not filed.
+
+
+## A documented 401 or 403 case can be a string
+
+The controller mixins that document the causes of a 401 and a 403
+(`HasUnauthorizedResponses` and `HasForbiddenResponses`,
+`src/azul/service/controller.py`) accept a case either as a string or as an
+exception class, which `_unauthorized_cases` maps to a description. For
+consistency, every case should have an exception class of its own, even one
+raised at a single site, and the string cases should go, both the attributes
+like `_missing_token` and `_repository_forbidden`, and the strings written
+inline. A case's class would be the most specific exception that occurs only in
+that case: the exception the controller translates, if any, or else the one it
+raises. Existing classes cover the unexpected token syntax
+(`UnexpectedBearerTokenSyntaxError`), the repository's rejection of the token
+(`RepositoryRejectedBearerTokenError`), the repository's refusal of access
+(`RepositoryForbiddenError`) and the token of a service account
+(`ServiceAccountException`). New ones are needed for the unsupported scheme
+(`lambdas/service/app.py:297`), raised as a `MissingBearerTokenError`, the
+unaccepted APAT (`src/azul/chalice.py:1313` and
+`src/azul/service/user_controller.py:731`), the unaccepted contract
+(`src/azul/service/index_controller.py:569`) and the registered access limited
+to identities that exclude the user
+(`src/azul/service/index_controller.py:558`). Whether the missing token for
+registered access (`src/azul/service/index_controller.py:556`) is a case of its
+own, or the same as `_missing_token`, is undecided. The 403 for the excluded
+identity isn't documented at all, and neither are the 403s for requester pays
+(`src/azul/service/repository_controller.py:358`) and for filtering by
+inaccessible sources (`src/azul/filters.py:630`). Depends on "An unaccepted kind
+of token gets a 401 or a 403", which decides whether the unaccepted APAT is a
+401 or a 403, and whether a 403 carries a challenge, and thus whether the new
+403 classes derive from `BearerChallengeError`. Not filed.
+
+
 ## The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
@@ -52,31 +108,6 @@ rejected by repository`. Both cases are the repository rejecting the access
 token, so both should raise `RepositoryRejectedBearerTokenError`, the DRS case
 possibly with the `DRSStatusException` as the `cause`. The current message also doesn't
 state what's wrong, and it exposes the URL of the DRS server. Not filed.
-
-
-
-## An unaccepted kind of token gets a 401 or a 403
-
-An endpoint that doesn't accept the kind of token in the request rejects it
-with either status. A controller that doesn't accept APATs answers one with a
-401 and `error="invalid_token"` (`_authentication`, `src/azul/chalice.py:1279`).
-`UserController` accepts APATs (`src/azul/service/user_controller.py:98`), only
-to answer them with a 403 (`_access_token`,
-`src/azul/service/user_controller.py:731`), and it answers the access token of a
-service account with a 403 as well (`_rejecting_unusable_token`,
-`src/azul/service/user_controller.py:750`). In each case, the token is valid,
-and a fresh token of the same kind wouldn't help, so all should be a 403. That
-matches `insufficient_scope` in section 3.1 of RFC 6750 ("The request requires
-higher privileges than provided by the access token"), whereas `invalid_token`
-is meant for a token that is "expired, revoked, malformed, or invalid for other
-reasons". The documentation of the 401 responses lists the unaccepted APAT
-(`_unaccepted_personal_access_token`, `src/azul/service/controller.py:88`).
-
-None of the 403s carries a `WWW-Authenticate` header. Read literally, section 3
-of RFC 6750 requires the challenge whenever the request "does not contain an
-access token that enables access to the protected resource", which would call
-for `Bearer error="insufficient_scope"` on these 403s. Related to #4463, which
-concerns Azul conflating 401 and 403. Not filed.
 
 
 ## Rename APAT to API token (APIT)
