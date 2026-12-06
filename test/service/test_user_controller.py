@@ -799,7 +799,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         self.assertEqual(status, response.status)
                         if status == 401:
                             expected_body = {
-                                'Code': 'UnauthorizedError',
+                                'Code': 'InvalidBearerAccessTokenError',
                                 'Message': 'Invalid access token'
                             }
                             self.assertEqual(expected_body, json.loads(response.data))
@@ -1177,7 +1177,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._request('GET', '/repository/sources')
         self.assertEqual(401, response.status)
         self.assertEqual({
-            'Code': 'UnauthorizedError',
+            'Code': 'RepositoryRejectedBearerTokenError',
             'Message': 'Authentication rejected by repository'
         }, json.loads(response.data))
         self.assertEqual(
@@ -1198,7 +1198,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._request('GET', '/repository/sources')
         self.assertEqual(401, response.status)
         self.assertEqual({
-            'Code': 'UnauthorizedError',
+            'Code': 'RepositoryRejectedBearerTokenError',
             'Message': 'Authentication rejected by repository'
         }, json.loads(response.data))
         self.assertEqual(
@@ -1307,7 +1307,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     token_info.assert_called_once_with(foreign_token)
                 self.assertEqual(401, response.status)
                 expected_body = {
-                    'Code': 'UnauthorizedError',
+                    'Code': 'InvalidBearerAccessTokenError',
                     'Message': 'Invalid access token'
                 }
                 self.assertEqual(expected_body, json.loads(response.data))
@@ -1329,7 +1329,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._reauthorize(self._mock_access_token)
         self.assertEqual(401, response.status)
         expected_body = {
-            'Code': 'UnauthorizedError',
+            'Code': 'ReauthorizationRequiredError',
             'Message': 'Authorization was revoked or has expired. '
                        'The user must authorize this application again.'
         }
@@ -1337,18 +1337,18 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
 
     _unknown_session_body = {
-        'Code': 'UnauthorizedError',
+        'Code': 'ReauthorizationRequiredError',
         'Message': 'Access token not associated with an authorization. '
                    'The user must authorize this application again.'
     }
 
     _unregistered_body = {
-        'Code': 'UnauthorizedError',
+        'Code': 'InvalidBearerAccessTokenError',
         'Message': 'Invalid access token'
     }
 
     _past_limit_body = {
-        'Code': 'UnauthorizedError',
+        'Code': 'LapsedAuthorizationError',
         'Message': 'Authorization lapsed. '
                    'The user must authorize this application again.'
     }
@@ -1760,11 +1760,12 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         def challenge(error: str, message: str) -> str:
             return f'Bearer error="{error}", error_description="{message}"'
 
-        for description, header, status, message, expected_challenge in [
+        cases = [
             (
                 'no scheme',
                 self._mock_access_token,
                 400,
+                'InvalidBearerRequestError',
                 'Malformed Authorization header',
                 challenge('invalid_request', 'Malformed Authorization header')
             ),
@@ -1772,6 +1773,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'other scheme',
                 'Basic dXNlcjpwYXNz',
                 401,
+                'MissingBearerTokenError',
                 'Unsupported authorization scheme',
                 'Bearer'
             ),
@@ -1779,6 +1781,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'unredactable token',
                 'Bearer not_a_token',
                 401,
+                'UnexpectedBearerTokenSyntaxError',
                 'Unexpected token syntax',
                 challenge('invalid_token', 'Unexpected token syntax')
             ),
@@ -1786,16 +1789,18 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'token of another kind',
                 f'Bearer {refresh_token}',
                 401,
+                'UnexpectedBearerTokenSyntaxError',
                 'Unexpected token syntax',
                 challenge('invalid_token', 'Unexpected token syntax')
             )
-        ]:
+        ]
+        for description, header, status, code, message, expected_challenge in cases:
             with self.subTest(description):
                 headers = {'Authorization': header}
                 response = self._http_client.request('GET', url, headers=headers)
                 self.assertEqual(status, response.status)
                 body = response.data.decode()
-                self.assertEqual(message, json.loads(body)['Message'])
+                self.assertEqual({'Code': code, 'Message': message}, json.loads(body))
                 self.assertNotIn(header, body)
                 self.assertEqual(expected_challenge, response.headers['WWW-Authenticate'])
 
@@ -1844,7 +1849,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     for response in self._token_responses(token):
                         self.assertEqual(401, response.status)
                         expected_body = {
-                            'Code': 'UnauthorizedError',
+                            'Code': 'InvalidBearerAccessTokenError',
                             'Message': 'Invalid access token'
                         }
                         self.assertEqual(expected_body, json.loads(response.data))

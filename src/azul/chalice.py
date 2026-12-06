@@ -210,12 +210,7 @@ class BearerChallengeError(ChaliceUnhandledError, metaclass=ABCMeta):
             )
 
     def to_response(self) -> Response:
-        # The name of the Chalice exception class, as Chalice would render it
-        code = next(
-            cls for cls in type(self).__mro__
-            if cls.__module__ == ChaliceViewError.__module__
-        )
-        body = {'Code': code.__name__, 'Message': str(self)}
+        body = {'Code': type(self).__name__, 'Message': str(self)}
         headers: HeadersType = {'WWW-Authenticate': self.challenge()}
         return Response(body, status_code=self.STATUS_CODE, headers=headers)
 
