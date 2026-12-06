@@ -36,6 +36,19 @@ challenge, the new 403 classes would derive from `ForbiddenError`, not from
 `BearerChallengeError`. Not filed.
 
 
+## Two 403s are undocumented
+
+Inferred from the code, not tested. Two 403s that the service raises aren't
+documented in its OpenAPI spec. One is raised when the repository's DRS server
+requires requester pays for a file's download
+(`src/azul/service/repository_controller.py:358`), the other when a filter names
+a source that the user can't access (`src/azul/filters.py:630`). Both are raised
+as a plain `ForbiddenError`. Which endpoints reach the second hasn't been
+traced. With "A documented 401 or 403 case can be a string" fixed, each would
+need an exception class of its own, and a description in the 403 response of
+each endpoint that reaches it. Older than this branch. Not filed.
+
+
 ## The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
