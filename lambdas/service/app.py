@@ -295,6 +295,9 @@ class ServiceApp(HealthApp):
                 else:
                     raise UnauthorizedError('Unsupported authorization scheme')
 
+    def _default_challenge(self) -> str | None:
+        return 'Bearer'
+
 
 app = ServiceApp()
 configure_app_logging(app, log)

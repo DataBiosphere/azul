@@ -1,5 +1,6 @@
 from abc import (
     ABCMeta,
+    abstractmethod,
 )
 from collections.abc import (
     Iterable,
@@ -136,54 +137,102 @@ class ServiceUnavailableError(ChaliceViewError):
     STATUS_CODE = 503
 
 
-class InvalidBearerTokenError(UnauthorizedError, ChaliceUnhandledError):
+class BearerChallengeError(ChaliceUnhandledError, metaclass=ABCMeta):
     """
-    A request carried a bearer token that this application rejects. The response
-    explains why in the `WWW-Authenticate` header (RFC 6750, section 3), with
-    the error code `invalid_token`, naming the underlying exception and quoting
-    its message.
+    A request failed to authenticate with a bearer token. The response carries
+    a challenge for the `Bearer` scheme in the `WWW-Authenticate` header, as
+    specified by RFC 6750, section 3. Subclasses must also derive from the
+    ChaliceViewError subclass for the status of the response.
 
     Chalice renders a ChaliceViewError raised by a view function without any
     headers. A ChaliceUnhandledError, on the other hand, propagates from the
     view function, so that a middleware can render it, including the header.
     """
 
-    def __init__(self, msg: str, *, cause: Exception):
+    #: Provided by the ChaliceViewError subclass
+    #:
+    STATUS_CODE: int
+
+    @property
+    @abstractmethod
+    def error(self) -> str | None:
+        """
+        The error code from RFC 6750, section 3.1, or None if the request
+        lacked any authentication information, in which case the challenge
+        carries no attributes
+        """
+        raise NotImplementedError
+
+    def __init__(self, msg: str, *, cause: Exception | None = None):
         super().__init__(msg)
-        self.error = 'invalid_token'
-        name, message = type(cause).__name__, str(cause)
-        self.error_description = name if message == '' else f'{name}: {message}'
+        self.cause = cause
 
     #: The OpenAPI specification of the header, for the `headers` property of
-    #: a 401 response that can be caused by this exception
+    #: a response that can be caused by this exception
     #:
     headers_spec: ClassVar[JSON] = {
         'WWW-Authenticate': responses.header(str, description='''
-            Present if this application or the authorization server rejected
-            the bearer token in the `Authorization` header. The value is a
-            challenge as specified by [RFC 6750, section 3][1]. Its `error`
-            attribute is `invalid_token`, and its `error_description`
-            attribute names the reason for the rejection and explains it,
-            for example:
+            A challenge as specified by [RFC 6750, section 3][1]. If the
+            request carried a bearer token, and this application or the
+            authorization server rejected it, the `error` attribute of the
+            challenge is `invalid_token`, and its `error_description`
+            attribute explains why, for example:
 
-            `error_description="RejectedAccessTokenError: OAuth 2.0 client does not match"`
+            `Bearer error="invalid_token", error_description="ExpiredPersonalAccessTokenError"`
+
+            If the request didn't carry a bearer token, the challenge has no
+            attributes: `Bearer`.
 
             [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
         ''')
     }
 
+    @property
+    def error_description(self) -> str:
+        if self.cause is None:
+            return str(self)
+        else:
+            name, message = type(self.cause).__name__, str(self.cause)
+            return name if message == '' else f'{name}: {message}'
+
+    def challenge(self) -> str:
+        if self.error is None:
+            return 'Bearer'
+        else:
+            attributes = {
+                'error': self.error,
+                'error_description': self.error_description
+            }
+            return 'Bearer ' + ', '.join(
+                name + '=' + double_quote(rfc6749_nqschar(value))
+                for name, value in attributes.items()
+            )
+
     def to_response(self) -> Response:
-        attributes = {
-            'error': self.error,
-            'error_description': self.error_description
-        }
-        challenge = ', '.join(
-            name + '=' + double_quote(rfc6749_nqschar(value))
-            for name, value in attributes.items()
+        # The name of the Chalice exception class, as Chalice would render it
+        code = next(
+            cls for cls in type(self).__mro__
+            if cls.__module__ == ChaliceViewError.__module__
         )
-        body = {'Code': UnauthorizedError.__name__, 'Message': str(self)}
-        headers: HeadersType = {'WWW-Authenticate': f'Bearer {challenge}'}
+        body = {'Code': code.__name__, 'Message': str(self)}
+        headers: HeadersType = {'WWW-Authenticate': self.challenge()}
         return Response(body, status_code=self.STATUS_CODE, headers=headers)
+
+
+class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
+    """
+    The request lacked a bearer token, or authenticated with a scheme other
+    than `Bearer`.
+    """
+    error = None
+
+
+class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
+    """
+    This application or the authorization server rejected the bearer token in
+    the request.
+    """
+    error = 'invalid_token'
 
 
 class LambdaMetric(Enum):
@@ -224,11 +273,14 @@ class AzulChaliceApp(Chalice):
         self.register_middleware(self._standard_headers_middleware, 'http')
         self.register_middleware(self._retry_after, 'http')
         self.register_middleware(self._api_gateway_context_middleware, 'http')
-        self.register_middleware(self._authentication_middleware, 'http')
         # Chalice nests the middleware in the order of registration. Registered
-        # last, this one is the innermost, so that all others see the response
-        # it renders instead of the exception.
-        self.register_middleware(self._invalid_bearer_token_middleware, 'http')
+        # before the authentication middleware, this one sees the responses
+        # that the latter renders.
+        self.register_middleware(self._default_challenge_middleware, 'http')
+        self.register_middleware(self._authentication_middleware, 'http')
+        # Registered last, this one is the innermost, so that all others see
+        # the response it renders instead of the exception.
+        self.register_middleware(self._bearer_challenge_middleware, 'http')
 
     def _add_contact_to_spec(self, spec: JSON) -> MutableJSON:
         spec = copy_json(spec)
@@ -286,11 +338,35 @@ class AzulChaliceApp(Chalice):
         self._log_response(response)
         return response
 
-    def _invalid_bearer_token_middleware(self, event, get_response):
+    def _bearer_challenge_middleware(self, event, get_response):
         try:
             return get_response(event)
-        except InvalidBearerTokenError as e:
+        except BearerChallengeError as e:
             return e.to_response()
+
+    def _default_challenge_middleware(self, event, get_response):
+        """
+        Add the default challenge to a 401 response that lacks one, since RFC
+        9110, section 15.5.2 requires every 401 response to carry one.
+        """
+        response = get_response(event)
+        if response.status_code == 401:
+            challenge = self._default_challenge()
+            if challenge is not None:
+                headers = response.headers
+                if 'WWW-Authenticate' not in headers:
+                    # The body identifies the code that raised the error
+                    log.warning('Adding default challenge %r to 401 response with body %r',
+                                challenge, response.body)
+                    headers['WWW-Authenticate'] = challenge
+        return response
+
+    def _default_challenge(self) -> str | None:
+        """
+        The challenge for the `WWW-Authenticate` header of a 401 response that
+        lacks one, or None to leave such a response unchanged.
+        """
+        return None
 
     def _authentication_middleware(self, event, get_response):
         try:
@@ -1169,8 +1245,9 @@ class Controller:
                 isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication)
                 and not self.accepts_personal_access_token
             ):
-                raise UnauthorizedError('This endpoint does not support a '
-                                        'personal access token (APAT)')
+                raise InvalidBearerTokenError(
+                    'This endpoint does not support a personal access token (APAT)'
+                )
         return authentication
 
     def _query_params(self, request: Request) -> MultiDict:

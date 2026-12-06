@@ -46,6 +46,9 @@ from azul.auth import (
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
 )
+from azul.chalice import (
+    InvalidBearerTokenError,
+)
 from azul.deployment import (
     aws,
 )
@@ -83,6 +86,9 @@ from azul.plugins import (
 )
 from azul.service.index_service import (
     IndexService,
+)
+from azul.service.user_controller import (
+    UserController,
 )
 import azul.service.user_service
 from azul.service.user_service import (
@@ -1131,7 +1137,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 try:
                     with context():
                         raise cls()
-                except UnauthorizedError:
+                except UnauthorizedError as e:
+                    self.assertIsInstance(e, InvalidBearerTokenError)
                     unauthorized.add(cls)
                 except Exception:
                     pass
@@ -1147,6 +1154,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 with patch.object(UserService, method, side_effect=cls()):
                     response = self._request('GET', '/repository/sources', token)
                 if response.status == 401:
+                    challenge = response.headers['WWW-Authenticate']
+                    self.assertTrue(challenge.startswith('Bearer error="invalid_token", '))
                     unauthorized.add(cls)
         cases = controller._unauthorized_cases
         for cls in unauthorized:
@@ -1677,6 +1686,15 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_reauthorize_unauthenticated(self):
         response = self._reauthorize()
         self.assertEqual(401, response.status)
+        self.assertEqual('Bearer', response.headers['WWW-Authenticate'])
+
+    def test_default_challenge(self):
+        # A 401 raised without a challenge gets the default one
+        error = UnauthorizedError('No challenge')
+        with patch.object(UserController, '_get_user', side_effect=error):
+            response = self._get_user(self._mock_access_token)
+        self.assertEqual(401, response.status)
+        self.assertEqual('Bearer', response.headers['WWW-Authenticate'])
 
     def test_unusable_authorization_header(self):
         url = str(self.base_url.set(path='/user/token'))

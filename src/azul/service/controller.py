@@ -7,7 +7,6 @@ from typing import (
 from chalice.app import (
     BadRequestError as BRE,
     NotFoundError,
-    UnauthorizedError,
 )
 from furl import (
     furl,
@@ -23,6 +22,7 @@ from azul.auth import (
     UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.chalice import (
+    BearerChallengeError,
     InvalidBearerTokenError,
 )
 from azul.filters import (
@@ -73,8 +73,8 @@ from azul.service.user_service import (
 
 class HasUnauthorizedResponses:
     """
-    The documentation of the cases in which an endpoint responds with a 401.
-    Each endpoint lists the ones that apply to it.
+    A controller mixin for documenting the various causes of a 401 response from
+    an endpoint.
     """
 
     _missing_token = 'No OAuth 2.0 access token was provided in the `Authorization` header.'
@@ -179,7 +179,7 @@ class HasUnauthorizedResponses:
             paragraphs.append(note)
         return {
             'description': '\n\n'.join(paragraphs),
-            'headers': InvalidBearerTokenError.headers_spec
+            'headers': BearerChallengeError.headers_spec
         }
 
 
@@ -293,11 +293,13 @@ class ServiceController(SourceController, HasUnauthorizedResponses):
         if isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication):
             try:
                 authentication = self._user_service.exchange_token(authentication)
-            except SuspendedPersonalAccessTokenError:
-                raise UnauthorizedError('The user authorized this application too long ago. '
-                                        'They must authorize it again.')
-            except InvalidPersonalAccessTokenError:
-                raise UnauthorizedError('Invalid personal access token')
+            except SuspendedPersonalAccessTokenError as e:
+                raise InvalidBearerTokenError(
+                    'The user authorized this application too long ago. They must authorize it again.',
+                    cause=e
+                )
+            except InvalidPersonalAccessTokenError as e:
+                raise InvalidBearerTokenError('Invalid personal access token', cause=e)
         elif isinstance(authentication, UnverifiedAccessTokenAuthentication):
             try:
                 authentication = self._user_service.verify_access_token(authentication)

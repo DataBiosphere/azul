@@ -18,7 +18,6 @@ from chalice.app import (
     BadRequestError,
     ForbiddenError,
     NotFoundError,
-    UnauthorizedError,
 )
 from furl import (
     furl,
@@ -30,6 +29,9 @@ from azul import (
 from azul.auth import (
     AccessTokenAuthentication,
     Authentication,
+)
+from azul.chalice import (
+    MissingBearerTokenError,
 )
 from azul.deployment import (
     aws,
@@ -548,7 +550,7 @@ class IndexController(QueryController):
             if name is None:
                 raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer registered access')
             elif authentication is None:
-                raise UnauthorizedError('Registered access requires authentication')
+                raise MissingBearerTokenError('Registered access requires authentication')
             elif identities is not None and authentication.identity() not in identities:
                 raise ForbiddenError('This instance does not offer registered access to the requesting user')
             else:

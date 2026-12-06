@@ -29,6 +29,7 @@ from azul.auth import (
     Authentication,
 )
 from azul.chalice import (
+    InvalidBearerTokenError,
     TemporaryRedirectError,
 )
 from azul.drs import (
@@ -346,7 +347,7 @@ class RepositoryController(ServiceController):
             except DRSStatusException as e:
                 msg, status, data = e.args
                 if status == UnauthorizedError.STATUS_CODE:
-                    raise UnauthorizedError(msg)
+                    raise InvalidBearerTokenError(msg)
                 else:
                     raise
             except DRSRequesterPaysRequired as e:

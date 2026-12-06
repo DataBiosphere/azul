@@ -16,7 +16,6 @@ from chalice.app import (
     BadRequestError,
     ForbiddenError,
     Response,
-    UnauthorizedError,
 )
 import chevron
 
@@ -27,6 +26,7 @@ from azul.auth import (
 from azul.chalice import (
     Controller,
     InvalidBearerTokenError,
+    MissingBearerTokenError,
 )
 from azul.csp import (
     CSP,
@@ -726,7 +726,7 @@ class UserController(Controller, HasUnauthorizedResponses):
         elif isinstance(auth, UnverifiedAccessTokenAuthentication):
             return auth
         else:
-            raise UnauthorizedError('Valid access token required')
+            raise MissingBearerTokenError('Valid access token required')
 
     @contextmanager
     def _rejecting_unusable_token(self) -> Iterator[None]:
@@ -743,8 +743,8 @@ class UserController(Controller, HasUnauthorizedResponses):
         except ServiceAccountException:
             raise ForbiddenError('This endpoint does not accept the access '
                                  'token of a service account')
-        except UnknownUserException:
-            raise UnauthorizedError('Valid access token required')
+        except UnknownUserException as e:
+            raise InvalidBearerTokenError('Valid access token required', cause=e)
 
     @contextmanager
     def _rejecting_unusable_session(self) -> Iterator[None]:
@@ -754,14 +754,19 @@ class UserController(Controller, HasUnauthorizedResponses):
         """
         try:
             yield
-        except ReauthorizationLimitError:
-            raise UnauthorizedError('The user authorized this application too long ago. '
-                                    'They must authorize it again.')
-        except UnknownSessionError:
-            raise UnauthorizedError('The access token cannot be exchanged. '
-                                    'The user must authorize this application again.')
-        except InvalidRefreshTokenError:
-            raise UnauthorizedError(
+        except ReauthorizationLimitError as e:
+            raise InvalidBearerTokenError(
+                'The user authorized this application too long ago. They must authorize it again.',
+                cause=e
+            )
+        except UnknownSessionError as e:
+            raise InvalidBearerTokenError(
+                'The access token cannot be exchanged. The user must authorize this application again.',
+                cause=e
+            )
+        except InvalidRefreshTokenError as e:
+            raise InvalidBearerTokenError(
                 "The user's authorization of this application was revoked or has expired. "
-                'They must authorize it again.'
+                'They must authorize it again.',
+                cause=e
             )
