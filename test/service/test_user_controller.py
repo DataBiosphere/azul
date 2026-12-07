@@ -51,7 +51,9 @@ from azul.auth import (
 )
 import azul.chalice
 from azul.chalice import (
+    InvalidBearerAccessTokenError,
     InvalidBearerTokenError,
+    UnusableBearerAccessTokenError,
 )
 from azul.deployment import (
     aws,
@@ -1123,6 +1125,12 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         for response in responses:
             self.assertEqual(403, response.status)
             self.assertEqual(expected_body, json.loads(response.data))
+
+    def test_interior_case_class(self):
+        cause = InvalidAccessTokenError()
+        with self.assertRaises(AssertionError):
+            UnusableBearerAccessTokenError(cause=cause)
+        InvalidBearerAccessTokenError(cause=cause)
 
     def test_unauthorized_cases(self):
         """

@@ -144,6 +144,13 @@ class DocumentedError(ChaliceError):
     An error response documented in the OpenAPI specification.
     """
 
+    def __new__(cls, *args, **kwargs):
+        # Only the leaves in the class hierarchy should be instantiated,
+        # ensuring that we have distinct class for every error case
+        assert not cls.__subclasses__(), R(
+            'Class has subclasses and cannot be instantiated', cls)
+        return super().__new__(cls, *args, **kwargs)
+
     @classmethod
     def spec_description(cls, controller: Controller) -> str:
         """
@@ -460,8 +467,8 @@ class UnacceptedPersonalAccessTokenError(ForbiddenError, DocumentedError):
 
 class UnacceptedServiceAccountTokenError(ForbiddenError, DocumentedError):
     """
-    A service account access token was provided, but the endpoint does not accept
-        those.
+    A service account access token was provided, but the endpoint does not
+    accept those.
     """
 
     def __init__(self):
@@ -471,7 +478,7 @@ class UnacceptedServiceAccountTokenError(ForbiddenError, DocumentedError):
 class RepositoryRefusedAccessError(ForbiddenError, DocumentedError):
     """
     The repository refused the user access, for example because the user
-    isn't registered with Terra.
+    has not registered with Terra.
     """
 
     def __init__(self):

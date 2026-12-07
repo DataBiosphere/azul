@@ -1128,7 +1128,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -3032,7 +3032,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n, with filters provided in the request body.\n",
@@ -4937,7 +4937,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n.\n",
@@ -6820,7 +6820,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     },
                     "404": {
                         "description": "\nNo entity of the given type has the given UUID, in the\ngiven catalog and among the sources the request is\nauthorized to access.\n"
@@ -6901,7 +6901,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8626,7 +8626,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "summary": "Statistics on the data present across all entities.",
@@ -10329,7 +10329,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "tags": [
@@ -12138,7 +12138,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "tags": [
@@ -13931,7 +13931,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "tags": [
@@ -14049,7 +14049,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "tags": [
@@ -14177,7 +14177,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user isn't registered with Terra."
+                        "description": "The repository refused the user access, for example because the user has not registered with Terra."
                     }
                 },
                 "summary": "List available data sources",
