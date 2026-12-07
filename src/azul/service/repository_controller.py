@@ -29,6 +29,8 @@ from azul.auth import (
     Authentication,
 )
 from azul.chalice import (
+    DocumentedError,
+    RepositoryRefusedAccessError,
     RepositoryRejectedBearerTokenError,
     TemporaryRedirectError,
 )
@@ -75,6 +77,17 @@ from azul.service.index_service import (
 )
 
 log = logging.getLogger(__name__)
+
+
+class RequesterPaysRequiredError(ForbiddenError, DocumentedError):
+    """
+    No mirrored copy of the file is available, so it needs to be downloaded
+    from the repository, but the repository requires the requester to pay for
+    the download of the file, which Azul can't currently facilitate.
+    """
+
+    def __init__(self, msg: str):
+        super().__init__(msg)
 
 
 class RepositoryController(ServiceController):
@@ -132,6 +145,17 @@ class RepositoryController(ServiceController):
             RepositoryRejectedBearerTokenError
         )
 
+    @property
+    def _repository_sources_forbidden_response(self) -> JSON:
+        return self._forbidden_response(RepositoryRefusedAccessError)
+
+    @property
+    def _repository_files_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            RepositoryRefusedAccessError,
+            RequesterPaysRequiredError
+        )
+
     def handlers(self) -> dict[str, Any]:
         @self.app.route(
             path=self._file_path(fetch=False, file_uuid='{file_uuid}'),
@@ -171,7 +195,7 @@ class RepositoryController(ServiceController):
                         }
                     },
                     '401': self._repository_unauthorized_response,
-                    '403': self._repository_forbidden_response
+                    '403': self._repository_files_forbidden_response
                 }
             }
         )
@@ -211,7 +235,7 @@ class RepositoryController(ServiceController):
                         )
                     },
                     '401': self._repository_unauthorized_response,
-                    '403': self._repository_forbidden_response
+                    '403': self._repository_files_forbidden_response
                 }
             }
         )
@@ -243,7 +267,7 @@ class RepositoryController(ServiceController):
                         )
                     },
                     '401': self._repository_unauthorized_response,
-                    '403': self._repository_forbidden_response
+                    '403': self._repository_sources_forbidden_response
                 }
             }
         )
@@ -355,7 +379,7 @@ class RepositoryController(ServiceController):
                     raise
             except DRSRequesterPaysRequired as e:
                 msg, status, data = e.args
-                raise ForbiddenError(msg)
+                raise RequesterPaysRequiredError(msg)
 
         if location is not None:
             log_data = {

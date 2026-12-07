@@ -732,6 +732,21 @@ class TestManifests(DCP1ManifestTestCase):
         response = requests.put(str(url))
         self.assertEqual(400, response.status_code, response.content)
 
+    def test_manifest_inaccessible_source_filter(self):
+        inaccessible_source = 'cafebabe-5b46-40e9-81c5-aaa7ebadf00d'
+        filters = {'sourceId': {'is': [inaccessible_source]}}
+        for fetch in False, True:
+            with self.subTest(fetch=fetch):
+                path = '/fetch/manifest/files' if fetch else '/manifest/files'
+                url = self.base_url.set(path=path,
+                                        args=dict(catalog=self.catalog,
+                                                  format='compact',
+                                                  filters=json.dumps(filters)))
+                response = requests.put(str(url))
+                self.assertEqual(403, response.status_code, response.content)
+                self.assertEqual('InaccessibleSourceFilterError',
+                                 response.json()['Code'])
+
     @patch_config('enable_bundle_notifications', True)
     def test_content_disposition_header_with_notifications_enabled(self) -> None:
         self._test_content_disposition_header()

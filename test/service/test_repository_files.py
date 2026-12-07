@@ -36,6 +36,7 @@ from azul.drs import (
     Access,
     AccessMethod,
     DRSObject,
+    DRSRequesterPaysRequired,
 )
 from azul.http import (
     http_client,
@@ -176,6 +177,29 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                         else:
                             response = dict(response.headers)
                             self.assertUrlEqual(pre_signed_gs, response['Location'])
+
+        with self.subTest('requester pays'):
+            drs_url = furl(scheme='https',
+                           host=self._drs_domain_name,
+                           path=['ga4gh', 'drs', 'v1', 'objects', drs_path_id])
+            drs_response = Mock(status=400,
+                                data=b'Bucket requires an x-user-project header')
+            error = DRSRequesterPaysRequired(drs_url, drs_response)
+            for fetch in True, False:
+                with self.subTest(fetch=fetch):
+                    azul_url = self.base_url.set(path=['repository', 'files', file_uuid],
+                                                 args=dict(catalog=self.catalog,
+                                                           version=file_version))
+                    if fetch:
+                        azul_url.path.segments.insert(0, 'fetch')
+                    with patch.object(IndexService, 'get_data_file', return_value=file):
+                        with patch.object(DRSObject, 'get', side_effect=error):
+                            response = client.request('GET', str(azul_url), redirect=False)
+                    self.assertEqual(403, response.status)
+                    self.assertEqual({
+                        'Code': 'RequesterPaysRequiredError',
+                        'Message': f'DRS server requires requester-pays for {drs_url}'
+                    }, json.loads(response.data))
 
         file = attr.evolve(file, drs_uri=None)
         with self.subTest('phantom'):

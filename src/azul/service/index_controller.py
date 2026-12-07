@@ -42,6 +42,7 @@ from azul.deployment import (
 )
 from azul.filters import (
     Filters,
+    InaccessibleSourceFilterError,
 )
 from azul.indexer.document import (
     EntityType,
@@ -243,12 +244,21 @@ class IndexController(QueryController):
         )
 
     @property
+    def _search_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            *self._token_forbidden_cases,
+            RepositoryRefusedAccessError,
+            InaccessibleSourceFilterError
+        )
+
+    @property
     def _summary_forbidden_response(self) -> JSON:
         return self._forbidden_response(
             *self._token_forbidden_cases,
             ExcludedIdentityError,
             UnacceptedContractError,
-            RepositoryRefusedAccessError
+            RepositoryRefusedAccessError,
+            InaccessibleSourceFilterError
         )
 
     def _search_entities_spec(self, *, post: bool):
@@ -296,7 +306,7 @@ class IndexController(QueryController):
                     )
                 },
                 '401': self._index_unauthorized_response,
-                '403': self._index_forbidden_response
+                '403': self._search_forbidden_response
             }
         }
 
@@ -372,7 +382,7 @@ class IndexController(QueryController):
                 '403': (
                     self._summary_forbidden_response
                     if for_summary else
-                    self._index_forbidden_response
+                    self._search_forbidden_response
                 )
             }
         }

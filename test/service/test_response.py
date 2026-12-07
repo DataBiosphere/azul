@@ -2133,6 +2133,30 @@ class TestIndexResponse(IndexResponseTestCase):
             for entity_type, is_filtered in filtered_entity_types.items():
                 _test(entity_type, expect_empty=is_filtered, expect_accessible=False)
 
+    def test_inaccessible_source_filter(self):
+        inaccessible_source = 'cafebabe-5b46-40e9-81c5-aaa7ebadf00d'
+        filters = {'sourceId': {'is': [self.source.ref.id, inaccessible_source]}}
+        message = ('Cannot filter by inaccessible sources', {inaccessible_source})
+        for path, forbidden in [
+            ('/index/files', True),
+            ('/index/summary', True),
+            # Access isn't enforced for the root entity type
+            ('/index/projects', False)
+        ]:
+            with self.subTest(path=path):
+                url = self.base_url.set(path=path)
+                response = self._http_client.request('GET',
+                                                     str(url),
+                                                     fields=self._params(filters))
+                if forbidden:
+                    self.assertEqual(403, response.status)
+                    self.assertEqual({
+                        'Code': 'InaccessibleSourceFilterError',
+                        'Message': str(message)
+                    }, response.json())
+                else:
+                    self.assertEqual(200, response.status)
+
     def test_filter_by_nested_field(self):
         def request_projects(values):
             params = self._params(filters={

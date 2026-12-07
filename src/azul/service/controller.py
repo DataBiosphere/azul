@@ -33,7 +33,6 @@ from azul.chalice import (
     InvalidBearerAccessTokenError,
     OrphanedBearerPersonalAccessTokenError,
     RejectedBearerAccessTokenError,
-    RepositoryRefusedAccessError,
     RevokedBearerPersonalAccessTokenError,
     SuspendedBearerPersonalAccessTokenError,
     UnacceptedPersonalAccessTokenError,
@@ -145,10 +144,6 @@ class ForbiddenResponseController(ErrorResponseController):
     A controller mixin for documenting the various causes of a 403 response from
     an endpoint.
     """
-
-    @property
-    def _repository_forbidden_response(self) -> JSON:
-        return self._forbidden_response(RepositoryRefusedAccessError)
 
     def _forbidden_response(self, *cases: type[DocumentedError]) -> JSON:
         """

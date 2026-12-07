@@ -26,6 +26,9 @@ from more_itertools import (
     only,
 )
 
+from azul.chalice import (
+    DocumentedError,
+)
 from azul.lib import (
     R,
 )
@@ -555,6 +558,17 @@ def normalize_filters(filters: FiltersJSON) -> FiltersJSON:
     return filters_
 
 
+class InaccessibleSourceFilterError(ForbiddenError, DocumentedError):
+    """
+    The filters name a source that the user is not authorized to access, and
+    the entity type is not one of those exempted from access enforcement, like
+    `projects` or `datasets`.
+    """
+
+    def __init__(self, sources: set[str]):
+        super().__init__('Cannot filter by inaccessible sources', sources)
+
+
 @attr.s(auto_attribs=True, kw_only=True, frozen=True)
 class Filters:
     explicit: FiltersJSON
@@ -627,8 +641,7 @@ class Filters:
             else:
                 forbidden_sources = explicit_sources - self.source_ids
                 if forbidden_sources:
-                    raise ForbiddenError('Cannot filter by inaccessible sources',
-                                         forbidden_sources)
+                    raise InaccessibleSourceFilterError(forbidden_sources)
                 else:
                     sources = explicit_sources if True in accessible else []
         else:

@@ -37,6 +37,7 @@ from azul.chalice import (
 )
 from azul.filters import (
     Filters,
+    InaccessibleSourceFilterError,
 )
 from azul.lib import (
     cached_property,
@@ -199,7 +200,11 @@ class ManifestController(QueryController):
             ),
             '403': self._forbidden_response(
                 *self._token_forbidden_cases,
-                *iif(initiate, [RepositoryRefusedAccessError])
+                # Only the initiating request applies the filters
+                *iif(initiate, [
+                    RepositoryRefusedAccessError,
+                    InaccessibleSourceFilterError
+                ])
             )
         }
         return self.app.route(
