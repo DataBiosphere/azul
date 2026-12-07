@@ -125,12 +125,6 @@ therefore revives APATs an attacker minted, up to the APATs' 30-day expiration
 not revisited.
 
 
-## Commit history
-
-The commits of each set, session tracking and revocation, need to be numbered
-so that each set becomes a split commit, `[a 1/N]` through `[a N/N]`.
-
-
 ## `/user/authorize` fails with a 500 without a refresh token
 
 `authorize` reads `response['refresh_token']` unconditionally
