@@ -42,9 +42,6 @@ from uuid import (
 )
 
 import attrs
-from chalice import (
-    ForbiddenError,
-)
 import fastavro
 from furl import (
     furl,
@@ -65,6 +62,7 @@ from azul import (
 from azul.filters import (
     Filters,
     FiltersJSON,
+    InaccessibleSourceError,
 )
 from azul.http import (
     parse_header,
@@ -1907,7 +1905,7 @@ class TestVerbatimJSONLManifestPartitioningBySource(DCP1ManifestTestCase):
     def test_inaccessible_source(self):
         accessible_source = list(self.sources_by_bundle_uuid.values())[0].id
         inaccessible_source = 'cafebabe-5b46-40e9-81c5-aaa7ebadf00d'
-        with self.assertRaises(ForbiddenError) as e:
+        with self.assertRaises(InaccessibleSourceError) as e:
             filters = {'sourceId': {'is': [accessible_source, inaccessible_source]}}
             self._get_manifest(ManifestFormat.verbatim_jsonl, filters)
         expected_args = (

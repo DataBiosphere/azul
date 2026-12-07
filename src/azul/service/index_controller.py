@@ -42,7 +42,7 @@ from azul.deployment import (
 )
 from azul.filters import (
     Filters,
-    InaccessibleSourceFilterError,
+    InaccessibleSourceError,
 )
 from azul.indexer.document import (
     EntityType,
@@ -94,6 +94,7 @@ from azul.service.index_service import (
     SummaryResponseStage,
 )
 from azul.service.query_controller import (
+    InaccessibleSourceFilterError,
     QueryController,
 )
 from azul.service.query_service import (
@@ -572,6 +573,8 @@ class IndexController(QueryController):
                                             pagination=pagination)
         except BadArgumentException as e:
             raise BadRequestError(e)
+        except InaccessibleSourceError as e:
+            raise InaccessibleSourceFilterError(e)
         return response
 
     def summary(self):
@@ -594,6 +597,8 @@ class IndexController(QueryController):
                                              registered_access=registered_access)
         except BadArgumentException as e:
             raise BadRequestError(e)
+        except InaccessibleSourceError as e:
+            raise InaccessibleSourceFilterError(e)
         return '' if request.method == 'HEAD' else response
 
     def _parse_flag(self, value: str) -> bool:

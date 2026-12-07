@@ -37,9 +37,6 @@ from typing import (
 import uuid
 
 import attrs
-from chalice.app import (
-    SQSRecord,
-)
 import more_itertools
 from more_itertools import (
     chunked,
@@ -82,6 +79,9 @@ from azul.modules import (
 log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
+    from chalice.app import (
+        SQSRecord,
+    )
     from mypy_boto3_sqs.literals import (
         QueueAttributeNameType,
     )

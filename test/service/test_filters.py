@@ -5,10 +5,6 @@ from unittest.mock import (
     MagicMock,
 )
 
-from chalice import (
-    ForbiddenError,
-)
-
 from azul.field_type import (
     pass_thru_str,
 )
@@ -16,6 +12,7 @@ from azul.filters import (
     FilterJSON,
     Filters,
     FiltersJSON,
+    InaccessibleSourceError,
 )
 from azul.plugins import (
     SpecialField,
@@ -110,7 +107,7 @@ class TestFilterReification(AzulUnitTestCase):
             [self.inaccessible_source],
             [self.accessible_source, self.inaccessible_source]
         ]:
-            with self.assertRaises(ForbiddenError):
+            with self.assertRaises(InaccessibleSourceError):
                 self._get_filters(enforce_access=True,
                                   explicit_sources=sources)
 
@@ -155,7 +152,7 @@ class TestFilterReification(AzulUnitTestCase):
 
     def test_explicit_access_with_explicit_protected_source(self):
         for explicit_access in [[], [True], [False], [True, False]]:
-            with self.assertRaises(ForbiddenError):
+            with self.assertRaises(InaccessibleSourceError):
                 self._get_filters(enforce_access=True,
                                   explicit_sources=[self.inaccessible_source],
                                   explicit_access=explicit_access)

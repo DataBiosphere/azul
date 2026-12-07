@@ -18,17 +18,11 @@ from typing import (
 )
 
 import attr
-from chalice.app import (
-    ForbiddenError,
-)
 from more_itertools import (
     one,
     only,
 )
 
-from azul.chalice import (
-    DocumentedError,
-)
 from azul.lib import (
     R,
 )
@@ -558,11 +552,9 @@ def normalize_filters(filters: FiltersJSON) -> FiltersJSON:
     return filters_
 
 
-class InaccessibleSourceFilterError(ForbiddenError, DocumentedError):
+class InaccessibleSourceError(Exception):
     """
-    The filters name a source that the user is not authorized to access, and
-    the entity type is not one of those exempted from access enforcement, like
-    `projects` or `datasets`.
+    The explicit filters name sources that are not accessible to the user.
     """
 
     def __init__(self, sources: set[str]):
@@ -641,7 +633,7 @@ class Filters:
             else:
                 forbidden_sources = explicit_sources - self.source_ids
                 if forbidden_sources:
-                    raise InaccessibleSourceFilterError(forbidden_sources)
+                    raise InaccessibleSourceError(forbidden_sources)
                 else:
                     sources = explicit_sources if True in accessible else []
         else:

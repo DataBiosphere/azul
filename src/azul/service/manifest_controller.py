@@ -37,7 +37,7 @@ from azul.chalice import (
 )
 from azul.filters import (
     Filters,
-    InaccessibleSourceFilterError,
+    InaccessibleSourceError,
 )
 from azul.lib import (
     cached_property,
@@ -93,6 +93,7 @@ from azul.service.manifest_service import (
     SignedManifestKey,
 )
 from azul.service.query_controller import (
+    InaccessibleSourceFilterError,
     QueryController,
 )
 from azul.service.user_service import (
@@ -530,6 +531,8 @@ class ManifestController(QueryController):
                                                                  catalog=catalog,
                                                                  filters=filters,
                                                                  base_url=self.app.base_url)
+                except InaccessibleSourceError as e:
+                    raise InaccessibleSourceFilterError(e)
                 except CachedManifestNotFound as e:
                     # A cache miss, but the exception tells us the cache key
                     manifest, manifest_key = None, e.manifest_key
