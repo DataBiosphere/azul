@@ -4,51 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## A documented 401 or 403 case can be a string
-
-The controller mixins that document the causes of a 401 and a 403
-(`HasUnauthorizedResponses` and `HasForbiddenResponses`,
-`src/azul/service/controller.py`) accept a case either as a string or as an
-exception class, which `_unauthorized_cases` maps to a description. For
-consistency, every case should have an exception class of its own, even one
-raised at a single site, and the string cases should go, both the attributes
-like `_missing_token` and `_repository_forbidden`, and the strings written
-inline. A case's class would be the most specific exception that occurs only in
-that case: the exception the controller translates, if any, or else the one it
-raises. Existing classes cover the unexpected token syntax
-(`UnexpectedBearerTokenSyntaxError`), the repository's rejection of the token
-(`RepositoryRejectedBearerTokenError`), the repository's refusal of access
-(`RepositoryForbiddenError`) and the token of a service account
-(`ServiceAccountException`). New ones are needed for the unsupported scheme
-(`lambdas/service/app.py:297`), raised as a `MissingBearerTokenError`, the
-unaccepted APAT, raised as a `ForbiddenError` at two sites
-(`src/azul/chalice.py:1314` and `src/azul/service/user_controller.py:731`),
-which could share one class, the unaccepted contract
-(`src/azul/service/index_controller.py:585`) and the registered access limited
-to identities that exclude the user
-(`src/azul/service/index_controller.py:574`). Whether the missing token for
-registered access (`src/azul/service/index_controller.py:572`) is a case of its
-own, or the same as `_missing_token`, is undecided. The 403 for the excluded
-identity isn't documented at all, and neither are the 403s for requester pays
-(`src/azul/service/repository_controller.py:358`) and for filtering by
-inaccessible sources (`src/azul/filters.py:630`). Since a 403 carries no
-challenge, the new 403 classes would derive from `ForbiddenError`, not from
-`BearerChallengeError`. Not filed.
-
-
-## Two 403s are undocumented
-
-Inferred from the code, not tested. Two 403s that the service raises aren't
-documented in its OpenAPI spec. One is raised when the repository's DRS server
-requires requester pays for a file's download
-(`src/azul/service/repository_controller.py:358`), the other when a filter names
-a source that the user can't access (`src/azul/filters.py:630`). Both are raised
-as a plain `ForbiddenError`. Which endpoints reach the second hasn't been
-traced. With "A documented 401 or 403 case can be a string" fixed, each would
-need an exception class of its own, and a description in the 403 response of
-each endpoint that reaches it. Older than this branch. Not filed.
-
-
 ## Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
