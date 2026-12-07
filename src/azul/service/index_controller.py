@@ -31,7 +31,10 @@ from azul.auth import (
     Authentication,
 )
 from azul.chalice import (
+    Controller,
+    DocumentedError,
     MissingBearerTokenError,
+    RepositoryRefusedAccessError,
     RepositoryRejectedBearerTokenError,
 )
 from azul.deployment import (
@@ -71,7 +74,6 @@ from azul.openapi import (
     schema,
 )
 from azul.plugins import (
-    RepositoryForbiddenError,
     Sorting,
 )
 from azul.service import (
@@ -107,28 +109,37 @@ log = logging.getLogger(__name__)
 
 class RegisteredAccessTokenMissingError(MissingBearerTokenError):
     """
-    Registered access was requested without a bearer token.
+    Registered access was requested without an access token.
     """
 
     def __init__(self):
         super().__init__('Registered access requires authentication')
 
 
-class ExcludedIdentityError(ForbiddenError):
+class ExcludedIdentityError(ForbiddenError, DocumentedError):
     """
-    Registered access was requested by a user to whom this instance doesn't
-    offer it.
+    The user is not eligible for registered access.
     """
 
     def __init__(self):
-        super().__init__('This instance does not offer registered access to the requesting user')
+        super().__init__('The user is not eligible for registered access.')
 
 
-class UnacceptedContractError(ForbiddenError):
+class UnacceptedContractError(ForbiddenError, DocumentedError):
     """
     Registered access was requested by a user who has yet to accept the
     current version of the contract for it.
     """
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        # Replace the generic language in the docstring with a link to the
+        # actual contract.
+        assert isinstance(controller, IndexController)
+        url = controller.registered_access_contract_url
+        description = ' '.join(super().spec_description(controller).split())
+        head, tail = description.split('the contract for it')
+        return f'{head}the [corresponding contract]({url}){tail}'
 
     def __init__(self, name: str):
         super().__init__(
@@ -210,30 +221,6 @@ class IndexController(QueryController):
         }
 
     @property
-    def _unauthorized_cases(self) -> Mapping[type[Exception], str]:
-        return {
-            **super()._unauthorized_cases,
-            RegisteredAccessTokenMissingError: '''
-                Registered access was requested without an access token.
-            '''
-        }
-
-    @property
-    def _forbidden_cases(self) -> Mapping[type[Exception], str]:
-        return {
-            **super()._forbidden_cases,
-            ExcludedIdentityError: '''
-                Registered access was requested by a user to whom this instance
-                doesn't offer it.
-            ''',
-            UnacceptedContractError: '''
-                Registered access was requested by a user who has yet to
-                accept the current version of the
-                [corresponding contract][1].
-            '''
-        }
-
-    @property
     def _index_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
             *self._token_unauthorized_cases,
@@ -252,7 +239,7 @@ class IndexController(QueryController):
     def _index_forbidden_response(self) -> JSON:
         return self._forbidden_response(
             *self._token_forbidden_cases,
-            RepositoryForbiddenError
+            RepositoryRefusedAccessError
         )
 
     @property
@@ -261,8 +248,7 @@ class IndexController(QueryController):
             *self._token_forbidden_cases,
             ExcludedIdentityError,
             UnacceptedContractError,
-            RepositoryForbiddenError,
-            note=f'[1]: {self._registered_access_contract_url}'
+            RepositoryRefusedAccessError
         )
 
     def _search_entities_spec(self, *, post: bool):
@@ -415,7 +401,7 @@ class IndexController(QueryController):
                         accepted the current version of the
                         [corresponding contract][1].
 
-                        [1]: {self._registered_access_contract_url}
+                        [1]: {self.registered_access_contract_url}
                     ''')
                 )
             ]
@@ -429,7 +415,7 @@ class IndexController(QueryController):
         }
 
     @property
-    def _registered_access_contract_url(self) -> str:
+    def registered_access_contract_url(self) -> str:
         name = self._metadata_plugin.registered_access_contract
         if name is None:
             return '#operations-tag-Contracts'

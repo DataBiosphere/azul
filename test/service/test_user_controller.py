@@ -1,6 +1,9 @@
 from abc import (
     ABCMeta,
 )
+from collections import (
+    defaultdict,
+)
 from collections.abc import (
     Mapping,
 )
@@ -46,6 +49,7 @@ from azul.auth import (
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
 )
+import azul.chalice
 from azul.chalice import (
     InvalidBearerTokenError,
 )
@@ -758,21 +762,24 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                                                     sub='210987654321098765432',
                                                     exp='9999999999',
                                                     expires_in='3600')
-        cases: list[tuple[str, ContextManager, int]] = [
+        cases: list[tuple[str, ContextManager, int, str | None]] = [
             (
                 'revoked',
                 patch.object(OAuth2Client, 'token_info', side_effect=InvalidAccessTokenError),
-                401
+                401,
+                'InvalidBearerAccessTokenError'
             ),
             (
                 'issued to another client',
                 self._mock_token_info(aud='456-other_client_id.apps.googleusercontent.com'),
-                401
+                401,
+                'RejectedBearerAccessTokenError'
             ),
             (
                 'issued to another user',
                 patch.object(OAuth2Client, 'token_info', return_value=foreign_user_token_info),
-                401
+                401,
+                'RejectedBearerAccessTokenError'
             ),
             (
                 # A failure to reverify the token fails closed. The resulting
@@ -780,10 +787,11 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'unexpected response',
                 patch.object(OAuth2Client, 'token_info',
                              side_effect=AssertionError(R('Unexpected response status', 503))),
-                500
+                500,
+                None
             )
         ]
-        for description, context, status in cases:
+        for description, context, status, code in cases:
             with self.subTest(description):
                 now = self._service._now()
                 with (
@@ -799,7 +807,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         self.assertEqual(status, response.status)
                         if status == 401:
                             expected_body = {
-                                'Code': 'InvalidBearerAccessTokenError',
+                                'Code': code,
                                 'Message': 'Invalid access token'
                             }
                             self.assertEqual(expected_body, json.loads(response.data))
@@ -1110,7 +1118,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             token_info.assert_called_once()
         expected_body = {
             'Code': 'UnacceptedServiceAccountTokenError',
-            'Message': 'Service account access tokens unsupported by this endpoint'
+            'Message': 'Service account access tokens not supported by this endpoint'
         }
         for response in responses:
             self.assertEqual(403, response.status)
@@ -1119,10 +1127,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_unauthorized_cases(self):
         """
         Every exception that an endpoint translates into a 401 should be
-        documented as one of the cases of that response, and every documented
-        case of an exception from the modules examined here should correspond
-        to such an exception. The other cases are exceptions that an endpoint
-        raises directly.
+        translated into an exception whose class represents a documented case
+        of that response, a different one for each translated exception.
         """
         controller = self._app.user_controller  # type: ignore[attr-defined]
         exceptions = {
@@ -1137,7 +1143,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 and cls is not InvalidPersonalAccessTokenError
             )
         }
-        unauthorized = set()
+        translations: dict[type[Exception], set[str]] = defaultdict(set)
         # The endpoints of the user controller
         for cls in exceptions:
             for context in [controller._rejecting_unusable_token,
@@ -1147,7 +1153,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         raise cls()
                 except UnauthorizedError as e:
                     self.assertIsInstance(e, InvalidBearerTokenError)
-                    unauthorized.add(cls)
+                    translations[cls].add(type(e).__name__)
                 except Exception:
                     pass
         # The endpoints of the other controllers, which verify the token in
@@ -1164,12 +1170,15 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 if response.status == 401:
                     challenge = response.headers['WWW-Authenticate']
                     self.assertTrue(challenge.startswith('Bearer error="invalid_token", '))
-                    unauthorized.add(cls)
-        cases = controller._unauthorized_cases
-        for cls in unauthorized:
+                    translations[cls].add(json.loads(response.data)['Code'])
+        for cls, codes in translations.items():
             with self.subTest(exception=cls.__name__):
-                self.assertTrue(any(base in cases for base in cls.__mro__))
-        self.assertLessEqual(cases.keys() & exceptions, unauthorized)
+                self.assertEqual(1, len(codes))
+                code = one(codes)
+                # Classes that merely group cases have subclasses
+                self.assertEqual([], getattr(azul.chalice, code).__subclasses__())
+        codes = [one(codes) for codes in translations.values()]
+        self.assertEqual(len(codes), len(set(codes)))
 
     def test_insufficient_authentication(self):
         # A repository plugin that doesn't support the kind of authentication
@@ -1309,7 +1318,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     token_info.assert_called_once_with(foreign_token)
                 self.assertEqual(401, response.status)
                 expected_body = {
-                    'Code': 'InvalidBearerAccessTokenError',
+                    'Code': 'RejectedBearerAccessTokenError',
                     'Message': 'Invalid access token'
                 }
                 self.assertEqual(expected_body, json.loads(response.data))
@@ -1331,7 +1340,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._reauthorize(self._mock_access_token)
         self.assertEqual(401, response.status)
         expected_body = {
-            'Code': 'ReauthorizationRequiredError',
+            'Code': 'DeauthorizedBearerAccessTokenError',
             'Message': 'Authorization was revoked or has expired. '
                        'The user must authorize this application again.'
         }
@@ -1339,18 +1348,18 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
 
     _unknown_session_body = {
-        'Code': 'ReauthorizationRequiredError',
+        'Code': 'UnassociatedBearerAccessTokenError',
         'Message': 'Access token not associated with an authorization. '
                    'The user must authorize this application again.'
     }
 
     _unregistered_body = {
-        'Code': 'InvalidBearerAccessTokenError',
+        'Code': 'RejectedBearerAccessTokenError',
         'Message': 'Invalid access token'
     }
 
     _past_limit_body = {
-        'Code': 'LapsedAuthorizationError',
+        'Code': 'LapsedBearerAccessTokenError',
         'Message': 'Authorization lapsed. '
                    'The user must authorize this application again.'
     }
@@ -1767,7 +1776,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'no scheme',
                 self._mock_access_token,
                 400,
-                'InvalidBearerRequestError',
+                'MalformedAuthorizationHeaderError',
                 'Malformed Authorization header',
                 challenge('invalid_request', 'Malformed Authorization header')
             ),
@@ -1824,34 +1833,37 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         # reaches the point of needing a user
         message = 'The authorization server rejected the access token'
         rejected = InvalidAccessTokenError(message)
-        contexts: list[tuple[str, ContextManager, str]] = [
+        contexts: list[tuple[str, ContextManager, str, str]] = [
             (
                 'rejected by the authorization server',
                 patch.object(OAuth2Client, 'token_info', side_effect=rejected),
+                'InvalidBearerAccessTokenError',
                 'error="invalid_token", '
                 f'error_description="InvalidAccessTokenError: {message}"'
             ),
             (
                 'issued to another client',
                 self._mock_token_info(aud='456-other_client_id.apps.googleusercontent.com'),
+                'RejectedBearerAccessTokenError',
                 'error="invalid_token", '
                 'error_description="RejectedAccessTokenError: OAuth 2.0 client does not match"'
             ),
             (
                 'issued to an unknown user',
                 self._mock_token_info(),
+                'RejectedBearerAccessTokenError',
                 'error="invalid_token", '
                 'error_description="RejectedAccessTokenError: '
                 'OAuth 2.0 access token was not obtained by this application"'
             )
         ]
-        for description, context, challenge in contexts:
+        for description, context, code, challenge in contexts:
             with self.subTest(description):
                 with context:
                     for response in self._token_responses(token):
                         self.assertEqual(401, response.status)
                         expected_body = {
-                            'Code': 'InvalidBearerAccessTokenError',
+                            'Code': code,
                             'Message': 'Invalid access token'
                         }
                         self.assertEqual(expected_body, json.loads(response.data))
@@ -1900,7 +1912,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(403, response.status)
         self.assertEqual({
             'Code': 'UnacceptedPersonalAccessTokenError',
-            'Message': 'Personal access tokens unsupported by this endpoint'
+            'Message': 'Personal access tokens not supported by this endpoint'
         }, json.loads(response.data))
         self.assertNotIn('WWW-Authenticate', response.headers)
 
@@ -2132,14 +2144,13 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
                         self.assertEqual(status, response.status)
                 self._accept(2)
                 other_identity = '#210987654321098765432'
-                message = 'This instance does not offer registered access'
                 cases = [
                     (
                         [],
                         400,
                         {
                             'Code': 'BadRequestError',
-                            'Message': message
+                            'Message': 'This instance does not offer registered access'
                         }
                     ),
                     (
@@ -2147,7 +2158,7 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
                         403,
                         {
                             'Code': 'ExcludedIdentityError',
-                            'Message': message + ' to the requesting user'
+                            'Message': 'The user is not eligible for registered access.'
                         }
                     ),
                     (
@@ -2184,12 +2195,14 @@ class TestContracts(AnvilTestCase, ContractTestCase, UserControllerTestCase):
         self.assertEqual(200, response.status)
         operation = json.loads(response.data)['paths']['/index/summary']['get']
         parameter = one(p for p in operation['parameters'] if p['name'] == 'registered_access')
-        descriptions = [parameter['description'], operation['responses']['403']['description']]
-        for description in descriptions:
-            with self.subTest(description=description):
-                self.assertIn('[corresponding contract][1]', description)
-                link = f'/contracts/{self._contract}/current'
-                self.assertIn(f'[1]: {link}', description.splitlines())
+        link = f'/contracts/{self._contract}/current'
+        with self.subTest('parameter'):
+            description = parameter['description']
+            self.assertIn('[corresponding contract][1]', description)
+            self.assertIn(f'[1]: {link}', description.splitlines())
+        with self.subTest('response'):
+            description = operation['responses']['403']['description']
+            self.assertIn(f'[corresponding contract]({link})', description)
 
     def test_accept_contract_from_files(self):
         with self._mock_token_for_code():

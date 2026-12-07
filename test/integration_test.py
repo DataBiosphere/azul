@@ -2580,8 +2580,7 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
                 self.assertEqual(403, response.status)
                 self.assertEqual({
                     'Code': 'ExcludedIdentityError',
-                    'Message': 'This instance does not offer registered '
-                               'access to the requesting user'
+                    'Message': 'The user is not eligible for registered access.'
                 }, json.loads(response.data))
             else:
                 self.assertEqual(contract, plugin.registered_access_contract)

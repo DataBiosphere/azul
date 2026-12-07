@@ -32,6 +32,7 @@ from azul.auth import (
 )
 from azul.chalice import (
     GoneError,
+    RepositoryRefusedAccessError,
     RepositoryRejectedBearerTokenError,
 )
 from azul.filters import (
@@ -66,7 +67,6 @@ from azul.openapi import (
 )
 from azul.plugins import (
     ManifestFormat,
-    RepositoryForbiddenError,
 )
 from azul.service.async_manifest_service import (
     AsyncManifestService,
@@ -199,7 +199,7 @@ class ManifestController(QueryController):
             ),
             '403': self._forbidden_response(
                 *self._token_forbidden_cases,
-                *iif(initiate, [RepositoryForbiddenError])
+                *iif(initiate, [RepositoryRefusedAccessError])
             )
         }
         return self.app.route(

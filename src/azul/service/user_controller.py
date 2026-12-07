@@ -23,13 +23,15 @@ from azul.auth import (
     UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.chalice import (
-    Controller,
+    DeauthorizedBearerAccessTokenError,
     InvalidBearerAccessTokenError,
-    LapsedAuthorizationError,
+    LapsedBearerAccessTokenError,
     MissingAccessTokenError,
-    ReauthorizationRequiredError,
+    OrphanedBearerAccessTokenError,
+    RejectedBearerAccessTokenError,
     UnacceptedPersonalAccessTokenError,
     UnacceptedServiceAccountTokenError,
+    UnassociatedBearerAccessTokenError,
     UnexpectedBearerTokenSyntaxError,
     UnsupportedAuthorizationSchemeError,
 )
@@ -78,8 +80,8 @@ from azul.service.contract_service import (
     NoSuchContractError,
 )
 from azul.service.controller import (
-    HasForbiddenResponses,
-    HasUnauthorizedResponses,
+    ForbiddenResponseController,
+    UnauthorizedResponseController,
 )
 from azul.service.user_service import (
     ContractAcceptance,
@@ -98,9 +100,8 @@ class UserUpdate(JSONTypedDict):
     accepted_contracts: NotRequired[dict[str, ContractAcceptance | None] | None]
 
 
-class UserController(Controller,
-                     HasUnauthorizedResponses,
-                     HasForbiddenResponses):
+class UserController(UnauthorizedResponseController,
+                     ForbiddenResponseController):
     accepts_personal_access_token = True
     _json_content_type = 'application/json'
     _form_content_type = 'application/x-www-form-urlencoded'
@@ -267,11 +268,11 @@ class UserController(Controller,
                         MissingAccessTokenError,
                         UnsupportedAuthorizationSchemeError,
                         UnexpectedBearerTokenSyntaxError,
-                        InvalidAccessTokenError,
-                        RejectedAccessTokenError,
-                        UnknownUserException,
-                        UnknownSessionError,
-                        ReauthorizationLimitError
+                        InvalidBearerAccessTokenError,
+                        RejectedBearerAccessTokenError,
+                        OrphanedBearerAccessTokenError,
+                        UnassociatedBearerAccessTokenError,
+                        LapsedBearerAccessTokenError
                     ),
                     '403': self._user_forbidden_response
                 }
@@ -308,9 +309,9 @@ class UserController(Controller,
                         MissingAccessTokenError,
                         UnsupportedAuthorizationSchemeError,
                         UnexpectedBearerTokenSyntaxError,
-                        InvalidAccessTokenError,
-                        RejectedAccessTokenError,
-                        UnknownUserException
+                        InvalidBearerAccessTokenError,
+                        RejectedBearerAccessTokenError,
+                        OrphanedBearerAccessTokenError
                     ),
                     '403': self._user_forbidden_response
                 }
@@ -378,16 +379,16 @@ class UserController(Controller,
                         MissingAccessTokenError,
                         UnsupportedAuthorizationSchemeError,
                         UnexpectedBearerTokenSyntaxError,
-                        InvalidAccessTokenError,
-                        RejectedAccessTokenError,
+                        InvalidBearerAccessTokenError,
+                        RejectedBearerAccessTokenError,
                         # A fresh access token is returned without consulting
                         # the user, so these cases only apply to one that is
                         # about to expire
                         expiring=[
-                            UnknownUserException,
-                            UnknownSessionError,
-                            ReauthorizationLimitError,
-                            InvalidRefreshTokenError
+                            OrphanedBearerAccessTokenError,
+                            UnassociatedBearerAccessTokenError,
+                            LapsedBearerAccessTokenError,
+                            DeauthorizedBearerAccessTokenError
                         ]
                     )
                 }
@@ -653,9 +654,9 @@ class UserController(Controller,
                 MissingAccessTokenError,
                 UnsupportedAuthorizationSchemeError,
                 UnexpectedBearerTokenSyntaxError,
-                InvalidAccessTokenError,
-                RejectedAccessTokenError,
-                UnknownUserException
+                InvalidBearerAccessTokenError,
+                RejectedBearerAccessTokenError,
+                OrphanedBearerAccessTokenError
             ),
             '403': self._user_forbidden_response
         }
@@ -664,7 +665,7 @@ class UserController(Controller,
     def _user_forbidden_response(self) -> JSON:
         return self._forbidden_response(
             UnacceptedPersonalAccessTokenError,
-            ServiceAccountException
+            UnacceptedServiceAccountTokenError
         )
 
     def _get_user(self) -> JSON:
@@ -736,15 +737,14 @@ class UserController(Controller,
         """
         try:
             yield
-        except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
+        except InvalidAccessTokenError as e:
             raise InvalidBearerAccessTokenError(cause=e)
+        except RejectedAccessTokenError as e:
+            raise RejectedBearerAccessTokenError(cause=e)
         except ServiceAccountException:
             raise UnacceptedServiceAccountTokenError
         except UnknownUserException as e:
-            raise ReauthorizationRequiredError(
-                'Application has no record of the user',
-                cause=e
-            )
+            raise OrphanedBearerAccessTokenError(cause=e)
 
     @contextmanager
     def _rejecting_unusable_session(self) -> Iterator[None]:
@@ -755,14 +755,8 @@ class UserController(Controller,
         try:
             yield
         except ReauthorizationLimitError as e:
-            raise LapsedAuthorizationError(cause=e)
+            raise LapsedBearerAccessTokenError(cause=e)
         except UnknownSessionError as e:
-            raise ReauthorizationRequiredError(
-                'Access token not associated with an authorization',
-                cause=e
-            )
+            raise UnassociatedBearerAccessTokenError(cause=e)
         except InvalidRefreshTokenError as e:
-            raise ReauthorizationRequiredError(
-                'Authorization was revoked or has expired',
-                cause=e
-            )
+            raise DeauthorizedBearerAccessTokenError(cause=e)

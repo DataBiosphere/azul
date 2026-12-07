@@ -25,11 +25,17 @@ from azul.auth import (
 )
 from azul.chalice import (
     BearerChallengeError,
+    Controller,
+    DeauthorizedBearerPersonalAccessTokenError,
+    DocumentedError,
+    ExpiredBearerPersonalAccessTokenError,
+    InauthenticBearerPersonalAccessTokenError,
     InvalidBearerAccessTokenError,
-    InvalidBearerTokenError,
-    LapsedAuthorizationError,
-    MissingAccessTokenError,
-    RepositoryRejectedBearerTokenError,
+    OrphanedBearerPersonalAccessTokenError,
+    RejectedBearerAccessTokenError,
+    RepositoryRefusedAccessError,
+    RevokedBearerPersonalAccessTokenError,
+    SuspendedBearerPersonalAccessTokenError,
     UnacceptedPersonalAccessTokenError,
     UnexpectedBearerTokenSyntaxError,
     UnsupportedAuthorizationSchemeError,
@@ -55,14 +61,10 @@ from azul.lib.types import (
 )
 from azul.oauth2 import (
     InvalidAccessTokenError,
-    InvalidRefreshTokenError,
 )
 from azul.openapi import (
     params,
     schema,
-)
-from azul.plugins import (
-    RepositoryForbiddenError,
 )
 from azul.service.source_controller import (
     SourceController,
@@ -71,15 +73,10 @@ from azul.service.user_service import (
     DeauthorizedPersonalAccessTokenError,
     ExpiredPersonalAccessTokenError,
     InauthenticPersonalAccessTokenError,
-    InvalidPersonalAccessTokenError,
     OrphanedPersonalAccessTokenError,
-    ReauthorizationLimitError,
     RejectedAccessTokenError,
     RevokedPersonalAccessTokenError,
-    ServiceAccountException,
     SuspendedPersonalAccessTokenError,
-    UnknownSessionError,
-    UnknownUserException,
     UserService,
 )
 
@@ -99,7 +96,17 @@ def _cases_description(cases: Iterable[str], note: str | None) -> str:
     return '\n\n'.join(paragraphs)
 
 
-class HasUnauthorizedResponses:
+class ErrorResponseController(Controller):
+    """
+    A controller mixin for documenting the various causes of an error response
+    from an endpoint
+    """
+
+    def _case_description(self, case: type[DocumentedError]) -> str:
+        return ' '.join(case.spec_description(self).split())
+
+
+class UnauthorizedResponseController(ErrorResponseController):
     """
     A controller mixin for documenting the various causes of a 401 response from
     an endpoint.
@@ -109,92 +116,13 @@ class HasUnauthorizedResponses:
     def _reauthorization_limit_hours(self) -> str:
         return f'{config.reauthorization_limit / 3600:g}'
 
-    @property
-    def _unauthorized_cases(self) -> Mapping[type[Exception], str]:
-        """
-        The cases in which an endpoint responds with a 401, by the class of the
-        exception that causes the response: the exception that a method the
-        endpoint calls raised, if the endpoint translates one, or else the
-        exception the endpoint raises. Subclasses may add cases.
-        """
-        hours = self._reauthorization_limit_hours
-        return {
-            MissingAccessTokenError: '''
-                No OAuth 2.0 access token was provided in the `Authorization`
-                header.
-            ''',
-            UnsupportedAuthorizationSchemeError: '''
-                The `Authorization` header uses a scheme other than `Bearer`.
-            ''',
-            UnexpectedBearerTokenSyntaxError: '''
-                The token in the `Authorization` header has an unexpected
-                syntax.
-            ''',
-            RepositoryRejectedBearerTokenError: '''
-                The repository rejected the access token, for example because
-                it was revoked.
-            ''',
-            InvalidAccessTokenError: '''
-                The authorization server rejected the access token, for example
-                because it expired or was revoked.
-            ''',
-            RejectedAccessTokenError: '''
-                This application rejected the access token, for example because
-                it wasn't obtained from this application.
-            ''',
-            UnknownUserException: '''
-                This application has no record of the user's authorization of
-                this application, for example because it expired.
-            ''',
-            UnknownSessionError: '''
-                This application no longer associates the access token with an
-                authorization of this application by the user.
-            ''',
-            ReauthorizationLimitError: f'''
-                The access token was obtained, directly or through
-                `/user/reauthorize`, from an authorization of this application
-                that the user granted more than {hours} hours ago.
-            ''',
-            InvalidRefreshTokenError: '''
-                The user's authorization of this application was revoked or has
-                expired.
-            ''',
-            InauthenticPersonalAccessTokenError: '''
-                The personal access token is malformed or wasn't issued by this
-                application.
-            ''',
-            ExpiredPersonalAccessTokenError: '''
-                The personal access token has expired.
-            ''',
-            OrphanedPersonalAccessTokenError: '''
-                This application has no record of the authorization of this
-                application by the user the personal access token was issued
-                to, for example because it expired.
-            ''',
-            RevokedPersonalAccessTokenError: '''
-                The personal access token was revoked.
-            ''',
-            SuspendedPersonalAccessTokenError: f'''
-                The user the personal access token was issued to last authorized
-                this application more than {hours} hours ago. The token becomes
-                usable again once the user authorizes this application again.
-            ''',
-            DeauthorizedPersonalAccessTokenError: '''
-                The authorization of this application by the user the personal
-                access token was issued to was revoked or has expired.
-            '''
-        }
-
-    def _unauthorized_case(self, case: type[Exception]) -> str:
-        return ' '.join(self._unauthorized_cases[case].split())
-
-    def _expiring(self, case: type[Exception]) -> str:
-        description = self._unauthorized_case(case)
+    def _expiring(self, case: type[BearerChallengeError]) -> str:
+        description = self._case_description(case)
         return 'The access token is about to expire, and ' + description[0].lower() + description[1:]
 
     def _unauthorized_response(self,
-                               *cases: type[Exception],
-                               expiring: Sequence[type[Exception]] = (),
+                               *cases: type[BearerChallengeError],
+                               expiring: Sequence[type[BearerChallengeError]] = (),
                                note: str | None = None
                                ) -> JSON:
         """
@@ -203,7 +131,7 @@ class HasUnauthorizedResponses:
         token that is about to expire, optionally followed by the given note.
         """
         descriptions = [
-            *map(self._unauthorized_case, cases),
+            *map(self._case_description, cases),
             *map(self._expiring, expiring)
         ]
         return {
@@ -212,57 +140,28 @@ class HasUnauthorizedResponses:
         }
 
 
-class HasForbiddenResponses:
+class ForbiddenResponseController(ErrorResponseController):
     """
     A controller mixin for documenting the various causes of a 403 response from
     an endpoint.
     """
 
     @property
-    def _forbidden_cases(self) -> Mapping[type[Exception], str]:
-        """
-        The cases in which an endpoint responds with a 403, by the class of the
-        exception that causes the response: the exception that a method the
-        endpoint calls raised, if the endpoint translates one, or else the
-        exception the endpoint raises. Subclasses may add cases.
-        """
-        return {
-            UnacceptedPersonalAccessTokenError: '''
-                A personal access token was provided, which this endpoint does
-                not accept.
-            ''',
-            ServiceAccountException: '''
-                The access token belongs to a service account, which this
-                endpoint does not accept.
-            ''',
-            RepositoryForbiddenError: '''
-                The repository refused the user access, for example because the
-                user isn't registered with Terra.
-            '''
-        }
-
-    def _forbidden_case(self, case: type[Exception]) -> str:
-        return ' '.join(self._forbidden_cases[case].split())
-
-    @property
     def _repository_forbidden_response(self) -> JSON:
-        return self._forbidden_response(RepositoryForbiddenError)
+        return self._forbidden_response(RepositoryRefusedAccessError)
 
-    def _forbidden_response(self,
-                            *cases: type[Exception],
-                            note: str | None = None
-                            ) -> JSON:
+    def _forbidden_response(self, *cases: type[DocumentedError]) -> JSON:
         """
         The OpenAPI specification of a 403 response that occurs in the given
-        cases, optionally followed by the given note.
+        cases
         """
-        descriptions = (self._forbidden_case(case) for case in cases)
-        return {'description': _cases_description(descriptions, note)}
+        descriptions = map(self._case_description, cases)
+        return {'description': _cases_description(descriptions, None)}
 
 
 class ServiceController(SourceController,
-                        HasUnauthorizedResponses,
-                        HasForbiddenResponses):
+                        UnauthorizedResponseController,
+                        ForbiddenResponseController):
     _file_fqid_parameters_spec = [
         params.path(
             'file_uuid',
@@ -343,33 +242,33 @@ class ServiceController(SourceController,
                                     f'Must be one of {set(config.catalogs)}.')
 
     @property
-    def _token_unauthorized_cases(self) -> list[type[Exception]]:
+    def _token_unauthorized_cases(self) -> list[type[BearerChallengeError]]:
         """
         The cases in which an endpoint responds with a 401 because the
         `Authorization` header is malformed, or because :meth:`_authentication`
         rejects the token in that header.
         """
         if self.accepts_personal_access_token:
-            apat_cases: list[type[Exception]] = [
-                InauthenticPersonalAccessTokenError,
-                ExpiredPersonalAccessTokenError,
-                OrphanedPersonalAccessTokenError,
-                RevokedPersonalAccessTokenError,
-                SuspendedPersonalAccessTokenError,
-                DeauthorizedPersonalAccessTokenError
+            apat_cases: list[type[BearerChallengeError]] = [
+                InauthenticBearerPersonalAccessTokenError,
+                ExpiredBearerPersonalAccessTokenError,
+                OrphanedBearerPersonalAccessTokenError,
+                RevokedBearerPersonalAccessTokenError,
+                SuspendedBearerPersonalAccessTokenError,
+                DeauthorizedBearerPersonalAccessTokenError
             ]
         else:
             apat_cases = []
         return [
             UnsupportedAuthorizationSchemeError,
             UnexpectedBearerTokenSyntaxError,
-            InvalidAccessTokenError,
-            RejectedAccessTokenError,
+            InvalidBearerAccessTokenError,
+            RejectedBearerAccessTokenError,
             *apat_cases
         ]
 
     @property
-    def _token_forbidden_cases(self) -> list[type[Exception]]:
+    def _token_forbidden_cases(self) -> list[type[DocumentedError]]:
         """
         The cases in which an endpoint responds with a 403 because
         :meth:`_authentication` doesn't accept the kind of token in the
@@ -385,15 +284,25 @@ class ServiceController(SourceController,
         if isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication):
             try:
                 authentication = self._user_service.exchange_token(authentication)
+            except InauthenticPersonalAccessTokenError as e:
+                raise InauthenticBearerPersonalAccessTokenError(cause=e)
+            except ExpiredPersonalAccessTokenError as e:
+                raise ExpiredBearerPersonalAccessTokenError(cause=e)
+            except OrphanedPersonalAccessTokenError as e:
+                raise OrphanedBearerPersonalAccessTokenError(cause=e)
+            except RevokedPersonalAccessTokenError as e:
+                raise RevokedBearerPersonalAccessTokenError(cause=e)
             except SuspendedPersonalAccessTokenError as e:
-                raise LapsedAuthorizationError(cause=e)
-            except InvalidPersonalAccessTokenError as e:
-                raise InvalidBearerTokenError('Invalid personal access token', cause=e)
+                raise SuspendedBearerPersonalAccessTokenError(cause=e)
+            except DeauthorizedPersonalAccessTokenError as e:
+                raise DeauthorizedBearerPersonalAccessTokenError(cause=e)
         elif isinstance(authentication, UnverifiedAccessTokenAuthentication):
             try:
                 authentication = self._user_service.verify_access_token(authentication)
-            except (InvalidAccessTokenError, RejectedAccessTokenError) as e:
+            except InvalidAccessTokenError as e:
                 raise InvalidBearerAccessTokenError(cause=e)
+            except RejectedAccessTokenError as e:
+                raise RejectedBearerAccessTokenError(cause=e)
         else:
             assert authentication is None, type(authentication)
         return authentication

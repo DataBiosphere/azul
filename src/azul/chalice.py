@@ -37,6 +37,7 @@ import attrs
 from chalice.app import (
     BadRequestError,
     Chalice,
+    ChaliceError,
     ChaliceUnhandledError,
     ChaliceViewError,
     EventSourceHandler,
@@ -138,7 +139,24 @@ class ServiceUnavailableError(ChaliceViewError):
     STATUS_CODE = 503
 
 
-class BearerChallengeError(ChaliceUnhandledError, metaclass=ABCMeta):
+class DocumentedError(ChaliceError):
+    """
+    An error response documented in the OpenAPI specification.
+    """
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        """
+        A description of this type of error in the OpenAPI specification of a
+        error response from the given controller, in Markdown. The default is
+        the docstring of the class.
+        """
+        return not_none(cls.__doc__)
+
+
+class BearerChallengeError(ChaliceUnhandledError,
+                           DocumentedError,
+                           metaclass=ABCMeta):
     """
     A request failed to authenticate with a bearer token. The response carries
     a challenge for the `Bearer` scheme in the `WWW-Authenticate` header, as
@@ -225,7 +243,7 @@ class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
 
 class MissingAccessTokenError(MissingBearerTokenError):
     """
-    The request lacked a bearer token.
+    No OAuth 2.0 access token was provided in the `Authorization` header.
     """
 
     def __init__(self):
@@ -234,7 +252,7 @@ class MissingAccessTokenError(MissingBearerTokenError):
 
 class UnsupportedAuthorizationSchemeError(MissingBearerTokenError):
     """
-    The request authenticated with a scheme other than `Bearer`.
+    The `Authorization` header uses a scheme other than `Bearer`.
     """
 
     def __init__(self):
@@ -251,8 +269,7 @@ class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
 
 class UnexpectedBearerTokenSyntaxError(InvalidBearerTokenError):
     """
-    The bearer token in the request has a syntax that this application doesn't
-    expect of any kind of token it accepts.
+    The token in the `Authorization` header has an unexpected syntax.
     """
 
     def __init__(self):
@@ -261,14 +278,18 @@ class UnexpectedBearerTokenSyntaxError(InvalidBearerTokenError):
 
 class RepositoryRejectedBearerTokenError(InvalidBearerTokenError):
     """
-    The repository rejected the authentication of the request.
+    The repository rejected the access token, for example because it was
+    revoked.
     """
 
-    def __init__(self, *, cause: Exception):
-        super().__init__('Authentication rejected by repository', cause=cause)
+    def __init__(self,
+                 msg: str = 'Authentication rejected by repository',
+                 *,
+                 cause: Exception | None = None):
+        super().__init__(msg, cause=cause)
 
 
-class InvalidBearerAccessTokenError(InvalidBearerTokenError):
+class UnusableBearerAccessTokenError(InvalidBearerTokenError):
     """
     This application or the authorization server rejected the OAuth 2.0 access
     token in the request.
@@ -276,6 +297,63 @@ class InvalidBearerAccessTokenError(InvalidBearerTokenError):
 
     def __init__(self, *, cause: Exception):
         super().__init__('Invalid access token', cause=cause)
+
+
+class InvalidBearerAccessTokenError(UnusableBearerAccessTokenError):
+    """
+    The authorization server rejected the access token, for example because
+    it expired or was revoked.
+    """
+
+
+class RejectedBearerAccessTokenError(UnusableBearerAccessTokenError):
+    """
+    The authorization server accepted the OAuth 2.0 access token in the request
+    but this application doesn't.
+    """
+
+
+class InvalidBearerPersonalAccessTokenError(InvalidBearerTokenError):
+    """
+    This application rejected the personal access token in the request.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Invalid personal access token', cause=cause)
+
+
+class InauthenticBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+    """
+    The personal access token in the request is malformed or wasn't signed by
+    this application.
+    """
+
+
+class ExpiredBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+    """
+    The personal access token has expired.
+    """
+
+
+class OrphanedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+    """
+    This application has no record of the authorization of this application
+    by the user the personal access token was issued to, for example
+    because it expired.
+    """
+
+
+class RevokedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+    """
+    The personal access token was revoked.
+    """
+
+
+class DeauthorizedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+    """
+    The authorization of this application by the user the personal access
+    token was issued to was revoked or has expired.
+    """
 
 
 class ReauthorizationRequiredError(InvalidBearerTokenError):
@@ -291,17 +369,67 @@ class ReauthorizationRequiredError(InvalidBearerTokenError):
         )
 
 
+class OrphanedBearerAccessTokenError(ReauthorizationRequiredError):
+    """
+    This application has no record of the user's authorization of this
+    application, for example because it expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Application has no record of the user', cause=cause)
+
+
+class UnassociatedBearerAccessTokenError(ReauthorizationRequiredError):
+    """
+    This application no longer associates the access token with an
+    authorization of this application by the user.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token not associated with an authorization', cause=cause)
+
+
+class DeauthorizedBearerAccessTokenError(ReauthorizationRequiredError):
+    """
+    The user's authorization of this application was revoked or has expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization was revoked or has expired', cause=cause)
+
+
 class LapsedAuthorizationError(ReauthorizationRequiredError):
     """
     The user authorized this application too long ago for the bearer token in
     the request to be accepted.
+
+    The docstrings of subclasses may refer to the reauthorization limit, in
+    hours, with the replacement field `{hours}`.
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__(
-            'Authorization lapsed',
-            cause=cause
-        )
+        super().__init__('Authorization lapsed', cause=cause)
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        hours = f'{config.reauthorization_limit / 3600:g}'
+        return super().spec_description(controller).format(hours=hours)
+
+
+class LapsedBearerAccessTokenError(LapsedAuthorizationError):
+    """
+    The access token was obtained, directly or through `/user/reauthorize`,
+    from an authorization of this application that the user granted more
+    than {hours} hours ago.
+    """
+
+
+class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
+    """
+    The user the personal access token was issued to last authorized this
+    application more than {hours} hours ago. The token becomes usable again
+    once the user authorizes this application again.
+    """
 
 
 class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
@@ -311,30 +439,39 @@ class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
     error = 'invalid_request'
 
 
-class UnacceptedPersonalAccessTokenError(ForbiddenError):
+class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
     """
-    The request carried a personal access token, which the endpoint doesn't
-    accept.
-    """
-
-    def __init__(self):
-        super().__init__('Personal access tokens unsupported by this endpoint')
-
-
-class UnacceptedServiceAccountTokenError(ForbiddenError):
-    """
-    The request carried the access token of a service account, which the
-    endpoint doesn't accept.
+    The `Authorization` header of the request is malformed.
     """
 
     def __init__(self):
-        super().__init__('Service account access tokens unsupported by this endpoint')
+        super().__init__('Malformed Authorization header')
 
 
-class RepositoryRefusedAccessError(ForbiddenError):
+class UnacceptedPersonalAccessTokenError(ForbiddenError, DocumentedError):
     """
-    The repository accepted the authentication of the request but refused the
-    user access.
+    A personal access token was provided, but the endpoint does not accept
+    those.
+    """
+
+    def __init__(self):
+        super().__init__('Personal access tokens not supported by this endpoint')
+
+
+class UnacceptedServiceAccountTokenError(ForbiddenError, DocumentedError):
+    """
+    A service account access token was provided, but the endpoint does not accept
+        those.
+    """
+
+    def __init__(self):
+        super().__init__('Service account access tokens not supported by this endpoint')
+
+
+class RepositoryRefusedAccessError(ForbiddenError, DocumentedError):
+    """
+    The repository refused the user access, for example because the user
+    isn't registered with Terra.
     """
 
     def __init__(self):
