@@ -49,6 +49,39 @@ need an exception class of its own, and a description in the 403 response of
 each endpoint that reaches it. Older than this branch. Not filed.
 
 
+## Derive the message of a documented error from its docstring
+
+The OpenAPI spec already takes the description of each case of a 401 or 403
+from the docstring of its exception class (`DocumentedError`,
+`src/azul/chalice.py:142`), but the message in the response body is still a
+string hard-coded in the class's `__init__`, and siblings often share one, like
+the five subclasses of `InvalidBearerPersonalAccessTokenError`
+(`src/azul/chalice.py:323`). Deriving the message from the docstring as well
+would collect all of a case's text in one place, give each case a distinct
+message, and make most leaf `__init__` methods unnecessary. Some conventions
+need to be settled first:
+
+- how a dynamic detail is added to the docstring, like the message that
+  `RepositoryRejectedBearerTokenError` (`src/azul/chalice.py:286`) forwards from
+  the DRS server, or the name of the contract in `UnacceptedContractError`
+  (`src/azul/service/index_controller.py:128`)
+
+- whether the sentence that `ReauthorizationRequiredError`
+  (`src/azul/chalice.py:366`) appends moves into the docstrings of its
+  subclasses, and thereby into the spec
+
+- what a message makes of Markdown, like backticks and the link in the
+  description of `UnacceptedContractError`, which only the controller can
+  provide
+
+Further considerations: without a cause, `error_description`
+(`src/azul/chalice.py:217`) is the message, and `rfc6749_nqschar` rejects `"`
+and `\` in it, so a test should keep those out of docstrings. Docstrings would
+become a runtime dependency, missing under `python -OO`. Messages would grow
+from a few words to one or two sentences. Many unit tests and the integration
+test compare messages. Not filed.
+
+
 ## The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
