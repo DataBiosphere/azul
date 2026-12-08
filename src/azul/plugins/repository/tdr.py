@@ -238,8 +238,8 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                 headers = {'x-user-project': config.tdr_requester_pays_project}
             else:
                 headers = None
-            drs_client = self.drs_object(file.drs_uri, authentication)
-            access = drs_client.get(access_method=AccessMethod.gs, headers=headers)
+            drs_object = self.drs_object(file.drs_uri, authentication)
+            access = drs_object.get(access_method=AccessMethod.gs, headers=headers)
             assert access.method is AccessMethod.https, R(str(access.method))
             assert access.headers is None, R(str(access.headers))
             signed_url = access.url
