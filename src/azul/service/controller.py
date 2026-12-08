@@ -34,6 +34,8 @@ from azul.chalice import (
     InvalidBearerTokenSyntaxError,
     OrphanedBearerPersonalAccessTokenError,
     RejectedBearerAccessTokenError,
+    RepositoryRejectedBearerAccessTokenError,
+    RepositoryRejectedExchangedAccessTokenError,
     RevokedBearerPersonalAccessTokenError,
     SuspendedBearerPersonalAccessTokenError,
     UnacceptedPersonalAccessTokenError,
@@ -261,6 +263,20 @@ class ServiceController(SourceController,
             RejectedBearerAccessTokenError,
             *apat_cases
         ]
+
+    @property
+    def _repository_unauthorized_cases(self) -> list[type[BearerChallengeError]]:
+        """
+        The cases in which an endpoint responds with a 401 because the
+        repository rejected an access token.
+        """
+        if self.accepts_personal_access_token:
+            return [
+                RepositoryRejectedBearerAccessTokenError,
+                RepositoryRejectedExchangedAccessTokenError
+            ]
+        else:
+            return [RepositoryRejectedBearerAccessTokenError]
 
     @property
     def _token_forbidden_cases(self) -> list[type[DocumentedError]]:

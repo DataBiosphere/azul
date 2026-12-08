@@ -58,6 +58,8 @@ from azul import (
     config,
 )
 from azul.auth import (
+    Authentication,
+    ExchangedAccessTokenAuthentication,
     UnverifiedAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
     rfc6749_nqschar,
@@ -284,14 +286,42 @@ class InvalidBearerTokenSyntaxError(InvalidBearerTokenError):
         super().__init__('Invalid token syntax')
 
 
-class RepositoryRejectedBearerTokenError(InvalidBearerTokenError):
+class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
     """
-    The repository rejected the access token, for example because it was
-    revoked.
+    The repository rejected an access token.
     """
 
     def __init__(self, *, cause: Exception | None = None):
         super().__init__('Authentication rejected by repository', cause=cause)
+
+    @classmethod
+    def for_authentication(cls,
+                           authentication: Authentication | None,
+                           *,
+                           cause: Exception
+                           ) -> RepositoryRejectedAccessTokenError:
+        """
+        An instance of the subclass that fits the given authentication best.
+        """
+        if isinstance(authentication, ExchangedAccessTokenAuthentication):
+            return RepositoryRejectedExchangedAccessTokenError(cause=cause)
+        else:
+            return RepositoryRejectedBearerAccessTokenError(cause=cause)
+
+
+class RepositoryRejectedBearerAccessTokenError(RepositoryRejectedAccessTokenError):
+    """
+    The repository rejected the access token in the request, for example
+    because it was revoked.
+    """
+
+
+class RepositoryRejectedExchangedAccessTokenError(RepositoryRejectedAccessTokenError):
+    """
+    The repository rejected the access token that this application obtained in
+    exchange for the personal access token in the request, for example because
+    the user's authorization of this application was revoked.
+    """
 
 
 class UnusableBearerAccessTokenError(InvalidBearerTokenError):

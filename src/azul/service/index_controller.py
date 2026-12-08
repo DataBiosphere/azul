@@ -35,7 +35,6 @@ from azul.chalice import (
     DocumentedError,
     MissingBearerTokenError,
     RepositoryRefusedAccessError,
-    RepositoryRejectedBearerTokenError,
 )
 from azul.deployment import (
     aws,
@@ -226,7 +225,7 @@ class IndexController(QueryController):
     def _index_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
             *self._token_unauthorized_cases,
-            RepositoryRejectedBearerTokenError
+            *self._repository_unauthorized_cases
         )
 
     @property
@@ -234,7 +233,7 @@ class IndexController(QueryController):
         return self._unauthorized_response(
             UnauthorizedRegisteredAccessError,
             *self._token_unauthorized_cases,
-            RepositoryRejectedBearerTokenError
+            *self._repository_unauthorized_cases
         )
 
     @property

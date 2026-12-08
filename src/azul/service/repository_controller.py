@@ -30,7 +30,7 @@ from azul.auth import (
 from azul.chalice import (
     DocumentedError,
     RepositoryRefusedAccessError,
-    RepositoryRejectedBearerTokenError,
+    RepositoryRejectedAccessTokenError,
     TemporaryRedirectError,
 )
 from azul.drs import (
@@ -152,7 +152,7 @@ class RepositoryController(ServiceController):
     def _repository_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
             *self._token_unauthorized_cases,
-            RepositoryRejectedBearerTokenError
+            *self._repository_unauthorized_cases
         )
 
     @property
@@ -383,7 +383,7 @@ class RepositoryController(ServiceController):
             except TooManyRequestsException as e:
                 raise TooManyRequestsError(*e.args)
             except RepositoryUnauthorizedError as e:
-                raise RepositoryRejectedBearerTokenError(cause=e)
+                raise RepositoryRejectedAccessTokenError.for_authentication(authentication, cause=e)
             except DRSUnauthorizedError:
                 # Only a DRS server outside the repository responds with this,
                 # since Azul sends no credentials to such a server

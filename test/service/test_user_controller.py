@@ -47,6 +47,7 @@ from azul import (
 from azul.auth import (
     AccessTokenAuthentication,
     ExchangedAccessTokenAuthentication,
+    PersonalAccessTokenAuthentication,
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
 )
@@ -65,6 +66,9 @@ from azul.http import (
 from azul.lib import (
     R,
     cached_property,
+)
+from azul.lib.attrs import (
+    devolve,
 )
 from azul.lib.time import (
     dcp2_datetime_pattern,
@@ -1190,20 +1194,50 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(len(codes), len(set(codes)))
 
     def test_repository_unauthorized(self):
-        # A repository that rejects the authentication causes a 401
+        # A repository that rejects the access token causes a 401, which
+        # distinguishes an access token in the request from one obtained in
+        # exchange for an APAT in the request
         error = RepositoryUnauthorizedError('Not authorized')
-        with patch.object(SourceService, 'list_sources', side_effect=error):
-            response = self._request('GET', '/repository/sources')
-        self.assertEqual(401, response.status)
-        self.assertEqual({
-            'Code': 'RepositoryRejectedBearerTokenError',
-            'Message': 'Authentication rejected by repository'
-        }, json.loads(response.data))
-        self.assertEqual(
-            'Bearer error="invalid_token", '
-            'error_description="RepositoryUnauthorizedError: Not authorized"',
-            response.headers['WWW-Authenticate']
-        )
+        apat = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+        at_auth = AccessTokenAuthentication(token=self._mock_access_token,
+                                            identity='123',
+                                            expiration=self._service._now() + 3600,
+                                            service_account=False)
+        apat_auth = PersonalAccessTokenAuthentication(token=apat,
+                                                      identity='123',
+                                                      jti='0')
+        exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apat=apat_auth)
+        cases = [
+            (
+                self._mock_access_token,
+                'verify_access_token',
+                at_auth,
+                'RepositoryRejectedBearerAccessTokenError'
+            ),
+            (
+                apat,
+                'exchange_token',
+                exchanged_auth,
+                'RepositoryRejectedExchangedAccessTokenError'
+            )
+        ]
+        for token, method, authentication, code in cases:
+            with self.subTest(code=code):
+                with (
+                    patch.object(UserService, method, return_value=authentication),
+                    patch.object(SourceService, 'list_sources', side_effect=error)
+                ):
+                    response = self._request('GET', '/repository/sources', token)
+                self.assertEqual(401, response.status)
+                self.assertEqual({
+                    'Code': code,
+                    'Message': 'Authentication rejected by repository'
+                }, json.loads(response.data))
+                self.assertEqual(
+                    'Bearer error="invalid_token", '
+                    'error_description="RepositoryUnauthorizedError: Not authorized"',
+                    response.headers['WWW-Authenticate']
+                )
 
     def test_repository_forbidden(self):
         # A repository that accepts the authentication but refuses access

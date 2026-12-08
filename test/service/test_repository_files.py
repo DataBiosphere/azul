@@ -251,7 +251,7 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                 self._drs_domain_name,
                 token_headers,
                 401,
-                'RepositoryRejectedBearerTokenError'
+                'RepositoryRejectedBearerAccessTokenError'
             ),
             # TDR rejects the credentials of the public service account, which
             # is Azul's fault
