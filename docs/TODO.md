@@ -72,21 +72,6 @@ Renaming `UnknownUserException` to `UnknownUserError`, and
 undone. Older than this branch. Not filed.
 
 
-## The repository's DRS 401 differs from the source controller's
-
-Inferred from the code, not tested. When the repository's DRS server answers a
-request for a file's download URL with a 401, the repository controller raises
-a plain `InvalidBearerTokenError` with the message of the `DRSStatusException`
-(`src/azul/service/repository_controller.py:350`), which reads `Unexpected
-response from <url>` (`src/azul/drs.py:480`). When the repository rejects the
-access token while the sources are listed, the source controller raises a
-`RepositoryRejectedBearerTokenError` instead, whose message is `Access token
-rejected by repository`. Both cases are the repository rejecting the access
-token, so both should raise `RepositoryRejectedBearerTokenError`, the DRS case
-possibly with the `DRSStatusException` as the `cause`. The current message also doesn't
-state what's wrong, and it exposes the URL of the DRS server. Not filed.
-
-
 ## Rename APAT to API token (APIT)
 
 Both the personal access token (APAT) and the OAuth 2.0 access token use the
