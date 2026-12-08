@@ -243,8 +243,8 @@ class BearerChallengeError(ChaliceUnhandledError,
 
 class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
     """
-    The request lacked a bearer token, or authenticated with a scheme other
-    than `Bearer`.
+    The request lacked an Authorization header, or the header used a scheme
+    other than `Bearer`.
     """
     error = None
 
