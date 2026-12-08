@@ -165,15 +165,16 @@ class BearerChallengeError(ChaliceUnhandledError,
                            DocumentedError,
                            metaclass=ABCMeta):
     """
-    A request failed to authenticate with a bearer token. The response carries
-    a challenge for the `Bearer` scheme in the `WWW-Authenticate` header, as
-    specified by RFC 6750, section 3. Subclasses must also derive from the
-    ChaliceViewError subclass for the status of the response.
-
-    Chalice renders a ChaliceViewError raised by a view function without any
-    headers. A ChaliceUnhandledError, on the other hand, propagates from the
-    view function, so that a middleware can render it, including the header.
+    A request was expected to carry a bearer token but failed to authenticate.
+    The response carries a challenge for the `Bearer` scheme in the
+    `WWW-Authenticate` header, as specified by RFC 6750, section 3. In order to
+    define a response status, subclasses must also derive from the respective
+    ChaliceViewError subclass for that status.
     """
+    # This class inherits ChaliceUnhandledError so that middleware can add the
+    # header. If a view function raises a ChaliceViewError, Chalice renders it
+    # without headers. A ChaliceUnhandledError, on the other hand, propagates to
+    # the middleware, which can render it any way it likes.
 
     #: Provided by the ChaliceViewError subclass
     #:
