@@ -91,7 +91,6 @@ from azul.plugins import (
     MetadataPlugin,
     RepositoryForbiddenError,
     RepositoryUnauthorizedError,
-    UnsupportedAuthenticationError,
 )
 from azul.service.index_service import (
     IndexService,
@@ -1187,28 +1186,6 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual([], getattr(azul.chalice, code).__subclasses__())
         codes = [one(codes) for codes in translations.values()]
         self.assertEqual(len(codes), len(set(codes)))
-
-    def test_insufficient_authentication(self):
-        # A repository plugin that doesn't support the kind of authentication
-        # causes a 401
-        error = UnsupportedAuthenticationError('Unsupported kind of authentication')
-        with patch.object(SourceService, 'list_sources', side_effect=error):
-            response = self._request('GET', '/repository/sources')
-        self.assertEqual(401, response.status)
-        self.assertEqual({
-            'Code': 'RepositoryRejectedBearerTokenError',
-            'Message': 'Authentication rejected by repository'
-        }, json.loads(response.data))
-        self.assertEqual(
-            'Bearer error="invalid_token", '
-            'error_description="UnsupportedAuthenticationError: Unsupported kind of authentication"',
-            response.headers['WWW-Authenticate']
-        )
-        # A builtin PermissionError is not mistaken for one
-        error = PermissionError('Operation not permitted')
-        with patch.object(SourceService, 'list_sources', side_effect=error):
-            response = self._request('GET', '/repository/sources')
-        self.assertEqual(500, response.status)
 
     def test_repository_unauthorized(self):
         # A repository that rejects the authentication causes a 401

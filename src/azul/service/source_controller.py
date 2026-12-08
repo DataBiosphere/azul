@@ -30,7 +30,6 @@ from azul.lib.types import (
 from azul.plugins import (
     RepositoryForbiddenError,
     RepositoryUnauthorizedError,
-    UnsupportedAuthenticationError,
 )
 from azul.service.source_service import (
     SourceService,
@@ -51,7 +50,7 @@ class SourceController(Controller):
                      ) -> JSONs:
         try:
             sources = self._source_service.list_sources(catalog, authentication)
-        except (UnsupportedAuthenticationError, RepositoryUnauthorizedError) as e:
+        except RepositoryUnauthorizedError as e:
             raise RepositoryRejectedBearerTokenError(cause=e)
         except RepositoryForbiddenError:
             raise RepositoryRefusedAccessError
@@ -81,7 +80,7 @@ class SourceController(Controller):
                          ) -> set[str]:
         try:
             source_ids = self._source_service.list_source_ids(catalog, authentication)
-        except (UnsupportedAuthenticationError, RepositoryUnauthorizedError) as e:
+        except RepositoryUnauthorizedError as e:
             raise RepositoryRejectedBearerTokenError(cause=e)
         except RepositoryForbiddenError:
             raise RepositoryRefusedAccessError

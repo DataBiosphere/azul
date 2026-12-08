@@ -57,7 +57,6 @@ from azul.plugins import (
     RepositoryForbiddenError,
     RepositoryPlugin,
     RepositoryUnauthorizedError,
-    UnsupportedAuthenticationError,
 )
 from azul.terra import (
     TDRClient,
@@ -171,9 +170,7 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
         elif isinstance(authentication, AccessTokenAuthentication):
             return TDRClient.for_registered_user(authentication)
         else:
-            raise UnsupportedAuthenticationError(
-                f'Unsupported kind of authentication: {type(authentication).__name__}'
-            )
+            assert False, R('Unsupported kind of authentication', type(authentication))
 
     def _lookup_source_id(self, spec: TDRSourceSpec) -> str:
         return self.tdr.lookup_source(spec)

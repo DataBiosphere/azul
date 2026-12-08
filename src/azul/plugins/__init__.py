@@ -713,12 +713,6 @@ class MetadataPlugin[BUNDLE: Bundle](Plugin[BUNDLE]):
         raise NotImplementedError
 
 
-class UnsupportedAuthenticationError(Exception):
-    """
-    The plugin doesn't support the given kind of authentication.
-    """
-
-
 class RepositoryUnauthorizedError(Exception):
     """
     The plugin supports the given authentication but the repository rejected it
@@ -809,10 +803,6 @@ class RepositoryPlugin[BUNDLE: Bundle = Bundle[SourcedBundleFQID],
         The returned set may include sources that the plugin is not configured
         to read metadata from.
 
-        :raise UnsupportedAuthenticationError: if the plugin doesn't support
-                                               the kind of the provided
-                                               authentication
-
         :raise RepositoryUnauthorizedError: if the repository rejects the
                                             provided authentication
 
@@ -835,10 +825,6 @@ class RepositoryPlugin[BUNDLE: Bundle = Bundle[SourcedBundleFQID],
 
         The returned set may include the IDs of sources that the plugin is
         not configured to read metadata from.
-
-        :raise UnsupportedAuthenticationError: if the plugin doesn't support
-                                               the kind of the provided
-                                               authentication
 
         :raise RepositoryUnauthorizedError: if the repository rejects the
                                             provided authentication
