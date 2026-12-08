@@ -109,7 +109,7 @@ from azul.service.user_service import (
 log = logging.getLogger(__name__)
 
 
-class RegisteredAccessTokenMissingError(MissingBearerTokenError):
+class UnauthorizedRegisteredAccessError(MissingBearerTokenError):
     """
     Registered access was requested without an access token.
     """
@@ -232,7 +232,7 @@ class IndexController(QueryController):
     @property
     def _summary_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
-            RegisteredAccessTokenMissingError,
+            UnauthorizedRegisteredAccessError,
             *self._token_unauthorized_cases,
             RepositoryRejectedBearerTokenError
         )
@@ -624,7 +624,7 @@ class IndexController(QueryController):
             if name is None:
                 raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer registered access')
             elif authentication is None:
-                raise RegisteredAccessTokenMissingError
+                raise UnauthorizedRegisteredAccessError
             elif identities is not None and authentication.identity() not in identities:
                 raise ExcludedIdentityError
             else:
