@@ -15,7 +15,6 @@ from chalice.app import (
     NotFoundError,
     Response,
     TooManyRequestsError,
-    UnauthorizedError,
 )
 from more_itertools import (
     one,
@@ -36,7 +35,7 @@ from azul.chalice import (
 )
 from azul.drs import (
     DRSRequesterPaysRequired,
-    DRSStatusException,
+    DRSUnauthorizedError,
 )
 from azul.http import (
     LimitedTimeoutException,
@@ -67,6 +66,7 @@ from azul.openapi import (
 )
 from azul.plugins import (
     RepositoryPlugin,
+    RepositoryUnauthorizedError,
 )
 from azul.service.controller import (
     ServiceController,
@@ -88,6 +88,16 @@ class RequesterPaysRequiredError(ForbiddenError, DocumentedError):
 
     def __init__(self, msg: str):
         super().__init__(msg)
+
+
+class ExternalDRSAuthenticationRequiredError(ForbiddenError, DocumentedError):
+    """
+    The file is hosted by a DRS server different from the repository.
+    Downloading it requires authentication that Azul can't provide.
+    """
+
+    def __init__(self):
+        super().__init__('Download requires authentication with an external DRS server')
 
 
 class RepositoryController(ServiceController):
@@ -153,7 +163,8 @@ class RepositoryController(ServiceController):
     def _repository_files_forbidden_response(self) -> JSON:
         return self._forbidden_response(
             RepositoryRefusedAccessError,
-            RequesterPaysRequiredError
+            RequesterPaysRequiredError,
+            ExternalDRSAuthenticationRequiredError
         )
 
     def handlers(self) -> dict[str, Any]:
@@ -371,12 +382,12 @@ class RepositoryController(ServiceController):
                 raise TemporaryRedirectError(*e.args)
             except TooManyRequestsException as e:
                 raise TooManyRequestsError(*e.args)
-            except DRSStatusException as e:
-                msg, status, data = e.args
-                if status == UnauthorizedError.STATUS_CODE:
-                    raise RepositoryRejectedBearerTokenError(msg)
-                else:
-                    raise
+            except RepositoryUnauthorizedError as e:
+                raise RepositoryRejectedBearerTokenError(cause=e)
+            except DRSUnauthorizedError:
+                # Only a DRS server outside the repository responds with this,
+                # since Azul sends no credentials to such a server
+                raise ExternalDRSAuthenticationRequiredError
             except DRSRequesterPaysRequired as e:
                 msg, status, data = e.args
                 raise RequesterPaysRequiredError(msg)

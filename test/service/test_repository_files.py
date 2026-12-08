@@ -29,6 +29,9 @@ from app_test_case import (
 from azul import (
     config,
 )
+from azul.auth import (
+    AccessTokenAuthentication,
+)
 from azul.deployment import (
     aws,
 )
@@ -61,7 +64,14 @@ from azul.plugins.repository.dss import (
 from azul.service.index_service import (
     IndexService,
 )
+from azul.service.source_service import (
+    SourceService,
+)
+from azul.service.user_service import (
+    UserService,
+)
 from azul.terra import (
+    ServiceAccountCredentialsProvider,
     TerraClient,
 )
 from azul_test_case import (
@@ -208,6 +218,84 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                               return_value=file):
                 response = client.request('GET', str(azul_url), redirect=False)
             self.assertEqual(response.status, 404)
+
+    @patch.object(MirrorService, '_info_exists', new=Mock(return_value=False))
+    @patch.object(UserService, 'verify_access_token', new=MagicMock(
+        side_effect=lambda auth: AccessTokenAuthentication(token=auth.token,
+                                                           identity='#105096702580025601450',
+                                                           expiration=2 ** 31,
+                                                           service_account=False)
+    ))
+    @patch.object(ServiceAccountCredentialsProvider,
+                  'scoped_credentials',
+                  new=Mock(return_value=Mock(service_account_email='public@example.com')))
+    def test_drs_unauthorized(self):
+        file_uuid = '701c9a63-23da-4978-946b-7576b6ad088a'
+        file_version = '2018-09-12T12:11:54.054628Z'
+        drs_path_id = 'v1_c99baa6f-24ce-4837-8c4a-47ca4ec9d292_b967ecc9-98b2-43c6-8bac-28c0a4fa7812'
+        url = self.base_url.set(path=['repository', 'files', file_uuid],
+                                args=dict(catalog=self.catalog, version=file_version))
+        token_headers = {'Authorization': 'Bearer ya29.mock_access_token'}
+        cases = [
+            # A DRS server outside of TDR gets no credentials (#7660)
+            (
+                'external',
+                'external_drs.lan',
+                {},
+                403,
+                'ExternalDRSAuthenticationRequiredError'
+            ),
+            # TDR rejects the user's access token
+            (
+                'user',
+                self._drs_domain_name,
+                token_headers,
+                401,
+                'RepositoryRejectedBearerTokenError'
+            ),
+            # TDR rejects the credentials of the public service account, which
+            # is Azul's fault
+            (
+                'anonymous',
+                self._drs_domain_name,
+                {},
+                500,
+                'InternalServerError'
+            )
+        ]
+        for case, drs_domain, headers, expected_status, expected_code in cases:
+            with self.subTest(case):
+                file = HCAFile(uuid=file_uuid,
+                               name='foo.txt',
+                               version=file_version,
+                               drs_uri=f'drs://{drs_domain}/{drs_path_id}',
+                               size=1,
+                               source=self.source.ref,
+                               content_type='text/plain',
+                               sha256='123',
+                               crc32c='abc')
+                drs_response = Mock(status=401, data=b'')
+                with (
+                    patch.object(IndexService, 'get_data_file', return_value=file),
+                    patch.object(SourceService,
+                                 'list_source_ids',
+                                 return_value={self.source.ref.id}),
+                    patch.object(DRSObject, '_request', return_value=drs_response)
+                ):
+                    response = self._http_client.request('GET',
+                                                         str(url),
+                                                         headers=headers,
+                                                         redirect=False)
+                self.assertEqual(expected_status, response.status)
+                body = json.loads(response.data)
+                self.assertEqual(expected_code, body['Code'])
+                if expected_status == 401:
+                    self.assertEqual('Authentication rejected by repository',
+                                     body['Message'])
+                    challenge = response.headers['WWW-Authenticate']
+                    prefix = ('Bearer error="invalid_token", '
+                              'error_description="RepositoryUnauthorizedError: ')
+                    self.assertTrue(challenge.startswith(prefix), challenge)
 
 
 class TestRepositoryFilesWithDSS(DCP1TestCase,

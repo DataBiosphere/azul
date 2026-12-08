@@ -289,11 +289,8 @@ class RepositoryRejectedBearerTokenError(InvalidBearerTokenError):
     revoked.
     """
 
-    def __init__(self,
-                 msg: str = 'Authentication rejected by repository',
-                 *,
-                 cause: Exception | None = None):
-        super().__init__(msg, cause=cause)
+    def __init__(self, *, cause: Exception | None = None):
+        super().__init__('Authentication rejected by repository', cause=cause)
 
 
 class UnusableBearerAccessTokenError(InvalidBearerTokenError):

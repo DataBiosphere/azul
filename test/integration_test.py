@@ -1694,14 +1694,11 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
         self.assertEqual(file_url.path.segments[0], 'repository')
         file_url.path.segments.insert(0, 'fetch')
         response = self._get_url_unchecked(GET, file_url)
-        if response.status == 401:
-            msg = json.loads(response.data)['Message']
-            prefix = 'Unexpected response from '
-            self.assertEqual(prefix, msg[:len(prefix)])
-            self.assertNotIn(str(config.tdr_service_url), msg)
-            return None
-        elif response.status == 403:
-            self._assert_requester_pays_denial(response)
+        if response.status == 403:
+            # Files hosted outside of Terra can't be downloaded
+            code = json.loads(response.data)['Code']
+            if code != 'ExternalDRSAuthenticationRequiredError':
+                self._assert_requester_pays_denial(response)
             return None
         else:
             self.assertEqual(200, response.status)

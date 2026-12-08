@@ -239,12 +239,19 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
             else:
                 headers = None
             drs_object = self.drs_object(file.drs_uri, authentication)
-            access = drs_object.get(access_method=AccessMethod.gs, headers=headers)
-            assert access.method is AccessMethod.https, R(str(access.method))
-            assert access.headers is None, R(str(access.headers))
-            signed_url = access.url
-            assert_signed_url_redactable(signed_url)
-            return signed_url
+            try:
+                access = drs_object.get(access_method=AccessMethod.gs, headers=headers)
+            except TerraUnauthorizedError as e:
+                # TDR rejected the user's access token with a 401. A 401 for the
+                # token of a service account is raised as an AssertionError
+                # instead because it indicates a misconfiguration of Azul.
+                raise RepositoryUnauthorizedError(*e.args) from e
+            else:
+                assert access.method is AccessMethod.https, R(str(access.method))
+                assert access.headers is None, R(str(access.headers))
+                signed_url = access.url
+                assert_signed_url_redactable(signed_url)
+                return signed_url
 
     def validate_version(self, version: str) -> None:
         parse_dcp2_version(version)

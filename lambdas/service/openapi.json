@@ -13931,7 +13931,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay for the download of the file, which Azul can't currently facilitate."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay for the download of the file, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
                     }
                 },
                 "tags": [
@@ -14049,7 +14049,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay for the download of the file, which Azul can't currently facilitate."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay for the download of the file, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
                     }
                 },
                 "tags": [

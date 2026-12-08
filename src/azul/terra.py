@@ -17,6 +17,7 @@ from time import (
 )
 from typing import (
     ClassVar,
+    Never,
     Self,
     TypedDict,
 )
@@ -715,7 +716,9 @@ class TDRClient(SAMClient, DRSClient):
         return cls(credentials_provider=UserCredentialsProvider(authentication))
 
     def drs_object(self, drs_url: furl) -> DRSObject:
-        return DRSObject(url=drs_url, http_client=self._http_client)
+        return TDRDRSObject(url=drs_url,
+                            http_client=self._http_client,
+                            tdr=self)
 
     def row_counts(self, source: TDRSourceRef) -> Mapping[str, int]:
         """
@@ -764,3 +767,22 @@ class TDRClient(SAMClient, DRSClient):
                 assert duos_id == json_str(consent_group['datasetIdentifier']), R(
                     'Mismatched identifiers', duos_id, consent_group)
                 return duos_id, body
+
+
+@attrs.frozen(kw_only=True)
+class TDRDRSObject(DRSObject):
+    """
+    A DRS object in TDR.
+    """
+    _tdr: TDRClient
+
+    def _raise_on_status(self,
+                         url: furl,
+                         response: urllib3.BaseHTTPResponse
+                         ) -> Never:
+        if response.status == 401:
+            # Because we send access tokens to TDR's DRS endpoints, we need to
+            # treat their 401 responses like those from TDR's other endpoints
+            raise self._tdr._unauthorized(str(url))
+        else:
+            super()._raise_on_status(url, response)
