@@ -1777,17 +1777,17 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 'unredactable token',
                 'Bearer not_a_token',
                 401,
-                'UnexpectedBearerTokenSyntaxError',
-                'Unexpected token syntax',
-                challenge('invalid_token', 'Unexpected token syntax')
+                'InvalidBearerTokenSyntaxError',
+                'Invalid token syntax',
+                challenge('invalid_token', 'Invalid token syntax')
             ),
             (
                 'token of another kind',
                 f'Bearer {refresh_token}',
                 401,
-                'UnexpectedBearerTokenSyntaxError',
-                'Unexpected token syntax',
-                challenge('invalid_token', 'Unexpected token syntax')
+                'InvalidBearerTokenSyntaxError',
+                'Invalid token syntax',
+                challenge('invalid_token', 'Invalid token syntax')
             )
         ]
         for description, header, status, code, message, expected_challenge in cases:

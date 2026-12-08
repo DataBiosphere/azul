@@ -25,6 +25,7 @@ from azul.auth import (
 from azul.chalice import (
     DeauthorizedBearerAccessTokenError,
     InvalidBearerAccessTokenError,
+    InvalidBearerTokenSyntaxError,
     LapsedBearerAccessTokenError,
     MissingAccessTokenError,
     OrphanedBearerAccessTokenError,
@@ -32,7 +33,6 @@ from azul.chalice import (
     UnacceptedPersonalAccessTokenError,
     UnacceptedServiceAccountTokenError,
     UnassociatedBearerAccessTokenError,
-    UnexpectedBearerTokenSyntaxError,
     UnsupportedAuthorizationSchemeError,
 )
 from azul.csp import (
@@ -267,7 +267,7 @@ class UserController(UnauthorizedResponseController,
                     '401': self._unauthorized_response(
                         MissingAccessTokenError,
                         UnsupportedAuthorizationSchemeError,
-                        UnexpectedBearerTokenSyntaxError,
+                        InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
                         RejectedBearerAccessTokenError,
                         OrphanedBearerAccessTokenError,
@@ -308,7 +308,7 @@ class UserController(UnauthorizedResponseController,
                     '401': self._unauthorized_response(
                         MissingAccessTokenError,
                         UnsupportedAuthorizationSchemeError,
-                        UnexpectedBearerTokenSyntaxError,
+                        InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
                         RejectedBearerAccessTokenError,
                         OrphanedBearerAccessTokenError
@@ -378,7 +378,7 @@ class UserController(UnauthorizedResponseController,
                     '401': self._unauthorized_response(
                         MissingAccessTokenError,
                         UnsupportedAuthorizationSchemeError,
-                        UnexpectedBearerTokenSyntaxError,
+                        InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
                         RejectedBearerAccessTokenError,
                         # A fresh access token is returned without consulting
@@ -653,7 +653,7 @@ class UserController(UnauthorizedResponseController,
             '401': self._unauthorized_response(
                 MissingAccessTokenError,
                 UnsupportedAuthorizationSchemeError,
-                UnexpectedBearerTokenSyntaxError,
+                InvalidBearerTokenSyntaxError,
                 InvalidBearerAccessTokenError,
                 RejectedBearerAccessTokenError,
                 OrphanedBearerAccessTokenError

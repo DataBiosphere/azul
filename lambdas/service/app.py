@@ -8,8 +8,8 @@ from azul.auth import (
     UnverifiedBearerTokenAuthentication,
 )
 from azul.chalice import (
+    InvalidBearerTokenSyntaxError,
     MalformedAuthorizationHeaderError,
-    UnexpectedBearerTokenSyntaxError,
     UnsupportedAuthorizationSchemeError,
 )
 from azul.health import (
@@ -287,12 +287,12 @@ class ServiceApp(HealthApp):
             else:
                 if auth_type.lower() == 'bearer':
                     if not is_redactable(auth_token):
-                        raise UnexpectedBearerTokenSyntaxError
+                        raise InvalidBearerTokenSyntaxError
                     else:
                         try:
                             return UnverifiedBearerTokenAuthentication.for_token(auth_token)
                         except UnexpectedTokenSyntaxError:
-                            raise UnexpectedBearerTokenSyntaxError
+                            raise InvalidBearerTokenSyntaxError
                 else:
                     raise UnsupportedAuthorizationSchemeError
 

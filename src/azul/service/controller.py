@@ -31,12 +31,12 @@ from azul.chalice import (
     ExpiredBearerPersonalAccessTokenError,
     InauthenticBearerPersonalAccessTokenError,
     InvalidBearerAccessTokenError,
+    InvalidBearerTokenSyntaxError,
     OrphanedBearerPersonalAccessTokenError,
     RejectedBearerAccessTokenError,
     RevokedBearerPersonalAccessTokenError,
     SuspendedBearerPersonalAccessTokenError,
     UnacceptedPersonalAccessTokenError,
-    UnexpectedBearerTokenSyntaxError,
     UnsupportedAuthorizationSchemeError,
 )
 from azul.filters import (
@@ -256,7 +256,7 @@ class ServiceController(SourceController,
             apat_cases = []
         return [
             UnsupportedAuthorizationSchemeError,
-            UnexpectedBearerTokenSyntaxError,
+            InvalidBearerTokenSyntaxError,
             InvalidBearerAccessTokenError,
             RejectedBearerAccessTokenError,
             *apat_cases

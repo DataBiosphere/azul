@@ -275,13 +275,13 @@ class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
     error = 'invalid_token'
 
 
-class UnexpectedBearerTokenSyntaxError(InvalidBearerTokenError):
+class InvalidBearerTokenSyntaxError(InvalidBearerTokenError):
     """
-    The token in the `Authorization` header has an unexpected syntax.
+    The token in the `Authorization` header is syntactically invalid.
     """
 
     def __init__(self):
-        super().__init__('Unexpected token syntax')
+        super().__init__('Invalid token syntax')
 
 
 class RepositoryRejectedBearerTokenError(InvalidBearerTokenError):
