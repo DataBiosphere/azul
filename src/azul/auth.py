@@ -152,6 +152,24 @@ class PersonalAccessTokenAuthentication(Authentication, UnverifiedPersonalAccess
                 f'jti={self.jti!r})')
 
 
+@attr.s(auto_attribs=True, frozen=True, kw_only=True)
+class ExchangedAccessTokenAuthentication(AccessTokenAuthentication):
+    """
+    A verified access token that this application obtained in exchange for a
+    verified APAT.
+    """
+    #: The APAT the access token was obtained in exchange for
+    apat: PersonalAccessTokenAuthentication
+
+    def __str__(self) -> str:
+        return (f'{type(self).__name__}('
+                f'token={redact(self.token, fullmatch=True)!r}, '
+                f'identity={self.identity()!r}, '
+                f'expiration={self.expiration!r}, '
+                f'service_account={self.service_account!r}, '
+                f'apat_jti={self.apat.jti!r})')
+
+
 @attr.s(auto_attribs=True, frozen=True)
 class HMACAuthentication(Authentication):
     key_id: str

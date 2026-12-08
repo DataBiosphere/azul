@@ -56,6 +56,7 @@ from azul import (
 )
 from azul.auth import (
     AccessTokenAuthentication,
+    ExchangedAccessTokenAuthentication,
     PersonalAccessTokenAuthentication,
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
@@ -66,6 +67,9 @@ from azul.deployment import (
 from azul.lib import (
     R,
     cached_property,
+)
+from azul.lib.attrs import (
+    devolve,
 )
 from azul.lib.json import (
     redact_json,
@@ -923,7 +927,7 @@ class UserService:
 
     def exchange_token(self,
                        uapat_auth: UnverifiedPersonalAccessTokenAuthentication
-                       ) -> AccessTokenAuthentication:
+                       ) -> ExchangedAccessTokenAuthentication:
         """
         Return an access token in exchange for a valid APAT. For an APAT to be
         considered valid, it must be signed, it must not be expired, it must
@@ -951,8 +955,9 @@ class UserService:
             # The user's item expires along with their refresh token
             log.warning('Unknown user of %s', apat_auth, exc_info=e)
             raise OrphanedPersonalAccessTokenError from e
-        log.info('Exchanged %s for %s', at_auth, apat_auth)
-        return at_auth
+        exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apat=apat_auth)
+        log.info('Exchanged %s for %s', exchanged_auth, apat_auth)
+        return exchanged_auth
 
     def _refreshed_access_token(self,
                                 user: User,

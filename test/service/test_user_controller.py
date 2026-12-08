@@ -46,6 +46,7 @@ from azul import (
 )
 from azul.auth import (
     AccessTokenAuthentication,
+    ExchangedAccessTokenAuthentication,
     UnverifiedAccessTokenAuthentication,
     UnverifiedPersonalAccessTokenAuthentication,
 )
@@ -836,8 +837,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             client_secret='mock_client_secret'
         )
         for result in results:
-            self.assertIsInstance(result, UnverifiedAccessTokenAuthentication)
+            self.assertIsInstance(result, ExchangedAccessTokenAuthentication)
             self.assertEqual(self._refreshed_access_token, result.token)
+            self.assertEqual(apat.token, result.apat.token)
         self.assertEqual([self._refreshed_access_token],
                          self._session_tokens()[UserService.apat_session_id])
         self.assertEqual([[self._mock_access_token]], self._user_session_tokens())
