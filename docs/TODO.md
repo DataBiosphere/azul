@@ -4,7 +4,7 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## Derive the message of a documented error from its docstring
+## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
 from the docstring of its exception class (`DocumentedError`,
@@ -37,7 +37,7 @@ from a few words to one or two sentences. Many unit tests and the integration
 test compare messages. Not filed.
 
 
-## The indexer's OpenAPI spec omits authentication
+## L: The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
 authenticates requests by their HMAC signature (`_authenticate`,
@@ -47,7 +47,7 @@ security requirements, globally or for any of its 16 operations. Older than this
 branch. Not filed.
 
 
-## Exception classes named `…Exception`
+## L: Exception classes named `…Exception`
 
 Most of Azul's exception classes end in `Error`, as is the convention in Python,
 but 14 end in `Exception`, outside of `attic/`:
@@ -72,7 +72,7 @@ Renaming `UnknownUserException` to `UnknownUserError`, and
 undone. Older than this branch. Not filed.
 
 
-## Rename APAT to API token (APIT)
+## M: Rename APAT to API token (APIT)
 
 Both the personal access token (APAT) and the OAuth 2.0 access token use the
 term "access". The APAT should be called an API token, abbreviated APIT. The
@@ -85,7 +85,7 @@ the term. Whether APATs have been promoted to `prod` hasn't been checked. Not
 filed.
 
 
-## The `/user` endpoints verify the access token in the handler
+## M: The `/user` endpoints verify the access token in the handler
 
 `ServiceController._authentication` (`src/azul/service/controller.py:294`)
 verifies an access token before the handler runs, and translates
@@ -101,7 +101,7 @@ duplicate and leave the context manager with the cases of a service account
 and an unknown user. Not filed.
 
 
-## APATs revived by the victim's logins
+## L: APATs revived by the victim's logins
 
 A deviation from the design in #452. An APAT is suspended while the user's most
 recent login is past the reauthorization limit. A login by the legitimate user
@@ -110,7 +110,7 @@ therefore revives APATs an attacker minted, up to the APATs' 30-day expiration
 not revisited.
 
 
-## `/user/authorize` fails with a 500 without a refresh token
+## H: `/user/authorize` fails with a 500 without a refresh token
 
 `authorize` reads `response['refresh_token']` unconditionally
 (`src/azul/service/user_service.py:451`). Google only returns a refresh token if
@@ -119,7 +119,7 @@ the client passes `access_type=offline` and, after the first authorization,
 should be a 401 or a 403, which one is undecided. Not filed.
 
 
-## `/user/authorize` answers an outage at Google with a 400
+## H: `/user/authorize` answers an outage at Google with a 400
 
 Inferred from the code, not tested. `token_for_code` asserts with `R` that
 Google's token endpoint responded with a 200
@@ -130,7 +130,7 @@ An authorization code that Google rejects, because it expired or was already
 used, should still yield a 400. Not filed.
 
 
-## A rotated refresh token is ignored
+## M: A rotated refresh token is ignored
 
 When Google returns a new refresh token while Azul refreshes an access token,
 Azul keeps using the one stored by the last `/user/authorize`. It should store
@@ -140,7 +140,7 @@ token was issued. Whether Google rotates refresh tokens for Azul's client type
 is unverified. Not filed.
 
 
-## Revoked APATs can become valid again
+## L: Revoked APATs can become valid again
 
 Inferred from the code, not tested. A user item that expires and is recreated by
 a new login starts over with `min_jti = max_jti = 0`
@@ -151,7 +151,7 @@ included. Possible fixes: jtis that are never reused, or checking `iat` against
 a stored value. Not filed.
 
 
-## A stored access token may have been revoked
+## L: A stored access token may have been revoked
 
 `exchange_token` only checks the expiration of the stored access token, so a
 token revoked by a logout breaks the user's APATs. Filed as #8500. Whether this
