@@ -90,34 +90,34 @@
             }
         }
     },
-    "docker.io/gitlab/gitlab-ce:19.6.2-ce.0": {
-        "digest": "sha256:926ff73d53698c1e3724e65a8be5cc980bd18104f87db6d8d461c6f7a84d7bba",
-        "mirror_digest": "sha256:15bc555921d26f9bd5a9d43de3af818f1d8f47a2be1cc8f89cc6cd3713af0261",
+    "docker.io/gitlab/gitlab-ce:19.7.0-ce.0": {
+        "digest": "sha256:ee679d1bf127f7494bf39b8028193b4fab2dc71705856c19fc6f78ef94fc3716",
+        "mirror_digest": "sha256:702feecdde038438250b2d1269ee54d018679db90fcadbc2c3b944ecf203bf79",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:5629a7287ea1011cf0dac5efdf04749c96177aef350907e90c42a2db711e6448",
-                "id": "sha256:f0e3d703314267518b87f9b46d8065c51e4023d7769f255c1471d16a15922831",
+                "digest": "sha256:b4271e412afa83b17eb9d41b31c8f525f8739cdd6c1eaa3303dd9efae50138b8",
+                "id": "sha256:00a59064f0958d3cabfbd6e36c15878382b2d9fcc0dce6cfca545a5eca17eb28",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:97e8f37369c2e7577b9397b55b6bbafb8176e6129511c054b1aeabeb6b6707b4",
-                "id": "sha256:6b162720af9ae66831a2a59934a0333b819f27280fee42e3d00e501da7feacc6",
+                "digest": "sha256:c11e60b349443d059c91536e00e0bce7ab8f983229f9adb95719bf3555a9e513",
+                "id": "sha256:9f72c5637412e03d603633d70100785c43910532f019eec0e73673b71c9debe1",
                 "platform": "linux/arm64"
             }
         }
     },
-    "docker.io/gitlab/gitlab-runner:ubuntu-v19.6.1": {
-        "digest": "sha256:d10e5671b9ab568128103a52337504e5a20ca1fa7b3978431bb4395590e5e2cf",
-        "mirror_digest": "sha256:900fbef46db93e659471b0d33f2c7a443535b50f3401702624fb31e7b0776120",
+    "docker.io/gitlab/gitlab-runner:ubuntu-v19.7.0": {
+        "digest": "sha256:38e4920459df37a1ead36c8d02116c876e584134ce99bfe7dea2e50e7d81afdf",
+        "mirror_digest": "sha256:b6980b467c18e8b70b86a370fa13dcb5a91b6f7e7806d1880565b21d3a8e9b48",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b",
-                "id": "sha256:68a49c8989101b3dfb062f7e1fe8450251e000c1a3d2a8b0b736db2ce8183220",
+                "digest": "sha256:bb08f3c39206720bba7144e57d4d33e01a58305b25454a6d3b787b86be75962e",
+                "id": "sha256:b07c9cb39d859699887cab787801cf2fa24c6d0f55141dcc902bf11e1d9dcf62",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:137f26c233c9be5d20147ac35a2be24294f7363e7f576a758a7c97f6b9e8eecc",
-                "id": "sha256:07f48637b2759c0d287dd56b07c6482498bf5496d5c94a4f31486efcf303eaa7",
+                "digest": "sha256:bf8e694bbe98d744a313931ea8cd2678dda0997572653483d5edadc9ac629e6a",
+                "id": "sha256:0cd1b43381a9c64e6da5d5ae35847d45430bdc233ebff65d250ced31cd02b557",
                 "platform": "linux/arm64"
             }
         }
