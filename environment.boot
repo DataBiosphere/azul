@@ -1,5 +1,5 @@
 azul_python_version=3.14.11
-azul_python_image=docker.io/library/python@sha256:eb2bb1545ef6529b332b678ce4650cbe708e1e6582b5e5ec7b5146f20889f351
+azul_python_image=docker.io/library/python@sha256:72eb3237dc082d58cf935f0149653a1753029be90e6425c2499c92cde958c604
 azul_docker_version=29.10.2
 azul_terraform_version=1.17.3
 azul_awscli_version=2.44.6

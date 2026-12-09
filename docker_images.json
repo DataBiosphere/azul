@@ -16,17 +16,17 @@
         }
     },
     "docker.io/library/python:3.14.11-slim-trixie": {
-        "digest": "sha256:4f5e968fa5626f4e8cd05b669f930d985d25643c98017d71e4a013f42c5debe0",
-        "mirror_digest": "sha256:eb2bb1545ef6529b332b678ce4650cbe708e1e6582b5e5ec7b5146f20889f351",
+        "digest": "sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76",
+        "mirror_digest": "sha256:72eb3237dc082d58cf935f0149653a1753029be90e6425c2499c92cde958c604",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:fdf871d39d588d384e803adde1436664fd3edef1edee65e75385d6336ab6f55b",
-                "id": "sha256:4b302a36e2e5f3702c265b97b32bcc45fe0647c759ea0805e0a9ae593403cb4f",
+                "digest": "sha256:8548aabd3961a19911cca28aabb3791b9301a018a99af27e5105b49db1b15b12",
+                "id": "sha256:a99c02734fa49f927511fed6a1a2783574127e7d4b58958e547cdf004a7f0bec",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:43563e7576dd8e2cf3dc78d604c1cc09b0c3d7e1c0d344ec64ded97e8dd9a338",
-                "id": "sha256:a4aa1044a277058731c7cca19accb3f78e5aea5d0f9de5fb9071c8820bca6803",
+                "digest": "sha256:078a9749779e596fb8de1df43eec3501f730393f537766141fddf557b376d179",
+                "id": "sha256:68f783cbd3403ff64be75ab5d8c824fcd175f98f222fe84e4c3f7a77df4f5f9e",
                 "platform": "linux/arm64"
             }
         }
@@ -80,12 +80,12 @@
         }
     },
     "docker.io/clamav/clamav:1.5.5": {
-        "digest": "sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614",
-        "mirror_digest": "sha256:951b554b7836797b7a8c1da63d03616586c6716a6a1e586a6feab5711dbdc164",
+        "digest": "sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
+        "mirror_digest": "sha256:c595cab1a77b3b7d95cfa93125fab0f76f4f515faa53271292970f41a1f051fa",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:9b2f34be1f8be02f58edb1c8868dca99d6e04f8f8daf191f8448c762f563dde3",
-                "id": "sha256:cf8299376c95c9749ac399976c67d79d51e3bd5a5433ad21779f4545e7bbfb0d",
+                "digest": "sha256:8681c5ff4167d092926bf9a677d55a52d495850b64284407292f75b81d79c78e",
+                "id": "sha256:0a6b2f64f6fbb0f521f197c316a00bf6f37c20b673dda35b817c64c3c2bfa8fe",
                 "platform": "linux/amd64"
             }
         }
