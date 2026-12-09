@@ -29,28 +29,28 @@ used, should still yield a 400. Not filed.
 The OpenAPI spec already takes the description of each case of a 401 or 403
 from the docstring of its exception class (`DocumentedError`,
 `src/azul/chalice.py:144`), but the message in the response body is still a
-string hard-coded in the class's `__init__`, and siblings often share one, like
-the five subclasses of `InvalidBearerPersonalAccessTokenError`
-(`src/azul/chalice.py:351`). Deriving the message from the docstring as well
-would collect all of a case's text in one place, give each case a distinct
-message, and make most leaf `__init__` methods unnecessary. Some conventions
-need to be settled first:
+string hard-coded in the class's `__init__` or in a mixin, and different cases
+sometimes share one, like the two cases that use the mixin
+`RepositoryRejectedAccessTokenError` (`src/azul/chalice.py:296`). Deriving the
+message from the docstring as well would collect all of a case's text in one
+place, give each case a distinct message, and make most leaf `__init__` methods
+unnecessary. Some conventions need to be settled first:
 
 - how a dynamic detail is added to the docstring, like the message that
-  `RequesterPaysRequiredError` (`src/azul/service/repository_controller.py:82`)
+  `RequesterPaysRequiredError` (`src/azul/service/repository_controller.py:81`)
   forwards from the DRS server, or the name of the contract in
-  `UnacceptedContractError` (`src/azul/service/index_controller.py:129`)
+  `UnacceptedContractError` (`src/azul/service/index_controller.py:128`)
 
-- whether the sentence that `ReauthorizationRequiredError`
-  (`src/azul/chalice.py:394`) appends moves into the docstrings of its
-  subclasses, and thereby into the spec
+- whether the sentence that the mixin `ReauthorizationRequiredError`
+  (`src/azul/chalice.py:321`) appends moves into the docstrings of the classes
+  that use it, and thereby into the spec
 
 - what a message makes of Markdown, like backticks and the link in the
   description of `UnacceptedContractError`, which only the controller can
   provide
 
 Further considerations: without a cause, `error_description`
-(`src/azul/chalice.py:220`) is the message, and `rfc6749_nqschar` substitutes
+(`src/azul/chalice.py:225`) is the message, and `rfc6749_nqschar` substitutes
 `'` for `"` and `/` for `\` in it, so a test should keep those out of
 docstrings, for the challenge to match the body. Docstrings would become a
 runtime dependency, missing under `python -OO`. Messages would grow from a few
