@@ -27,7 +27,7 @@ from azul.chalice import (
     InvalidBearerAccessTokenError,
     InvalidBearerTokenSyntaxError,
     LapsedBearerAccessTokenError,
-    MissingAccessTokenError,
+    MissingAuthorizationHeaderError,
     OrphanedBearerAccessTokenError,
     RejectedBearerAccessTokenError,
     UnacceptedPersonalAccessTokenError,
@@ -265,7 +265,7 @@ class UserController(UnauthorizedResponseController,
                         )
                     },
                     '401': self._unauthorized_response(
-                        MissingAccessTokenError,
+                        MissingAuthorizationHeaderError,
                         UnsupportedAuthorizationSchemeError,
                         InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
@@ -306,7 +306,7 @@ class UserController(UnauthorizedResponseController,
                         ''')
                     },
                     '401': self._unauthorized_response(
-                        MissingAccessTokenError,
+                        MissingAuthorizationHeaderError,
                         UnsupportedAuthorizationSchemeError,
                         InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
@@ -376,7 +376,7 @@ class UserController(UnauthorizedResponseController,
                     },
                     **self._user_error_responses,
                     '401': self._unauthorized_response(
-                        MissingAccessTokenError,
+                        MissingAuthorizationHeaderError,
                         UnsupportedAuthorizationSchemeError,
                         InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
@@ -651,7 +651,7 @@ class UserController(UnauthorizedResponseController,
     def _user_error_responses(self) -> JSON:
         return {
             '401': self._unauthorized_response(
-                MissingAccessTokenError,
+                MissingAuthorizationHeaderError,
                 UnsupportedAuthorizationSchemeError,
                 InvalidBearerTokenSyntaxError,
                 InvalidBearerAccessTokenError,
@@ -725,7 +725,7 @@ class UserController(UnauthorizedResponseController,
         elif isinstance(auth, UnverifiedAccessTokenAuthentication):
             return auth
         else:
-            raise MissingAccessTokenError
+            raise MissingAuthorizationHeaderError
 
     @contextmanager
     def _rejecting_unusable_token(self) -> Iterator[None]:

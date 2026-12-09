@@ -251,13 +251,13 @@ class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
     error = None
 
 
-class MissingAccessTokenError(MissingBearerTokenError):
+class MissingAuthorizationHeaderError(MissingBearerTokenError):
     """
-    No OAuth 2.0 access token was provided in the `Authorization` header.
+    The request carried no Authorization header.
     """
 
     def __init__(self):
-        super().__init__('Missing access token')
+        super().__init__('Missing Authorization header')
 
 
 class UnsupportedAuthorizationSchemeError(MissingBearerTokenError):

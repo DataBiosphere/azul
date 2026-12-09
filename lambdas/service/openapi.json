@@ -14364,7 +14364,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- This application no longer associates the access token with an authorization of this application by the user.\n\n- The access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- This application no longer associates the access token with an authorization of this application by the user.\n\n- The access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14410,7 +14410,7 @@
                         "description": "\nAll access tokens, personal access tokens and\nauthorizations were invalidated\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14494,7 +14494,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and this application no longer associates the access token with an authorization of this application by the user.\n\n- The access token is about to expire, and the access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and this application no longer associates the access token with an authorization of this application by the user.\n\n- The access token is about to expire, and the access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14593,7 +14593,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14690,7 +14690,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- No OAuth 2.0 access token was provided in the `Authorization` header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
