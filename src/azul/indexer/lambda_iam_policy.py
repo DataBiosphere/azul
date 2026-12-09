@@ -179,7 +179,7 @@ policy = {
                 's3:PutObject'
             ],
             'Resource': [
-                '${aws_s3_bucket.%s.arn}/health/*' % config.storage_term,
+                f'{aws.storage_bucket_arn}/health/*',
             ]
         },
         {

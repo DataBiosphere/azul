@@ -23,6 +23,26 @@ Note that as of September 2026, the issue number(s) must be occur in parentheses
 and at the end of section titles, instead of the beginning.
 
 
+Terra rejects manifests from the storage bucket of a blue-green instance (#8540)
+================================================================================
+
+Developer
+~~~~~~~~~
+
+The storage bucket, which holds manifests and the cached health status, moved
+from the main Terraform component to the ``base`` component. For deployments
+managed by CI, the move happens automatically. For each of your personal
+deployments, apply the ``base`` component first, which adopts the existing
+bucket, and then deploy the main component, which forgets it without
+destroying it::
+
+    _select foo.base.local
+    make -C terraform/base apply
+
+    _select foo.local
+    make deploy
+
+
 Reindexing is disruptive in stable deployments (#6026)
 ======================================================
 

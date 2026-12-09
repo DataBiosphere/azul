@@ -1710,6 +1710,8 @@ def env() -> Mapping[str, str | None]:
 
         'AZUL_DEPLOYMENT_STAGE': 'anvilprod',
 
+        'azul_blue_green_mode': '1',
+
         'AZUL_DOMAIN_NAME': 'explore.anvilproject.org',
 
         'AZUL_CATALOGS': base64.b64encode(bz2.compress(json.dumps({

@@ -1004,7 +1004,10 @@ class ManifestGenerator(metaclass=ABCMeta):
             # canonical host name should not be reused when an otherwise
             # identical request for it is made through the alias host name while
             # that instance is live. This is because the manifest embeds file
-            # URLs that reference the host name from the manifest request.
+            # URLs that reference the host name from the manifest request. Both
+            # instances share the storage bucket, so without the base URL, the
+            # other instance could even serve that manifest after a switch,
+            # with file URLs that lead to an instance that may be resting.
             str(self.base_url),
             filter_string
         ]
