@@ -33,12 +33,12 @@ from azul.chalice import (
     InvalidBearerAccessTokenError,
     InvalidBearerTokenSyntaxError,
     OrphanedBearerPersonalAccessTokenError,
+    PersonalAccessTokensNotSupportedError,
     RejectedBearerAccessTokenError,
     RepositoryRejectedBearerAccessTokenError,
     RepositoryRejectedExchangedAccessTokenError,
     RevokedBearerPersonalAccessTokenError,
     SuspendedBearerPersonalAccessTokenError,
-    UnacceptedPersonalAccessTokenError,
     UnsupportedAuthorizationSchemeError,
 )
 from azul.filters import (
@@ -288,7 +288,7 @@ class ServiceController(SourceController,
         if self.accepts_personal_access_token:
             return []
         else:
-            return [UnacceptedPersonalAccessTokenError]
+            return [PersonalAccessTokensNotSupportedError]
 
     def _authentication(self) -> Authentication | None:
         authentication = super()._authentication()

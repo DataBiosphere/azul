@@ -487,7 +487,7 @@ class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
         super().__init__('Malformed Authorization header')
 
 
-class UnacceptedPersonalAccessTokenError(ForbiddenError, DocumentedError):
+class PersonalAccessTokensNotSupportedError(ForbiddenError, DocumentedError):
     """
     A personal access token was provided, but the endpoint does not accept
     those.
@@ -497,7 +497,7 @@ class UnacceptedPersonalAccessTokenError(ForbiddenError, DocumentedError):
         super().__init__('Personal access tokens not supported by this endpoint')
 
 
-class UnacceptedServiceAccountTokenError(ForbiddenError, DocumentedError):
+class ServiceAccountAccessTokensNotSupportedError(ForbiddenError, DocumentedError):
     """
     A service account access token was provided, but the endpoint does not
     accept those.
@@ -1529,7 +1529,7 @@ class Controller:
                 isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication)
                 and not self.accepts_personal_access_token
             ):
-                raise UnacceptedPersonalAccessTokenError
+                raise PersonalAccessTokensNotSupportedError
         return authentication
 
     def _query_params(self, request: Request) -> MultiDict:

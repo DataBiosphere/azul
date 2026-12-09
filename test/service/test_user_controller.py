@@ -1124,7 +1124,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             responses = self._token_responses(self._mock_service_account_token)
             token_info.assert_called_once()
         expected_body = {
-            'Code': 'UnacceptedServiceAccountTokenError',
+            'Code': 'ServiceAccountAccessTokensNotSupportedError',
             'Message': 'Service account access tokens not supported by this endpoint'
         }
         for response in responses:
@@ -1932,7 +1932,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         response = self._http_client.request('GET', url, headers=headers)
         self.assertEqual(403, response.status)
         self.assertEqual({
-            'Code': 'UnacceptedPersonalAccessTokenError',
+            'Code': 'PersonalAccessTokensNotSupportedError',
             'Message': 'Personal access tokens not supported by this endpoint'
         }, json.loads(response.data))
         self.assertNotIn('WWW-Authenticate', response.headers)

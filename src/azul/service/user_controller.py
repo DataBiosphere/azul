@@ -29,9 +29,9 @@ from azul.chalice import (
     LapsedBearerAccessTokenError,
     MissingAuthorizationHeaderError,
     OrphanedBearerAccessTokenError,
+    PersonalAccessTokensNotSupportedError,
     RejectedBearerAccessTokenError,
-    UnacceptedPersonalAccessTokenError,
-    UnacceptedServiceAccountTokenError,
+    ServiceAccountAccessTokensNotSupportedError,
     UnassociatedBearerAccessTokenError,
     UnsupportedAuthorizationSchemeError,
 )
@@ -664,8 +664,8 @@ class UserController(UnauthorizedResponseController,
     @property
     def _user_forbidden_response(self) -> JSON:
         return self._forbidden_response(
-            UnacceptedPersonalAccessTokenError,
-            UnacceptedServiceAccountTokenError
+            PersonalAccessTokensNotSupportedError,
+            ServiceAccountAccessTokensNotSupportedError
         )
 
     def _get_user(self) -> JSON:
@@ -721,7 +721,7 @@ class UserController(UnauthorizedResponseController,
         """
         auth = self._authentication()
         if isinstance(auth, UnverifiedPersonalAccessTokenAuthentication):
-            raise UnacceptedPersonalAccessTokenError
+            raise PersonalAccessTokensNotSupportedError
         elif isinstance(auth, UnverifiedAccessTokenAuthentication):
             return auth
         else:
@@ -742,7 +742,7 @@ class UserController(UnauthorizedResponseController,
         except RejectedAccessTokenError as e:
             raise RejectedBearerAccessTokenError(cause=e)
         except ServiceAccountException:
-            raise UnacceptedServiceAccountTokenError
+            raise ServiceAccountAccessTokensNotSupportedError
         except UnknownUserException as e:
             raise OrphanedBearerAccessTokenError(cause=e)
 
