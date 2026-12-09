@@ -1,16 +1,16 @@
 {
     "docker.io/library/docker:29.10.1": {
-        "digest": "sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0",
-        "mirror_digest": "sha256:1d1fac53a0ba3ca19bdb9ec7053b41dd64eccc4be14d6aa1667ba58fcfbb4233",
+        "digest": "sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f",
+        "mirror_digest": "sha256:51de472e3e704fedc9f4e03bfbdde295a49f5453c57cb823cce5fc09d74f2130",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:d367ae4192b30dd0559d1d21cfe7a9465c5b03344960eb51cdfcb5479e765d79",
-                "id": "sha256:2ab7d648da65b97e42411fbbb2a820a224cb1876e555f02c2cdfd49a8ef17dbb",
+                "digest": "sha256:7cf9bd36769c77fbcdad6eb3d272dff7036ce951202b264ff24918e361d68671",
+                "id": "sha256:ce72e97a9231f950a07a585c867d3165e59c1283509b7b2e6648a82682460f54",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:d2ba16ec0f9292faa45c303cc01156f853937ca6dd1fd9bbf6579dea5aff1c41",
-                "id": "sha256:5828c0f8e3a3909413bbf036cdc1bd0aea2ad78c040529cea206959e7090ab3d",
+                "digest": "sha256:5f253cd47bcb974a8ccc61ef2232487589b73434c82519aac0ee20696c981310",
+                "id": "sha256:aa8045ee7fd0c349e44deeb9abbace0c730a5c2f8e2ac40affaeed74f95c7ce6",
                 "platform": "linux/arm64"
             }
         }
@@ -80,12 +80,12 @@
         }
     },
     "docker.io/clamav/clamav:1.5.5": {
-        "digest": "sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614",
-        "mirror_digest": "sha256:951b554b7836797b7a8c1da63d03616586c6716a6a1e586a6feab5711dbdc164",
+        "digest": "sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56",
+        "mirror_digest": "sha256:2cd940e1bb7323185b41db53269f46be84d0dd878dc7e8ab19010261b0531ab7",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:9b2f34be1f8be02f58edb1c8868dca99d6e04f8f8daf191f8448c762f563dde3",
-                "id": "sha256:cf8299376c95c9749ac399976c67d79d51e3bd5a5433ad21779f4545e7bbfb0d",
+                "digest": "sha256:ca5bf3e02432df21b3896d62117c6fe1458bc40a509bed8ef82c6e308a2144c4",
+                "id": "sha256:79663bcf65da865cdba2567bb610a5dc34a03ef504cb4c27eb13dcbc1ae523ec",
                 "platform": "linux/amd64"
             }
         }
@@ -123,17 +123,17 @@
         }
     },
     "docker.io/library/docker:29.10.1-dind": {
-        "digest": "sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0",
-        "mirror_digest": "sha256:1d1fac53a0ba3ca19bdb9ec7053b41dd64eccc4be14d6aa1667ba58fcfbb4233",
+        "digest": "sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f",
+        "mirror_digest": "sha256:51de472e3e704fedc9f4e03bfbdde295a49f5453c57cb823cce5fc09d74f2130",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:d367ae4192b30dd0559d1d21cfe7a9465c5b03344960eb51cdfcb5479e765d79",
-                "id": "sha256:2ab7d648da65b97e42411fbbb2a820a224cb1876e555f02c2cdfd49a8ef17dbb",
+                "digest": "sha256:7cf9bd36769c77fbcdad6eb3d272dff7036ce951202b264ff24918e361d68671",
+                "id": "sha256:ce72e97a9231f950a07a585c867d3165e59c1283509b7b2e6648a82682460f54",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:d2ba16ec0f9292faa45c303cc01156f853937ca6dd1fd9bbf6579dea5aff1c41",
-                "id": "sha256:5828c0f8e3a3909413bbf036cdc1bd0aea2ad78c040529cea206959e7090ab3d",
+                "digest": "sha256:5f253cd47bcb974a8ccc61ef2232487589b73434c82519aac0ee20696c981310",
+                "id": "sha256:aa8045ee7fd0c349e44deeb9abbace0c730a5c2f8e2ac40affaeed74f95c7ce6",
                 "platform": "linux/arm64"
             }
         }
