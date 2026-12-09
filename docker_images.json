@@ -15,18 +15,18 @@
             }
         }
     },
-    "docker.io/library/python:3.14.10-slim-trixie": {
-        "digest": "sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b",
-        "mirror_digest": "sha256:16a7e920310639e335a1d98ea3ddcf058bef29d5a0b85d5acb754861345fab74",
+    "docker.io/library/python:3.14.11-slim-trixie": {
+        "digest": "sha256:4f5e968fa5626f4e8cd05b669f930d985d25643c98017d71e4a013f42c5debe0",
+        "mirror_digest": "sha256:eb2bb1545ef6529b332b678ce4650cbe708e1e6582b5e5ec7b5146f20889f351",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:080b4f1282edb604b21e61dfca35d1d215ed6cd1c17de27ccfc34e6fadc4ee49",
-                "id": "sha256:4b74c6e5e78ddbfdaa81ef4dd02520c3c5b727309a2fbe2af73584ab933d0173",
+                "digest": "sha256:fdf871d39d588d384e803adde1436664fd3edef1edee65e75385d6336ab6f55b",
+                "id": "sha256:4b302a36e2e5f3702c265b97b32bcc45fe0647c759ea0805e0a9ae593403cb4f",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:4106fd2b23bc61f5822ee27318c96fd6f1c0696c79ef0f5e2bcc9034bf159e59",
-                "id": "sha256:35e2c414c66196c31b7163dea4549dc4de8d8605517627bbd605eabc40bd7f60",
+                "digest": "sha256:43563e7576dd8e2cf3dc78d604c1cc09b0c3d7e1c0d344ec64ded97e8dd9a338",
+                "id": "sha256:a4aa1044a277058731c7cca19accb3f78e5aea5d0f9de5fb9071c8820bca6803",
                 "platform": "linux/arm64"
             }
         }
