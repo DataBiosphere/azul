@@ -31,18 +31,18 @@
             }
         }
     },
-    "docker.io/ucscgi/azul-pycharm:2025.3.6.2-93": {
-        "digest": "sha256:39ff036495331e31a43a4e1fae379ee3432cde5d798aa86e31e3238a5eb0b1c2",
-        "mirror_digest": "sha256:6d18d29fd4f1100db6bde919b1cfb23239f74ef71387bbf86cc582e500f7a019",
+    "docker.io/ucscgi/azul-pycharm:2025.3.6.3-94": {
+        "digest": "sha256:18f6b91f1a62ab1829694baedb6511e109bea6dc217b5d9989e012db8edc4ae4",
+        "mirror_digest": "sha256:05af4f8b0baa8f920995c2b77c29104cd205efa5ccd253d4bd1032e932387dc2",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:ec60a8b732a243d34904bffb822a1c03fa9f97fa3b00e66acf6c3310436f0571",
-                "id": "sha256:c38be4975b153aa118265279ab8955fb6260e473943f4ca4593720bfcb028362",
+                "digest": "sha256:9795610899deff97bc778fdd406bb367946e801d37660de7768b9235eb0ecd74",
+                "id": "sha256:b426f5da6729735d685935871106b4e0650817b4be402238919998c674c93f17",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:4f2d83ec146b7bf99d3a5dd785a4395f71fab4a9dd0f0b26a5fbf9643103a943",
-                "id": "sha256:de0724f54731801718a439d07a570d3c5d840beb0da94e65c6e327e5f9e5571a",
+                "digest": "sha256:9ff6078a1a856f73e540f6e1ba2664849d872e2c66f45741c8b4deedbfa4a46b",
+                "id": "sha256:17e66a70662a3d4ae526795ce3f6b5ba89989c79b9838eefb59cc902e99e8623",
                 "platform": "linux/arm64"
             }
         }
