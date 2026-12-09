@@ -144,7 +144,9 @@ class Session(JSONTypedDict):
     - its last access token expires
 
     - it exceeds the reauthorization limit, unless it is the APAT session,
-      which is merely suspended until the user's next authorization
+      which is merely suspended
+
+    - it is the APAT session and the user authorizes this application again
 
     - it is the earliest started of :attr:`UserService.max_sessions` non-APAT
       sessions when the user starts another one
@@ -504,22 +506,21 @@ class UserService:
         """
         Add a session of the given ID to the sessions of the given user, holding
         the given access token, which the user just obtained by authorizing this
-        application. Drop the sessions that can't be continued and, if
-        necessary, evict the sessions that started earliest.
+        application. End the APAT session, drop the sessions that can't be
+        continued and, if necessary, evict the sessions that started earliest.
         """
         self._prune_sessions(user)
         sessions = user['sessions']
         authorization_time = user['authorization_time']
+        # The access tokens in the APAT session descend from an earlier
+        # authorization, which may have been revoked since. The next exchange of
+        # an APAT starts a new APAT session with the user's new refresh token.
+        sessions.pop(self.apat_session_id, None)
         for id, session in list(sessions.items()):
             # Sessions past the limit can't be continued
-            if id != self.apat_session_id and self._is_past_limit(session):
+            if self._is_past_limit(session):
                 del sessions[id]
-        apat_session = sessions.get(self.apat_session_id)
-        if apat_session is not None:
-            apat_session['authorization_time'] = max(authorization_time,
-                                                     apat_session['authorization_time'])
-        ids = [id for id in sessions if id != self.apat_session_id]
-        ids.sort(key=lambda id: sessions[id]['authorization_time'])
+        ids = sorted(sessions, key=lambda id: sessions[id]['authorization_time'])
         for id in ids[:max(0, len(ids) + 1 - self.max_sessions)]:
             log.info('Evicting session %r of user %r from %r', id, user['sub'], user['iss'])
             del sessions[id]

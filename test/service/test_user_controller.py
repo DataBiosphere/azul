@@ -894,11 +894,12 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             # returned
             with self.assertRaises(SuspendedPersonalAccessTokenError):
                 self._service.exchange_token(apat)
-            # Logging in again makes the APAT usable again
+            # Logging in again makes the APAT usable again. The login ended
+            # the APAT session, so the exchange starts a new one.
             with self._mock_token_for_code():
                 self._authorize()
             result = self._service.exchange_token(apat)
-            token_for_refresh.assert_not_called()
+            token_for_refresh.assert_called_once()
         self.assertEqual(self._refreshed_access_token, result.token)
 
     def test_exchange_token_reverifies_stored_token(self):
@@ -940,6 +941,19 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 with self.assertRaises(DeauthorizedPersonalAccessTokenError):
                     self._service.exchange_token(apat)
             token_for_refresh.assert_not_called()
+        # Logging in again makes the APAT usable again right away, even though
+        # the revoked access token in the APAT session hasn't expired yet
+        new_refresh_token = '1//new_refresh_token'
+        with self._mock_token_for_code(refresh_token=new_refresh_token):
+            self._authorize()
+        with self._mock_token_for_refresh() as token_for_refresh:
+            result = self._service.exchange_token(apat)
+        token_for_refresh.assert_called_once_with(
+            refresh_token=new_refresh_token,
+            client_id=self._mock_client_id,
+            client_secret='mock_client_secret'
+        )
+        self.assertEqual(self._refreshed_access_token, result.token)
 
     def test_exchange_token_unregistered_stored_token(self):
         apat = self._authorize_and_mint()
@@ -1006,13 +1020,22 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self.assertRaises(InauthenticPersonalAccessTokenError):
             self._service.exchange_token(auth)
 
-    def test_exchange_token_survives_reauthorization(self):
+    def test_apat_survives_authorization(self):
         apat = self._authorize_and_mint()
         with self._mock_token_for_refresh():
             self._service.exchange_token(apat)
-        with self._mock_token_for_code(refresh_token='1//new_refresh_token'):
+        new_refresh_token = '1//new_refresh_token'
+        with self._mock_token_for_code(refresh_token=new_refresh_token):
             self._authorize()
-        result = self._service.exchange_token(apat)
+        with self._mock_token_for_refresh() as token_for_refresh:
+            result = self._service.exchange_token(apat)
+        # The login ended the APAT session, so the exchange starts a new one
+        # with the new refresh token
+        token_for_refresh.assert_called_once_with(
+            refresh_token=new_refresh_token,
+            client_id=self._mock_client_id,
+            client_secret='mock_client_secret'
+        )
         self.assertEqual(self._refreshed_access_token, result.token)
 
     def test_exchange_token_revoked(self):
@@ -1718,16 +1741,25 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 ):
                     self._authorize()
                 self.assertEqual(expected_tokens, self._user_session_tokens())
-                # The APAT session survives, and follows the most recent
-                # authorization
-                sessions = self._load_user()['sessions']
-                apat_session = sessions[UserService.apat_session_id]
-                self.assertEqual(later, apat_session['authorization_time'])
-                self.assertEqual([self._refreshed_access_token],
-                                 [t['access_token'] for t in apat_session['access_tokens']])
+                # Every authorization ends the APAT session
+                self.assertNotIn(UserService.apat_session_id, self._session_tokens())
         # The access token of the dropped session was unregistered
         with self._mock_token_info():
             response = self._get_user(self._mock_access_token)
+        self.assertEqual(401, response.status)
+        self.assertEqual(self._unregistered_body, json.loads(response.data))
+
+    def test_authorize_ends_apat_session(self):
+        apat = self._authorize_and_mint()
+        with self._mock_token_for_refresh():
+            at_auth = self._service.exchange_token(apat)
+        self.assertIn(UserService.apat_session_id, self._session_tokens())
+        with self._mock_token_for_code(access_token='ya29.new_access_token'):
+            self._authorize()
+        self.assertNotIn(UserService.apat_session_id, self._session_tokens())
+        # The access token of the APAT session was unregistered
+        with self._mock_token_info():
+            response = self._get_user(at_auth.token)
         self.assertEqual(401, response.status)
         self.assertEqual(self._unregistered_body, json.loads(response.data))
 
