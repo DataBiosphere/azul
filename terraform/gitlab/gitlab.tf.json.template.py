@@ -287,10 +287,10 @@ runner_image, _ = resolve_docker_image_for_pull('gitlab_runner')
 # For instructions on finding the latest CIS-hardened AMI, see "Updating the AMI
 # for GitLab instances" section in OPERATOR.rst.
 #
-# CIS Amazon Linux 2023 Benchmark - Level 1 - v11 -prod-fvm47vekg24oc
+# CIS Amazon Linux 2023 Benchmark - Level 1 - v12 -prod-fvm47vekg24oc
 #
 ami_id = {
-    'us-east-1': 'ami-0d5d9375bf8170fa2'
+    'us-east-1': 'ami-0e5e2f63eb23710a7'
 }
 
 # For instructions on finding the latest Amazon Linux 2023 release, see
