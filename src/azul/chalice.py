@@ -355,7 +355,7 @@ class RejectedBearerAccessTokenError(UnusableBearerAccessTokenError):
     """
 
 
-class InvalidBearerPersonalAccessTokenError(InvalidBearerTokenError):
+class UnusableBearerPersonalAccessTokenError(InvalidBearerTokenError):
     """
     This application rejected the personal access token in the request.
     """
@@ -364,20 +364,20 @@ class InvalidBearerPersonalAccessTokenError(InvalidBearerTokenError):
         super().__init__('Invalid personal access token', cause=cause)
 
 
-class InauthenticBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+class InauthenticBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The personal access token in the request is malformed or wasn't signed by
     this application.
     """
 
 
-class ExpiredBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+class ExpiredBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The personal access token has expired.
     """
 
 
-class OrphanedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+class OrphanedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     This application has no record of the authorization of this application
     by the user the personal access token was issued to, for example
@@ -385,13 +385,13 @@ class OrphanedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenErr
     """
 
 
-class RevokedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+class RevokedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The personal access token was revoked.
     """
 
 
-class DeauthorizedBearerPersonalAccessTokenError(InvalidBearerPersonalAccessTokenError):
+class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The authorization of this application by the user the personal access
     token was issued to was revoked or has expired.
