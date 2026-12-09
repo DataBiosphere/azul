@@ -290,7 +290,8 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                 body = json.loads(response.data)
                 self.assertEqual(expected_code, body['Code'])
                 if expected_status == 401:
-                    self.assertEqual('Authentication rejected by repository',
+                    self.assertEqual('Authentication rejected by repository. '
+                                     'This may be fixed after the user authorizes this application again.',
                                      body['Message'])
                     challenge = response.headers['WWW-Authenticate']
                     prefix = ('Bearer error="invalid_token", '

@@ -1254,7 +1254,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(401, response.status)
                 self.assertEqual({
                     'Code': code,
-                    'Message': 'Authentication rejected by repository'
+                    'Message': 'Authentication rejected by repository. '
+                               'This may be fixed after the user authorizes this application again.'
                 }, json.loads(response.data))
                 self.assertEqual(
                     'Bearer error="invalid_token", '

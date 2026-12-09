@@ -306,10 +306,18 @@ class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
 
     This class is intended as a mixin for exception classes representing the
     case in which a token became unusable for the above reason.
+
+    Its exception message suggests that reauthorizing this application
+    remedies every known cause, but only tentatively, since the repository
+    might reject the user's access tokens for another, unrelated cause.
     """
 
     def __init__(self, *, cause: Exception | None = None):
-        super().__init__('Authentication rejected by repository', cause=cause)
+        super().__init__(
+            'Authentication rejected by repository. '
+            'This may be fixed after the user authorizes this application again.',
+            cause=cause
+        )
 
     @classmethod
     def for_authentication(cls,
