@@ -198,6 +198,13 @@ class AuthenticationError(ChaliceUnhandledError,
         raise NotImplementedError
 
     def __init__(self, msg: str, *, cause: Exception | None = None):
+        """
+        :param msg: The message in the body of the response
+
+        :param cause: The cause of this exception. It's used to populate the
+                      `error_description` attribute of the challenge. If None,
+                      this exception is used to populate that attribute.
+        """
         super().__init__(msg)
         self.cause = cause
 
@@ -222,7 +229,7 @@ class AuthenticationError(ChaliceUnhandledError,
     }
 
     @property
-    def error_description(self) -> str:
+    def _error_description(self) -> str:
         if self.cause is None:
             return str(self)
         else:
@@ -235,7 +242,7 @@ class AuthenticationError(ChaliceUnhandledError,
         else:
             attributes = {
                 'error': self.error,
-                'error_description': self.error_description
+                'error_description': self._error_description
             }
             return 'Bearer ' + ', '.join(
                 name + '=' + double_quote(rfc6749_nqschar(value))
