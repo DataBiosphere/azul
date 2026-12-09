@@ -337,15 +337,15 @@ class UnusableBearerAccessTokenError(InvalidBearerTokenError):
     token in the request.
     """
 
-    def __init__(self, *, cause: Exception):
-        super().__init__('Unusable access token', cause=cause)
-
 
 class InvalidBearerAccessTokenError(UnusableBearerAccessTokenError):
     """
     The authorization server rejected the OAuth 2.0 access token, for example
     because it expired or was revoked.
     """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token rejected by authorization server', cause=cause)
 
 
 class RejectedBearerAccessTokenError(UnusableBearerAccessTokenError):
@@ -354,14 +354,14 @@ class RejectedBearerAccessTokenError(UnusableBearerAccessTokenError):
     but this application doesn't.
     """
 
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token rejected by this application', cause=cause)
+
 
 class UnusableBearerPersonalAccessTokenError(InvalidBearerTokenError):
     """
     This application rejected the personal access token in the request.
     """
-
-    def __init__(self, *, cause: Exception):
-        super().__init__('Unusable personal access token', cause=cause)
 
 
 class InauthenticBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
@@ -370,11 +370,17 @@ class InauthenticBearerPersonalAccessTokenError(UnusableBearerPersonalAccessToke
     this application.
     """
 
+    def __init__(self, *, cause: Exception):
+        super().__init__('Personal access token is not valid', cause=cause)
+
 
 class ExpiredBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The personal access token has expired.
     """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Personal access token has expired', cause=cause)
 
 
 class OrphanedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
@@ -384,11 +390,17 @@ class OrphanedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenEr
     because it expired.
     """
 
+    def __init__(self, *, cause: Exception):
+        super().__init__("Application has no record of the token's owner", cause=cause)
+
 
 class RevokedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The personal access token was revoked.
     """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Personal access token has been revoked', cause=cause)
 
 
 class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
@@ -396,6 +408,9 @@ class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTok
     The authorization of this application by the user the personal access
     token was issued to was revoked or has expired.
     """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization was revoked or has expired', cause=cause)
 
 
 class ReauthorizationRequiredError(InvalidBearerTokenError):
@@ -449,9 +464,6 @@ class LapsedAuthorizationError(ReauthorizationRequiredError):
     hours, with the replacement field `{hours}`.
     """
 
-    def __init__(self, *, cause: Exception):
-        super().__init__('Authorization lapsed', cause=cause)
-
     @classmethod
     def spec_description(cls, controller: Controller) -> str:
         hours = f'{config.reauthorization_limit / 3600:g}'
@@ -465,6 +477,9 @@ class LapsedBearerAccessTokenError(LapsedAuthorizationError):
     user granted more than {hours} hours ago.
     """
 
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization lapsed', cause=cause)
+
 
 class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
     """
@@ -472,6 +487,9 @@ class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
     application more than {hours} hours ago. The token becomes usable again
     once the user authorizes this application again.
     """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Personal access token is suspended', cause=cause)
 
 
 class InvalidBearerRequestError(BadRequestError, AuthenticationError):

@@ -814,7 +814,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         if status == 401:
                             expected_body = {
                                 'Code': code,
-                                'Message': 'Unusable access token'
+                                'Message': self._access_token_messages[not_none(code)]
                             }
                             self.assertEqual(expected_body, json.loads(response.data))
 
@@ -1134,7 +1134,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_interior_case_class(self):
         cause = InvalidAccessTokenError()
         with self.assertRaises(AssertionError):
-            UnusableBearerAccessTokenError(cause=cause)
+            UnusableBearerAccessTokenError('Unusable access token', cause=cause)
         InvalidBearerAccessTokenError(cause=cause)
 
     def test_unauthorized_cases(self):
@@ -1340,7 +1340,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(401, response.status)
                 expected_body = {
                     'Code': 'RejectedBearerAccessTokenError',
-                    'Message': 'Unusable access token'
+                    'Message': 'Access token rejected by this application'
                 }
                 self.assertEqual(expected_body, json.loads(response.data))
                 token_for_refresh.assert_not_called()
@@ -1374,9 +1374,14 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                    'The user must authorize this application again.'
     }
 
+    _access_token_messages = {
+        'InvalidBearerAccessTokenError': 'Access token rejected by authorization server',
+        'RejectedBearerAccessTokenError': 'Access token rejected by this application'
+    }
+
     _unregistered_body = {
         'Code': 'RejectedBearerAccessTokenError',
-        'Message': 'Unusable access token'
+        'Message': 'Access token rejected by this application'
     }
 
     _past_limit_body = {
@@ -1885,7 +1890,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         self.assertEqual(401, response.status)
                         expected_body = {
                             'Code': code,
-                            'Message': 'Unusable access token'
+                            'Message': self._access_token_messages[code]
                         }
                         self.assertEqual(expected_body, json.loads(response.data))
                         self.assertEqual(f'Bearer {challenge}',
