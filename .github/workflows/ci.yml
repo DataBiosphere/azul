@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '${{ env.azul_python_version }}'
 
-      - uses: 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d'  # v10.4.0
+      - uses: 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'  # v10.4.2
         # The action reads `required-version` from `pyproject.toml`.
         with:
           enable-cache: true
@@ -136,12 +136,12 @@ jobs:
 
       - run: 'cat environment.boot >> "$GITHUB_ENV"'
 
-      - uses: 'github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934'  # v4.39.5
+      - uses: 'github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3'  # v4.39.6
         with:
           languages: '${{ matrix.language }}'
           config-file: './.github/codeql/codeql-config.yml'
           queries: 'security-and-quality'
 
-      - uses: 'github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934'  # v4.39.5
+      - uses: 'github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3'  # v4.39.6
         with:
           category: '/language:${{matrix.language}}'
