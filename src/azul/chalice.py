@@ -246,7 +246,8 @@ class BearerChallengeError(ChaliceUnhandledError,
 class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
     """
     The request lacked an Authorization header, or the header used a scheme
-    other than `Bearer`.
+    other than `Bearer`. Meant to be rendered as a response with status 401 and
+    a plain Bearer challenge header.
     """
     error = None
 
@@ -272,7 +273,8 @@ class UnsupportedAuthorizationSchemeError(MissingBearerTokenError):
 class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
     """
     This application or the authorization server rejected the bearer token in
-    the request.
+    the request. Meant to be rendered as a response with status 401 and a
+    Bearer challenge header with the error code `invalid_token`.
     """
     error = 'invalid_token'
 
@@ -469,7 +471,9 @@ class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
 
 class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
     """
-    The request is malformed, as far as the bearer token is concerned.
+    The request is malformed, as far as the bearer token is concerned. Meant
+    to be rendered as a response with status 400 and a Bearer challenge header
+    with the error code `invalid_request`.
     """
     error = 'invalid_request'
 
