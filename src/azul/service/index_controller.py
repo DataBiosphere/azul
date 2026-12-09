@@ -16,7 +16,6 @@ from typing import (
 import attr
 from chalice.app import (
     BadRequestError,
-    ForbiddenError,
     NotFoundError,
 )
 from furl import (
@@ -31,8 +30,8 @@ from azul.auth import (
     Authentication,
 )
 from azul.chalice import (
+    AuthorizationError,
     Controller,
-    DocumentedError,
     MissingBearerTokenError,
     RepositoryRefusedAccessError,
 )
@@ -108,16 +107,16 @@ from azul.service.user_service import (
 log = logging.getLogger(__name__)
 
 
-class UnauthorizedRegisteredAccessError(MissingBearerTokenError):
+class UnauthenticatedRegisteredAccessError(MissingBearerTokenError):
     """
-    Registered access was requested without an access token.
+    Registered access was requested without an OAuth 2.0 access token.
     """
 
     def __init__(self):
         super().__init__('Registered access requires authentication')
 
 
-class ExcludedIdentityError(ForbiddenError, DocumentedError):
+class ExcludedIdentityError(AuthorizationError):
     """
     The user is not eligible for registered access.
     """
@@ -126,7 +125,7 @@ class ExcludedIdentityError(ForbiddenError, DocumentedError):
         super().__init__('The user is not eligible for registered access.')
 
 
-class UnacceptedContractError(ForbiddenError, DocumentedError):
+class UnacceptedContractError(AuthorizationError):
     """
     Registered access was requested by a user who has yet to accept the
     current version of the contract for it.
@@ -209,6 +208,7 @@ class IndexController(QueryController):
                     '''),
                     **responses.json_content(self._hit_schema)
                 },
+                '400': self._token_bad_request_response,
                 '401': self._index_unauthorized_response,
                 '403': self._index_forbidden_response,
                 '404': {
@@ -231,7 +231,7 @@ class IndexController(QueryController):
     @property
     def _summary_unauthorized_response(self) -> JSON:
         return self._unauthorized_response(
-            UnauthorizedRegisteredAccessError,
+            UnauthenticatedRegisteredAccessError,
             *self._token_unauthorized_cases,
             *self._repository_unauthorized_cases
         )
@@ -239,14 +239,12 @@ class IndexController(QueryController):
     @property
     def _index_forbidden_response(self) -> JSON:
         return self._forbidden_response(
-            *self._token_forbidden_cases,
             RepositoryRefusedAccessError
         )
 
     @property
     def _search_forbidden_response(self) -> JSON:
         return self._forbidden_response(
-            *self._token_forbidden_cases,
             RepositoryRefusedAccessError,
             InaccessibleSourceFilterError
         )
@@ -254,7 +252,6 @@ class IndexController(QueryController):
     @property
     def _summary_forbidden_response(self) -> JSON:
         return self._forbidden_response(
-            *self._token_forbidden_cases,
             ExcludedIdentityError,
             UnacceptedContractError,
             RepositoryRefusedAccessError,
@@ -305,6 +302,7 @@ class IndexController(QueryController):
                         )
                     )
                 },
+                '400': self._token_bad_request_response,
                 '401': self._index_unauthorized_response,
                 '403': self._search_forbidden_response
             }
@@ -374,6 +372,7 @@ class IndexController(QueryController):
                         for the [GET method]({search_spec_link}).
                     ''')
                 },
+                '400': self._token_bad_request_response,
                 '401': (
                     self._summary_unauthorized_response
                     if for_summary else
@@ -420,6 +419,7 @@ class IndexController(QueryController):
     @property
     def _summary_error_responses(self) -> JSON:
         return {
+            '400': self._token_bad_request_response,
             '401': self._summary_unauthorized_response,
             '403': self._summary_forbidden_response
         }
@@ -623,7 +623,7 @@ class IndexController(QueryController):
             if name is None:
                 raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer registered access')
             elif authentication is None:
-                raise UnauthorizedRegisteredAccessError
+                raise UnauthenticatedRegisteredAccessError
             elif identities is not None and authentication.identity() not in identities:
                 raise ExcludedIdentityError
             else:

@@ -270,14 +270,14 @@ class UserCredentialsProvider(TerraCredentialsProvider):
         return TokenCredentials(self.token, scopes=self.oauth2_scopes())
 
     def unauthorized(self, resource: str):
-        return TerraUnauthorizedError(
+        return TerraAuthenticationError(
             f'{resource} rejected the access token of the current user, for '
             f'example because it expired.'
         )
 
     def forbidden(self, resource: str):
         scopes = ', '.join(self.oauth2_scopes())
-        return TerraForbiddenError(
+        return TerraAuthorizationError(
             f'The current user is not authorized to access {resource} or that '
             f'resource does not exist. Make sure that it exists, that the user '
             f'is registered with Terra, and that the following access scopes '
@@ -289,14 +289,14 @@ class TerraClientException(Exception):
     pass
 
 
-class TerraUnauthorizedError(TerraClientException):
+class TerraAuthenticationError(TerraClientException):
     """
     A Terra service responded with a 401 to a request made with a user's
     credentials, because it rejected those credentials.
     """
 
 
-class TerraForbiddenError(TerraClientException):
+class TerraAuthorizationError(TerraClientException):
     """
     A Terra service responded with a 403 to a request made with a user's
     credentials, because it accepted those credentials but refused the user

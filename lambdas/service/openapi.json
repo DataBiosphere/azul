@@ -1096,7 +1096,15 @@
             "head": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -1117,7 +1125,7 @@
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index__entity_type_).\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -1128,7 +1136,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -2890,7 +2898,15 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -3021,7 +3037,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -3032,7 +3048,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n, with filters provided in the request body.\n",
@@ -4795,7 +4811,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -4926,7 +4950,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -4937,7 +4961,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n.\n",
@@ -6702,7 +6726,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -6809,7 +6841,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -6820,7 +6852,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra."
+                        "description": "The repository refused the user access, for example because the user is not registered with Terra."
                     },
                     "404": {
                         "description": "\nNo entity of the given type has the given UUID, in the\ngiven catalog and among the sources the request is\nauthorized to access.\n"
@@ -6869,7 +6901,15 @@
             "head": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -6890,7 +6930,7 @@
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index_summary).\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- Registered access was requested without an OAuth 2.0 access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -6901,7 +6941,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8543,7 +8583,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -8615,7 +8663,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- Registered access was requested without an access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.",
+                        "description": "One of the following applies:\n\n- Registered access was requested without an OAuth 2.0 access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -8626,7 +8674,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "Statistics on the data present across all entities.",
@@ -10270,7 +10318,15 @@
             "put": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -10318,7 +10374,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -10329,7 +10385,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "tags": [
@@ -11987,7 +12043,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -12035,7 +12099,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12044,9 +12108,6 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
-                    },
-                    "403": {
-                        "description": "A personal access token was provided, but the endpoint does not accept those."
                     },
                     "410": {
                         "description": "\nThe manifest preparation job has expired. Request a\nnew preparation using the `PUT /manifest/files`\nendpoint.\n"
@@ -12064,7 +12125,15 @@
             "put": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -12127,7 +12196,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the access token in the request, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -12138,7 +12207,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "tags": [
@@ -13796,7 +13865,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -13859,7 +13936,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13868,9 +13945,6 @@
                                 "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
-                    },
-                    "403": {
-                        "description": "A personal access token was provided, but the endpoint does not accept those."
                     }
                 },
                 "tags": [
@@ -13885,7 +13959,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -13920,7 +14002,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The personal access token in the request is malformed or wasn't signed by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token in the request, for example because it was revoked.\n\n- The repository rejected the access token that this application obtained in exchange for the personal access token in the request, for example because the user's authorization of this application was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The personal access token in the request is malformed or wasn't signed by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\n- The repository rejected the OAuth 2.0 access token that this application obtained in exchange for the personal access token in the request, for example because the user's authorization of this application was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -13931,7 +14013,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay for the download of the file, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
                     }
                 },
                 "tags": [
@@ -13996,7 +14078,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14038,7 +14128,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The personal access token in the request is malformed or wasn't signed by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token in the request, for example because it was revoked.\n\n- The repository rejected the access token that this application obtained in exchange for the personal access token in the request, for example because the user's authorization of this application was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The personal access token in the request is malformed or wasn't signed by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\n- The repository rejected the OAuth 2.0 access token that this application obtained in exchange for the personal access token in the request, for example because the user's authorization of this application was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14049,7 +14139,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user has not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay for the download of the file, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
                     }
                 },
                 "tags": [
@@ -14113,7 +14203,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14166,7 +14264,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The personal access token in the request is malformed or wasn't signed by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the access token in the request, for example because it was revoked.\n\n- The repository rejected the access token that this application obtained in exchange for the personal access token in the request, for example because the user's authorization of this application was revoked.",
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The personal access token in the request is malformed or wasn't signed by this application.\n\n- The personal access token has expired.\n\n- This application has no record of the authorization of this application by the user the personal access token was issued to, for example because it expired.\n\n- The personal access token was revoked.\n\n- The user the personal access token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the personal access token was issued to was revoked or has expired.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\n- The repository rejected the OAuth 2.0 access token that this application obtained in exchange for the personal access token in the request, for example because the user's authorization of this application was revoked.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14177,7 +14275,7 @@
                         }
                     },
                     "403": {
-                        "description": "The repository refused the user access, for example because the user has not registered with Terra."
+                        "description": "The repository refused the user access, for example because the user is not registered with Terra."
                     }
                 },
                 "summary": "List available data sources",
@@ -14326,7 +14424,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14364,7 +14470,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- This application no longer associates the access token with an authorization of this application by the user.\n\n- The access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- This application no longer associates the OAuth 2.0 access token with an authorization of this application by the user.\n\n- The OAuth 2.0 access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14375,7 +14481,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- A service account access token was provided, but the endpoint does not accept those."
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Obtain a personal access token",
@@ -14389,7 +14495,15 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14410,7 +14524,7 @@
                         "description": "\nAll access tokens, personal access tokens and\nauthorizations were invalidated\n"
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14421,7 +14535,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- A service account access token was provided, but the endpoint does not accept those."
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Revoke all tokens and authorizations",
@@ -14435,7 +14549,15 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14494,7 +14616,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and this application no longer associates the access token with an authorization of this application by the user.\n\n- The access token is about to expire, and the access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and this application no longer associates the OAuth 2.0 access token with an authorization of this application by the user.\n\n- The access token is about to expire, and the OAuth 2.0 access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14505,7 +14627,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- A service account access token was provided, but the endpoint does not accept those."
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Obtain a fresh OAuth 2.0 access token in exchange for one that is about to expire",
@@ -14519,7 +14641,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14593,7 +14723,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14604,7 +14734,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- A service account access token was provided, but the endpoint does not accept those."
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Retrieve information about the user, such as which contracts they accepted",
@@ -14616,7 +14746,15 @@
             "patch": {
                 "responses": {
                     "400": {
-                        "description": "\nThe request body is invalid, it names a contract\nor version of a contract that does not exist, or\nthe SHA-256 digest does not match the version\n"
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The request body is invalid, it names a contract or version of a contract that does not exist, or the SHA-256 digest does not match the version.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14690,7 +14828,7 @@
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14701,7 +14839,7 @@
                         }
                     },
                     "403": {
-                        "description": "One of the following applies:\n\n- A personal access token was provided, but the endpoint does not accept those.\n\n- A service account access token was provided, but the endpoint does not accept those."
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Update information about the user, such as the contracts they accepted",

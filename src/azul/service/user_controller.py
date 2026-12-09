@@ -27,6 +27,7 @@ from azul.chalice import (
     InvalidBearerAccessTokenError,
     InvalidBearerTokenSyntaxError,
     LapsedBearerAccessTokenError,
+    MalformedAuthorizationHeaderError,
     MissingAuthorizationHeaderError,
     OrphanedBearerAccessTokenError,
     PersonalAccessTokensNotSupportedError,
@@ -80,6 +81,7 @@ from azul.service.contract_service import (
     NoSuchContractError,
 )
 from azul.service.controller import (
+    BadRequestResponseController,
     ForbiddenResponseController,
     UnauthorizedResponseController,
 )
@@ -100,7 +102,8 @@ class UserUpdate(JSONTypedDict):
     accepted_contracts: NotRequired[dict[str, ContractAcceptance | None] | None]
 
 
-class UserController(UnauthorizedResponseController,
+class UserController(BadRequestResponseController,
+                     UnauthorizedResponseController,
                      ForbiddenResponseController):
     accepts_personal_access_token = True
     _json_content_type = 'application/json'
@@ -264,6 +267,7 @@ class UserController(UnauthorizedResponseController,
                             )
                         )
                     },
+                    '400': self._user_bad_request_response(),
                     '401': self._unauthorized_response(
                         MissingAuthorizationHeaderError,
                         UnsupportedAuthorizationSchemeError,
@@ -305,6 +309,7 @@ class UserController(UnauthorizedResponseController,
                             authorizations were invalidated
                         ''')
                     },
+                    '400': self._user_bad_request_response(),
                     '401': self._unauthorized_response(
                         MissingAuthorizationHeaderError,
                         UnsupportedAuthorizationSchemeError,
@@ -478,14 +483,12 @@ class UserController(UnauthorizedResponseController,
                         '''),
                         **json_content(self._user_schema)
                     },
-                    '400': {
-                        'description': fd('''
-                            The request body is invalid, it names a contract
-                            or version of a contract that does not exist, or
-                            the SHA-256 digest does not match the version
-                        ''')
-                    },
-                    **self._user_error_responses
+                    **self._user_error_responses,
+                    '400': self._user_bad_request_response(' '.join(fd('''
+                        The request body is invalid, it names a contract or
+                        version of a contract that does not exist, or the
+                        SHA-256 digest does not match the version.
+                    ''').split()))
                 }
             }
         )
@@ -650,6 +653,7 @@ class UserController(UnauthorizedResponseController,
     @property
     def _user_error_responses(self) -> JSON:
         return {
+            '400': self._user_bad_request_response(),
             '401': self._unauthorized_response(
                 MissingAuthorizationHeaderError,
                 UnsupportedAuthorizationSchemeError,
@@ -661,10 +665,20 @@ class UserController(UnauthorizedResponseController,
             '403': self._user_forbidden_response
         }
 
+    def _user_bad_request_response(self, *cases: str) -> JSON:
+        """
+        The OpenAPI specification of a 400 response from an endpoint that
+        requires an access token, in the given additional cases
+        """
+        return self._bad_request_response(
+            *cases,
+            MalformedAuthorizationHeaderError,
+            PersonalAccessTokensNotSupportedError
+        )
+
     @property
     def _user_forbidden_response(self) -> JSON:
         return self._forbidden_response(
-            PersonalAccessTokensNotSupportedError,
             ServiceAccountAccessTokensNotSupportedError
         )
 

@@ -28,8 +28,8 @@ from azul.lib.types import (
     JSONs,
 )
 from azul.plugins import (
-    RepositoryForbiddenError,
-    RepositoryUnauthorizedError,
+    RepositoryAuthenticationError,
+    RepositoryAuthorizationError,
 )
 from azul.service.source_service import (
     SourceService,
@@ -50,9 +50,9 @@ class SourceController(Controller):
                      ) -> JSONs:
         try:
             sources = self._source_service.list_sources(catalog, authentication)
-        except RepositoryUnauthorizedError as e:
+        except RepositoryAuthenticationError as e:
             raise RepositoryRejectedAccessTokenError.for_authentication(authentication, cause=e)
-        except RepositoryForbiddenError:
+        except RepositoryAuthorizationError:
             raise RepositoryRefusedAccessError
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
@@ -80,9 +80,9 @@ class SourceController(Controller):
                          ) -> set[str]:
         try:
             source_ids = self._source_service.list_source_ids(catalog, authentication)
-        except RepositoryUnauthorizedError as e:
+        except RepositoryAuthenticationError as e:
             raise RepositoryRejectedAccessTokenError.for_authentication(authentication, cause=e)
-        except RepositoryForbiddenError:
+        except RepositoryAuthorizationError:
             raise RepositoryRefusedAccessError
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)

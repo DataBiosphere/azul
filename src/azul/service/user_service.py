@@ -228,8 +228,8 @@ class UnknownUserException(Exception):
 
 class ServiceAccountException(UnknownUserException):
     """
-    The access token belongs to a service account. A service account can't
-    invoke the authorization code flow, so it is never a user of this
+    The OAuth 2.0 access token belongs to a service account. A service account
+    can't invoke the authorization code flow, so it is never a user of this
     application.
     """
 
@@ -285,25 +285,26 @@ class DeauthorizedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
 
 class RejectedAccessTokenError(Exception):
     """
-    The authorization server accepted the access token but this application
-    doesn't, because it was issued to a party this application doesn't accept
-    tokens from, or because it is a user's access token that this application
-    didn't obtain.
+    The authorization server accepted the OAuth 2.0 access token but this
+    application doesn't, because it was issued to a party this application
+    doesn't accept tokens from, or because it is a user's access token that
+    this application didn't obtain.
     """
 
 
 class ReauthorizationLimitError(Exception):
     """
-    The authorization of this application that started the access token's
-    session is too long ago for the token to be refreshed or for an APAT to be
-    minted with it.
+    The authorization of this application that started the session of the
+    OAuth 2.0 access token is too long ago for the token to be refreshed or for
+    an APAT to be minted with it.
     """
 
 
 class UnknownSessionError(Exception):
     """
-    The access token doesn't belong to any of its user's non-APAT sessions.
-    This can happen in the following rare or transitional situations:
+    The OAuth 2.0 access token doesn't belong to any of its user's non-APAT
+    sessions. This can happen in the following rare or transitional
+    situations:
 
     1) The token was obtained less than one hour before the introduction of
        sessions is deployed. This is transitional.

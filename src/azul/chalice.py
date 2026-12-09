@@ -163,14 +163,19 @@ class DocumentedError(ChaliceError):
         return not_none(cls.__doc__)
 
 
-class BearerChallengeError(ChaliceUnhandledError,
-                           DocumentedError,
-                           metaclass=ABCMeta):
+class AuthenticationError(ChaliceUnhandledError,
+                          DocumentedError,
+                          metaclass=ABCMeta):
     """
-    A request was expected to carry a bearer token but failed to authenticate.
-    The response carries a challenge for the `Bearer` scheme in the
-    `WWW-Authenticate` header, as specified by RFC 6750, section 3. In order to
-    define a response status, subclasses must also derive from the respective
+    The request was expected to carry an Authorization header with a `Bearer`
+    token authenticating the client, but at least one of those expectations
+    wasn't met.
+
+    This exception is meant to be rendered as a status 400 or 401 response
+    carrying a `WWW-Authenticate` header with a challenge for the `Bearer`
+    scheme, as specified by RFC 6750, section 3.
+
+    In order to set a response status, subclasses must also inherit the
     ChaliceViewError subclass for that status.
     """
     # This class inherits ChaliceUnhandledError so that middleware can add the
@@ -243,7 +248,7 @@ class BearerChallengeError(ChaliceUnhandledError,
         return Response(body, status_code=self.STATUS_CODE, headers=headers)
 
 
-class MissingBearerTokenError(UnauthorizedError, BearerChallengeError):
+class MissingBearerTokenError(UnauthorizedError, AuthenticationError):
     """
     The request lacked an Authorization header, or the header used a scheme
     other than `Bearer`. Meant to be rendered as a response with status 401 and
@@ -270,7 +275,7 @@ class UnsupportedAuthorizationSchemeError(MissingBearerTokenError):
         super().__init__('Unsupported authorization scheme')
 
 
-class InvalidBearerTokenError(UnauthorizedError, BearerChallengeError):
+class InvalidBearerTokenError(UnauthorizedError, AuthenticationError):
     """
     This application or the authorization server rejected the bearer token in
     the request. Meant to be rendered as a response with status 401 and a
@@ -290,7 +295,7 @@ class InvalidBearerTokenSyntaxError(InvalidBearerTokenError):
 
 class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
     """
-    The repository rejected an access token.
+    The repository rejected an OAuth 2.0 access token.
     """
 
     def __init__(self, *, cause: Exception | None = None):
@@ -313,16 +318,16 @@ class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
 
 class RepositoryRejectedBearerAccessTokenError(RepositoryRejectedAccessTokenError):
     """
-    The repository rejected the access token in the request, for example
-    because it was revoked.
+    The repository rejected the OAuth 2.0 access token in the request, for
+    example because it was revoked.
     """
 
 
 class RepositoryRejectedExchangedAccessTokenError(RepositoryRejectedAccessTokenError):
     """
-    The repository rejected the access token that this application obtained in
-    exchange for the personal access token in the request, for example because
-    the user's authorization of this application was revoked.
+    The repository rejected the OAuth 2.0 access token that this application
+    obtained in exchange for the personal access token in the request, for
+    example because the user's authorization of this application was revoked.
     """
 
 
@@ -338,8 +343,8 @@ class UnusableBearerAccessTokenError(InvalidBearerTokenError):
 
 class InvalidBearerAccessTokenError(UnusableBearerAccessTokenError):
     """
-    The authorization server rejected the access token, for example because
-    it expired or was revoked.
+    The authorization server rejected the OAuth 2.0 access token, for example
+    because it expired or was revoked.
     """
 
 
@@ -418,7 +423,7 @@ class OrphanedBearerAccessTokenError(ReauthorizationRequiredError):
 
 class UnassociatedBearerAccessTokenError(ReauthorizationRequiredError):
     """
-    This application no longer associates the access token with an
+    This application no longer associates the OAuth 2.0 access token with an
     authorization of this application by the user.
     """
 
@@ -455,9 +460,9 @@ class LapsedAuthorizationError(ReauthorizationRequiredError):
 
 class LapsedBearerAccessTokenError(LapsedAuthorizationError):
     """
-    The access token was obtained, directly or through `/user/reauthorize`,
-    from an authorization of this application that the user granted more
-    than {hours} hours ago.
+    The OAuth 2.0 access token was obtained, directly or through
+    `/user/reauthorize`, from an authorization of this application that the
+    user granted more than {hours} hours ago.
     """
 
 
@@ -469,13 +474,29 @@ class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
     """
 
 
-class InvalidBearerRequestError(BadRequestError, BearerChallengeError):
+class InvalidBearerRequestError(BadRequestError, AuthenticationError):
     """
-    The request is malformed, as far as the bearer token is concerned. Meant
-    to be rendered as a response with status 400 and a Bearer challenge header
-    with the error code `invalid_request`.
+    The `Authorization` header in the request is malformed or carries a kind
+    of bearer token that the endpoint doesn't accept. Meant to be rendered as
+    a response with status 400 and a Bearer challenge header with the error
+    code `invalid_request`.
     """
     error = 'invalid_request'
+
+    #: The OpenAPI specification of the header, for the `headers` property of
+    #: a 400 response that can be caused by this exception
+    #:
+    headers_spec: ClassVar[JSON] = {
+        'WWW-Authenticate': responses.header(str, description='''
+            A challenge as specified by [RFC 6750, section 3][1], when
+            applicable. Its `error` attribute is `invalid_request`, and its
+            `error_description` attribute explains why, for example:
+
+            `Bearer error="invalid_request", error_description="Malformed Authorization header"`
+
+            [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
+        ''')
+    }
 
 
 class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
@@ -487,7 +508,7 @@ class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
         super().__init__('Malformed Authorization header')
 
 
-class PersonalAccessTokensNotSupportedError(ForbiddenError, DocumentedError):
+class PersonalAccessTokensNotSupportedError(InvalidBearerRequestError):
     """
     A personal access token was provided, but the endpoint does not accept
     those.
@@ -497,20 +518,27 @@ class PersonalAccessTokensNotSupportedError(ForbiddenError, DocumentedError):
         super().__init__('Personal access tokens not supported by this endpoint')
 
 
-class ServiceAccountAccessTokensNotSupportedError(ForbiddenError, DocumentedError):
+class AuthorizationError(ForbiddenError, DocumentedError):
     """
-    A service account access token was provided, but the endpoint does not
-    accept those.
+    Valid credentials were provided but the requested resource is not
+    accessible. Meant to be rendered as a 403 response.
+    """
+
+
+class ServiceAccountAccessTokensNotSupportedError(AuthorizationError):
+    """
+    A valid OAuth 2.0 access token of a service account was provided, but the
+    endpoint does not accept those.
     """
 
     def __init__(self):
         super().__init__('Service account access tokens not supported by this endpoint')
 
 
-class RepositoryRefusedAccessError(ForbiddenError, DocumentedError):
+class RepositoryRefusedAccessError(AuthorizationError):
     """
     The repository refused the user access, for example because the user
-    has not registered with Terra.
+    is not registered with Terra.
     """
 
     def __init__(self):
@@ -623,7 +651,7 @@ class AzulChaliceApp(Chalice):
     def _bearer_challenge_middleware(self, event, get_response):
         try:
             return get_response(event)
-        except BearerChallengeError as e:
+        except AuthenticationError as e:
             return e.to_response()
 
     def _default_challenge_middleware(self, event, get_response):
@@ -653,7 +681,7 @@ class AzulChaliceApp(Chalice):
     def _authentication_middleware(self, event, get_response):
         try:
             self.__authenticate()
-        except BearerChallengeError as e:
+        except AuthenticationError as e:
             response = e.to_response()
         except ChaliceViewError as e:
             response = Response(body={'Code': type(e).__name__, 'Message': str(e)},

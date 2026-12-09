@@ -10,7 +10,6 @@ import logging
 
 from chalice.app import (
     BadRequestError as BRE,
-    ForbiddenError,
     MultiDict,
     Request,
 )
@@ -21,7 +20,7 @@ from more_itertools import (
 )
 
 from azul.chalice import (
-    DocumentedError,
+    AuthorizationError,
     cache_per_catalog,
 )
 from azul.field_type import (
@@ -58,7 +57,7 @@ from azul.service.query_service import (
 log = logging.getLogger(__name__)
 
 
-class InaccessibleSourceFilterError(ForbiddenError, DocumentedError):
+class InaccessibleSourceFilterError(AuthorizationError):
     """
     The filters name a source that the user is not authorized to access, and
     the entity type is not one of those exempted from access enforcement, like

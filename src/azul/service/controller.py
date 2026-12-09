@@ -24,14 +24,16 @@ from azul.auth import (
     UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.chalice import (
-    BearerChallengeError,
+    AuthenticationError,
     Controller,
     DeauthorizedBearerPersonalAccessTokenError,
     DocumentedError,
     ExpiredBearerPersonalAccessTokenError,
     InauthenticBearerPersonalAccessTokenError,
     InvalidBearerAccessTokenError,
+    InvalidBearerRequestError,
     InvalidBearerTokenSyntaxError,
+    MalformedAuthorizationHeaderError,
     OrphanedBearerPersonalAccessTokenError,
     PersonalAccessTokensNotSupportedError,
     RejectedBearerAccessTokenError,
@@ -107,6 +109,34 @@ class ErrorResponseController(Controller):
         return ' '.join(case.spec_description(self).split())
 
 
+class BadRequestResponseController(ErrorResponseController):
+    """
+    A controller mixin for documenting the various causes of a 400 response from
+    an endpoint.
+    """
+
+    def _bad_request_response(self,
+                              *cases: type[InvalidBearerRequestError] | str
+                              ) -> JSON:
+        """
+        The OpenAPI specification of a 400 response that occurs if the request
+        has malformed parameters, or in the given cases, which are either an
+        exception class or the description of a case.
+        """
+        descriptions = [
+            'The request has malformed parameters.',
+            *(
+                case if isinstance(case, str) else self._case_description(case)
+                for case in cases
+            )
+        ]
+        note = 'The request must not be retried without modification.'
+        return {
+            'description': _cases_description(descriptions, note),
+            'headers': InvalidBearerRequestError.headers_spec
+        }
+
+
 class UnauthorizedResponseController(ErrorResponseController):
     """
     A controller mixin for documenting the various causes of a 401 response from
@@ -117,13 +147,13 @@ class UnauthorizedResponseController(ErrorResponseController):
     def _reauthorization_limit_hours(self) -> str:
         return f'{config.reauthorization_limit / 3600:g}'
 
-    def _expiring(self, case: type[BearerChallengeError]) -> str:
+    def _expiring(self, case: type[AuthenticationError]) -> str:
         description = self._case_description(case)
         return 'The access token is about to expire, and ' + description[0].lower() + description[1:]
 
     def _unauthorized_response(self,
-                               *cases: type[BearerChallengeError],
-                               expiring: Sequence[type[BearerChallengeError]] = (),
+                               *cases: type[AuthenticationError],
+                               expiring: Sequence[type[AuthenticationError]] = (),
                                note: str | None = None
                                ) -> JSON:
         """
@@ -137,7 +167,7 @@ class UnauthorizedResponseController(ErrorResponseController):
         ]
         return {
             'description': _cases_description(descriptions, note),
-            'headers': BearerChallengeError.headers_spec
+            'headers': AuthenticationError.headers_spec
         }
 
 
@@ -157,6 +187,7 @@ class ForbiddenResponseController(ErrorResponseController):
 
 
 class ServiceController(SourceController,
+                        BadRequestResponseController,
                         UnauthorizedResponseController,
                         ForbiddenResponseController):
     _file_fqid_parameters_spec = [
@@ -239,14 +270,14 @@ class ServiceController(SourceController,
                                     f'Must be one of {set(config.catalogs)}.')
 
     @property
-    def _token_unauthorized_cases(self) -> list[type[BearerChallengeError]]:
+    def _token_unauthorized_cases(self) -> list[type[AuthenticationError]]:
         """
         The cases in which an endpoint responds with a 401 because the
         `Authorization` header is malformed, or because :meth:`_authentication`
         rejects the token in that header.
         """
         if self.accepts_personal_access_token:
-            apat_cases: list[type[BearerChallengeError]] = [
+            apat_cases: list[type[AuthenticationError]] = [
                 InauthenticBearerPersonalAccessTokenError,
                 ExpiredBearerPersonalAccessTokenError,
                 OrphanedBearerPersonalAccessTokenError,
@@ -265,7 +296,7 @@ class ServiceController(SourceController,
         ]
 
     @property
-    def _repository_unauthorized_cases(self) -> list[type[BearerChallengeError]]:
+    def _repository_unauthorized_cases(self) -> list[type[AuthenticationError]]:
         """
         The cases in which an endpoint responds with a 401 because the
         repository rejected an access token.
@@ -279,16 +310,23 @@ class ServiceController(SourceController,
             return [RepositoryRejectedBearerAccessTokenError]
 
     @property
-    def _token_forbidden_cases(self) -> list[type[DocumentedError]]:
+    def _token_bad_request_cases(self) -> list[type[InvalidBearerRequestError]]:
         """
-        The cases in which an endpoint responds with a 403 because
-        :meth:`_authentication` doesn't accept the kind of token in the
-        `Authorization` header.
+        The cases in which an endpoint responds with a 400 because the
+        `Authorization` header is malformed, or because :meth:`_authentication`
+        doesn't accept the kind of token in that header.
         """
         if self.accepts_personal_access_token:
-            return []
+            return [MalformedAuthorizationHeaderError]
         else:
-            return [PersonalAccessTokensNotSupportedError]
+            return [
+                MalformedAuthorizationHeaderError,
+                PersonalAccessTokensNotSupportedError
+            ]
+
+    @property
+    def _token_bad_request_response(self) -> JSON:
+        return self._bad_request_response(*self._token_bad_request_cases)
 
     def _authentication(self) -> Authentication | None:
         authentication = super()._authentication()

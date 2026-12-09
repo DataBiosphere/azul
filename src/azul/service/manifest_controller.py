@@ -190,7 +190,8 @@ class ManifestController(QueryController):
             If the access token has expired, obtain a new one and repeat the
             request with it.
         ''')
-        unauthorized_response: JSON = {
+        error_responses: JSON = {
+            '400': self._token_bad_request_response,
             '401': self._unauthorized_response(
                 *self._token_unauthorized_cases,
                 # Only the initiating request lists the sources the user can
@@ -198,14 +199,13 @@ class ManifestController(QueryController):
                 *iif(initiate, self._repository_unauthorized_cases),
                 note=' '.join(note.split())
             ),
-            '403': self._forbidden_response(
-                *self._token_forbidden_cases,
-                # Only the initiating request applies the filters
-                *iif(initiate, [
+            # Only the initiating request applies the filters
+            **iif(initiate, {
+                '403': self._forbidden_response(
                     RepositoryRefusedAccessError,
                     InaccessibleSourceFilterError
-                ])
-            )
+                )
+            })
         }
         return self.app.route(
             # The path parameter could be a token *or* an object key, but we don't
@@ -369,7 +369,7 @@ class ManifestController(QueryController):
                             }
                         }
                     },
-                    **unauthorized_response,
+                    **error_responses,
                     **({} if initiate else {
                         '410': {
                             'description': fd('''
@@ -432,7 +432,7 @@ class ManifestController(QueryController):
                             )
                         ),
                     },
-                    **unauthorized_response
+                    **error_responses
                 }
 
             }

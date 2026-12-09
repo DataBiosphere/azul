@@ -54,16 +54,16 @@ from azul.lib.types import (
 )
 from azul.plugins import (
     File,
-    RepositoryForbiddenError,
+    RepositoryAuthenticationError,
+    RepositoryAuthorizationError,
     RepositoryPlugin,
-    RepositoryUnauthorizedError,
 )
 from azul.terra import (
     TDRClient,
     TDRSourceRef,
     TDRSourceSpec,
-    TerraForbiddenError,
-    TerraUnauthorizedError,
+    TerraAuthenticationError,
+    TerraAuthorizationError,
 )
 
 log = logging.getLogger(__name__)
@@ -113,10 +113,10 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
         tdr = self._authenticated_tdr(authentication)
         try:
             snapshots_by_id = tdr.list_snapshots(filter=self._common_source_filter)
-        except TerraUnauthorizedError as e:
-            raise RepositoryUnauthorizedError(*e.args) from e
-        except TerraForbiddenError as e:
-            raise RepositoryForbiddenError(*e.args) from e
+        except TerraAuthenticationError as e:
+            raise RepositoryAuthenticationError(*e.args) from e
+        except TerraAuthorizationError as e:
+            raise RepositoryAuthorizationError(*e.args) from e
         return [
             TDRSourceRef(id=id,
                          spec=TDRSourceSpec(name=snapshot['name'],
@@ -133,10 +133,10 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
         tdr = self._authenticated_tdr(authentication)
         try:
             return tdr.list_snapshot_ids()
-        except TerraUnauthorizedError as e:
-            raise RepositoryUnauthorizedError(*e.args) from e
-        except TerraForbiddenError as e:
-            raise RepositoryForbiddenError(*e.args) from e
+        except TerraAuthenticationError as e:
+            raise RepositoryAuthenticationError(*e.args) from e
+        except TerraAuthorizationError as e:
+            raise RepositoryAuthorizationError(*e.args) from e
 
     @property
     def tdr(self):
@@ -238,11 +238,11 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
             drs_object = self.drs_object(file.drs_uri, authentication)
             try:
                 access = drs_object.get(access_method=AccessMethod.gs, headers=headers)
-            except TerraUnauthorizedError as e:
+            except TerraAuthenticationError as e:
                 # TDR rejected the user's access token with a 401. A 401 for the
                 # token of a service account is raised as an AssertionError
                 # instead because it indicates a misconfiguration of Azul.
-                raise RepositoryUnauthorizedError(*e.args) from e
+                raise RepositoryAuthenticationError(*e.args) from e
             else:
                 assert access.method is AccessMethod.https, R(str(access.method))
                 assert access.headers is None, R(str(access.headers))

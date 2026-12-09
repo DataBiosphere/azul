@@ -294,7 +294,7 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                                      body['Message'])
                     challenge = response.headers['WWW-Authenticate']
                     prefix = ('Bearer error="invalid_token", '
-                              'error_description="RepositoryUnauthorizedError: ')
+                              'error_description="RepositoryAuthenticationError: ')
                     self.assertTrue(challenge.startswith(prefix), challenge)
 
 

@@ -94,8 +94,8 @@ from azul.oauth2 import (
 )
 from azul.plugins import (
     MetadataPlugin,
-    RepositoryForbiddenError,
-    RepositoryUnauthorizedError,
+    RepositoryAuthenticationError,
+    RepositoryAuthorizationError,
 )
 from azul.service.index_service import (
     IndexService,
@@ -1075,7 +1075,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
                 apat = self._service.mint_personal_access_token(auth)
                 response = self._get_token(apat.token)
-                self.assertEqual(403, response.status)
+                self.assertEqual(400, response.status)
 
     def test_token_unauthenticated(self):
         response = self._get_token()
@@ -1110,7 +1110,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_revoke_rejects_pat(self):
         apat = self._authorize_and_mint()
         response = self._revoke(apat.token)
-        self.assertEqual(403, response.status)
+        self.assertEqual(400, response.status)
 
     def test_revoke_unauthenticated(self):
         response = self._revoke()
@@ -1197,7 +1197,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         # A repository that rejects the access token causes a 401, which
         # distinguishes an access token in the request from one obtained in
         # exchange for an APAT in the request
-        error = RepositoryUnauthorizedError('Not authorized')
+        error = RepositoryAuthenticationError('Not authorized')
         apat = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
         at_auth = AccessTokenAuthentication(token=self._mock_access_token,
                                             identity='123',
@@ -1235,14 +1235,14 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 }, json.loads(response.data))
                 self.assertEqual(
                     'Bearer error="invalid_token", '
-                    'error_description="RepositoryUnauthorizedError: Not authorized"',
+                    'error_description="RepositoryAuthenticationError: Not authorized"',
                     response.headers['WWW-Authenticate']
                 )
 
     def test_repository_forbidden(self):
         # A repository that accepts the authentication but refuses access
         # causes a 403
-        error = RepositoryForbiddenError('Not registered')
+        error = RepositoryAuthorizationError('Not registered')
         with patch.object(SourceService, 'list_sources', side_effect=error):
             response = self._request('GET', '/repository/sources')
         self.assertEqual(403, response.status)
@@ -1768,7 +1768,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_reauthorize_rejects_pat(self):
         apat = self._authorize_and_mint()
         response = self._reauthorize(apat.token)
-        self.assertEqual(403, response.status)
+        self.assertEqual(400, response.status)
 
     def test_reauthorize_unauthenticated(self):
         response = self._reauthorize()
@@ -1919,7 +1919,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_user_rejects_pat(self):
         apat = self._authorize_and_mint()
         for response in self._get_user(apat.token), self._patch_user({}, apat.token):
-            self.assertEqual(403, response.status)
+            self.assertEqual(400, response.status)
 
     def test_user_unauthenticated(self):
         for response in self._get_user(), self._patch_user({}):
@@ -1930,12 +1930,16 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         url = str(self.base_url.set(path='/index/summary'))
         headers = {'Authorization': f'Bearer {apat.token}'}
         response = self._http_client.request('GET', url, headers=headers)
-        self.assertEqual(403, response.status)
+        self.assertEqual(400, response.status)
         self.assertEqual({
             'Code': 'PersonalAccessTokensNotSupportedError',
             'Message': 'Personal access tokens not supported by this endpoint'
         }, json.loads(response.data))
-        self.assertNotIn('WWW-Authenticate', response.headers)
+        self.assertEqual(
+            'Bearer error="invalid_request", '
+            'error_description="Personal access tokens not supported by this endpoint"',
+            response.headers['WWW-Authenticate']
+        )
 
     def test_registered_access_unsupported(self):
         response = self._registered_access_summary()

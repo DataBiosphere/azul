@@ -103,8 +103,8 @@ class TokenInfoResponse(TypedDict):
 
 class InvalidAccessTokenError(Exception):
     """
-    The authorization server rejected the access token. It may be expired,
-    revoked or forged.
+    The authorization server rejected the OAuth 2.0 access token. It may be
+    expired, revoked or forged.
     """
 
 
