@@ -338,7 +338,7 @@ class UnusableBearerAccessTokenError(InvalidBearerTokenError):
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__('Invalid access token', cause=cause)
+        super().__init__('Unusable access token', cause=cause)
 
 
 class InvalidBearerAccessTokenError(UnusableBearerAccessTokenError):
@@ -361,7 +361,7 @@ class UnusableBearerPersonalAccessTokenError(InvalidBearerTokenError):
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__('Invalid personal access token', cause=cause)
+        super().__init__('Unusable personal access token', cause=cause)
 
 
 class InauthenticBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):

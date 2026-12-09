@@ -846,7 +846,7 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                 self.assertEqual(401, response.status_code)
                 expected_response = {
                     'Code': 'InvalidBearerAccessTokenError',
-                    'Message': 'Invalid access token'
+                    'Message': 'Unusable access token'
                 }
                 self.assertEqual(expected_response, response.json())
                 expected_challenge = (
