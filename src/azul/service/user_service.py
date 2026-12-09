@@ -936,6 +936,12 @@ class UserService:
         not have been revoked, and the user owning the APAT must have logged in
         within the last :attr:`Config.reauthorization_limit` seconds.
 
+        The returned access token is not necessarily obtained fresh from the
+        authorization server; it may be a cached one. As such, it may have been
+        revoked, for example along with the user's authorization of this
+        application, up to :attr:`reverification_interval` seconds ago, without
+        this method noticing.
+
         :raise InvalidPersonalAccessTokenError: The APAT cannot be used to
                                                 obtain an access token, either
                                                 permanently or temporarily. See
