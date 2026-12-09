@@ -312,7 +312,7 @@ def env() -> Mapping[str, str | None]:
         # terraform_checksums` and `make -C terraform update_schema`, and commit
         # the resulting changes.
         #
-        'azul_terraform_version': '1.17.2',
+        'azul_terraform_version': '1.17.3',
 
         # The version of the AWS CLI v2 used throughout the system.
         #
@@ -326,7 +326,7 @@ def env() -> Mapping[str, str | None]:
         # After modifying this variable, run `make environment.boot` and commit
         # the resulting changes.
         #
-        'azul_awscli_version': '2.42.4',
+        'azul_awscli_version': '2.43.6',
 
         # The version of the GitHub CLI used in the `github_schedule` GitLab CI
         # job to create GitHub issues from the templates.
@@ -341,7 +341,7 @@ def env() -> Mapping[str, str | None]:
         # After modifying this variable, run `make environment.boot` and
         # `make gh_checksums`, and commit the resulting changes.
         #
-        'azul_ghcli_version': '2.106.0',
+        'azul_ghcli_version': '2.106.1',
 
         # The version of uv used to create the virtual environment and to
         # install dependencies into it. Do not modify this variable directly. It
@@ -385,7 +385,7 @@ def env() -> Mapping[str, str | None]:
                 'url': 'https://hub.docker.com/_/python',
             },
             'pycharm': {
-                'ref': 'docker.io/ucscgi/azul-pycharm:2025.3.6.2-93',
+                'ref': 'docker.io/ucscgi/azul-pycharm:2025.3.6.3-94',
                 'url': 'https://hub.docker.com/repository/docker/ucscgi/azul-pycharm',
                 'is_custom': True
             },
@@ -395,7 +395,7 @@ def env() -> Mapping[str, str | None]:
                 'is_custom': False
             },
             'bigquery_emulator': {
-                'ref': 'docker.io/ucscgi/azul-bigquery-emulator:0.4.4-75',
+                'ref': 'docker.io/ucscgi/azul-bigquery-emulator:0.4.4-76',
                 'url': 'https://hub.docker.com/repository/docker/ucscgi/azul-bigquery-emulator',
                 'is_custom': True
             },
@@ -406,11 +406,11 @@ def env() -> Mapping[str, str | None]:
                 'url': 'https://hub.docker.com/r/clamav/clamav'
             },
             'gitlab': {
-                'ref': 'docker.io/gitlab/gitlab-ce:19.6.2-ce.0',
+                'ref': 'docker.io/gitlab/gitlab-ce:19.6.3-ce.0',
                 'url': 'https://hub.docker.com/r/gitlab/gitlab-ce'
             },
             'gitlab_runner': {
-                'ref': 'docker.io/gitlab/gitlab-runner:ubuntu-v19.6.1',
+                'ref': 'docker.io/gitlab/gitlab-runner:ubuntu-v19.6.2',
                 'url': 'https://hub.docker.com/r/gitlab/gitlab-runner'
             },
             'dind': {
