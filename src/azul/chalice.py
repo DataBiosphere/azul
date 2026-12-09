@@ -296,6 +296,9 @@ class InvalidBearerTokenSyntaxError(InvalidBearerTokenError):
 class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
     """
     The repository rejected an OAuth 2.0 access token.
+
+    This class is intended as a mixin for exception classes representing the
+    case in which a token became unusable for the above reason.
     """
 
     def __init__(self, *, cause: Exception | None = None):
@@ -316,19 +319,38 @@ class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
             return RepositoryRejectedBearerAccessTokenError(cause=cause)
 
 
-class RepositoryRejectedBearerAccessTokenError(RepositoryRejectedAccessTokenError):
+class ReauthorizationRequiredError(InvalidBearerTokenError):
     """
-    The repository rejected the OAuth 2.0 access token in the request, for
-    example because it was revoked.
+    The bearer token in the request can't be accepted until the user authorizes
+    this application again.
+
+    This class is intended as a mixin for exception classes representing the
+    case in which a token became unusable for the above reason.
     """
 
+    def __init__(self, msg: str, *, cause: Exception):
+        super().__init__(
+            msg + '. The user must authorize this application again.',
+            cause=cause
+        )
 
-class RepositoryRejectedExchangedAccessTokenError(RepositoryRejectedAccessTokenError):
+
+class LapsedAuthorizationError(ReauthorizationRequiredError):
     """
-    The repository rejected the OAuth 2.0 access token that this application
-    obtained in exchange for the personal access token in the request, for
-    example because the user's authorization of this application was revoked.
+    The user authorized this application too long ago for the bearer token in
+    the request to be accepted.
+
+    This class is intended as a mixin for exception classes representing the
+    case in which a token became unusable for the above reason.
+
+    The docstrings of subclasses may refer to the reauthorization limit, in
+    hours, with the replacement field `{hours}`.
     """
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        hours = f'{config.reauthorization_limit / 3600:g}'
+        return super().spec_description(controller).format(hours=hours)
 
 
 class UnusableBearerAccessTokenError(InvalidBearerTokenError):
@@ -358,13 +380,65 @@ class RejectedBearerAccessTokenError(UnusableBearerAccessTokenError):
         super().__init__('Access token rejected by this application', cause=cause)
 
 
+class OrphanedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                     ReauthorizationRequiredError):
+    """
+    This application has no record of the user's authorization of this
+    application, for example because it expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Application has no record of the user', cause=cause)
+
+
+class UnassociatedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                         ReauthorizationRequiredError):
+    """
+    This application no longer associates the OAuth 2.0 access token with an
+    authorization of this application by the user.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token not associated with an authorization', cause=cause)
+
+
+class DeauthorizedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                         ReauthorizationRequiredError):
+    """
+    The user's authorization of this application was revoked or has expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization was revoked or has expired', cause=cause)
+
+
+class LapsedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                   LapsedAuthorizationError):
+    """
+    The OAuth 2.0 access token was obtained, directly or through
+    `/user/reauthorize`, from an authorization of this application that the
+    user granted more than {hours} hours ago.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization lapsed', cause=cause)
+
+
+class RepositoryRejectedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                               RepositoryRejectedAccessTokenError):
+    """
+    The repository rejected the OAuth 2.0 access token in the request, for
+    example because it was revoked.
+    """
+
+
 class UnusableBearerPersonalAccessTokenError(InvalidBearerTokenError):
     """
     This application rejected the personal access token in the request.
     """
 
 
-class InauthenticBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
+class InvalidBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
     """
     The personal access token in the request is malformed or wasn't signed by
     this application.
@@ -403,7 +477,8 @@ class RevokedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenErr
         super().__init__('Personal access token has been revoked', cause=cause)
 
 
-class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
+class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError,
+                                                 ReauthorizationRequiredError):
     """
     The authorization of this application by the user the personal access
     token was issued to was revoked or has expired.
@@ -413,75 +488,8 @@ class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTok
         super().__init__('Authorization was revoked or has expired', cause=cause)
 
 
-class ReauthorizationRequiredError(InvalidBearerTokenError):
-    """
-    The bearer token in the request can't be accepted until the user authorizes
-    this application again.
-    """
-
-    def __init__(self, msg: str, *, cause: Exception):
-        super().__init__(
-            msg + '. The user must authorize this application again.',
-            cause=cause
-        )
-
-
-class OrphanedBearerAccessTokenError(ReauthorizationRequiredError):
-    """
-    This application has no record of the user's authorization of this
-    application, for example because it expired.
-    """
-
-    def __init__(self, *, cause: Exception):
-        super().__init__('Application has no record of the user', cause=cause)
-
-
-class UnassociatedBearerAccessTokenError(ReauthorizationRequiredError):
-    """
-    This application no longer associates the OAuth 2.0 access token with an
-    authorization of this application by the user.
-    """
-
-    def __init__(self, *, cause: Exception):
-        super().__init__('Access token not associated with an authorization', cause=cause)
-
-
-class DeauthorizedBearerAccessTokenError(ReauthorizationRequiredError):
-    """
-    The user's authorization of this application was revoked or has expired.
-    """
-
-    def __init__(self, *, cause: Exception):
-        super().__init__('Authorization was revoked or has expired', cause=cause)
-
-
-class LapsedAuthorizationError(ReauthorizationRequiredError):
-    """
-    The user authorized this application too long ago for the bearer token in
-    the request to be accepted.
-
-    The docstrings of subclasses may refer to the reauthorization limit, in
-    hours, with the replacement field `{hours}`.
-    """
-
-    @classmethod
-    def spec_description(cls, controller: Controller) -> str:
-        hours = f'{config.reauthorization_limit / 3600:g}'
-        return super().spec_description(controller).format(hours=hours)
-
-
-class LapsedBearerAccessTokenError(LapsedAuthorizationError):
-    """
-    The OAuth 2.0 access token was obtained, directly or through
-    `/user/reauthorize`, from an authorization of this application that the
-    user granted more than {hours} hours ago.
-    """
-
-    def __init__(self, *, cause: Exception):
-        super().__init__('Authorization lapsed', cause=cause)
-
-
-class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
+class SuspendedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError,
+                                              LapsedAuthorizationError):
     """
     The user the personal access token was issued to last authorized this
     application more than {hours} hours ago. The token becomes usable again
@@ -490,6 +498,15 @@ class SuspendedBearerPersonalAccessTokenError(LapsedAuthorizationError):
 
     def __init__(self, *, cause: Exception):
         super().__init__('Personal access token is suspended', cause=cause)
+
+
+class RepositoryRejectedExchangedAccessTokenError(UnusableBearerPersonalAccessTokenError,
+                                                  RepositoryRejectedAccessTokenError):
+    """
+    The repository rejected the OAuth 2.0 access token that this application
+    obtained in exchange for the personal access token in the request, for
+    example because the user's authorization of this application was revoked.
+    """
 
 
 class InvalidBearerRequestError(BadRequestError, AuthenticationError):

@@ -29,8 +29,8 @@ from azul.chalice import (
     DeauthorizedBearerPersonalAccessTokenError,
     DocumentedError,
     ExpiredBearerPersonalAccessTokenError,
-    InauthenticBearerPersonalAccessTokenError,
     InvalidBearerAccessTokenError,
+    InvalidBearerPersonalAccessTokenError,
     InvalidBearerRequestError,
     InvalidBearerTokenSyntaxError,
     MalformedAuthorizationHeaderError,
@@ -278,7 +278,7 @@ class ServiceController(SourceController,
         """
         if self.accepts_personal_access_token:
             apat_cases: list[type[AuthenticationError]] = [
-                InauthenticBearerPersonalAccessTokenError,
+                InvalidBearerPersonalAccessTokenError,
                 ExpiredBearerPersonalAccessTokenError,
                 OrphanedBearerPersonalAccessTokenError,
                 RevokedBearerPersonalAccessTokenError,
@@ -334,7 +334,7 @@ class ServiceController(SourceController,
             try:
                 authentication = self._user_service.exchange_token(authentication)
             except InauthenticPersonalAccessTokenError as e:
-                raise InauthenticBearerPersonalAccessTokenError(cause=e)
+                raise InvalidBearerPersonalAccessTokenError(cause=e)
             except ExpiredPersonalAccessTokenError as e:
                 raise ExpiredBearerPersonalAccessTokenError(cause=e)
             except OrphanedPersonalAccessTokenError as e:

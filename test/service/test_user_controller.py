@@ -1239,6 +1239,43 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     response.headers['WWW-Authenticate']
                 )
 
+    def test_repository_deauthorized_apat(self):
+        # A request authenticated with an APAT of a user whose authorization
+        # was revoked or has expired causes a 401 that names the remedy,
+        # whether Google rejects the access token stored for the APAT session
+        # when it is verified again, or the refresh token once that access
+        # token has expired
+        now = self._service._now()
+        with (
+            patch.object(UserService, '_now', return_value=now),
+            self._mock_token_for_refresh()
+        ):
+            apat = self._authorize_and_mint()
+            self._service.exchange_token(apat)
+        cases = [
+            (now + UserService.reverification_interval, 'token_info', InvalidAccessTokenError),
+            (now + 3600, 'token_for_refresh', InvalidRefreshTokenError)
+        ]
+        for later, method, error in cases:
+            with self.subTest(method=method):
+                with (
+                    patch.object(UserService, '_now', return_value=later),
+                    patch.object(OAuth2Client, method, side_effect=error) as mock
+                ):
+                    response = self._request('GET', '/repository/sources', apat.token)
+                    mock.assert_called_once()
+                self.assertEqual(401, response.status)
+                self.assertEqual({
+                    'Code': 'DeauthorizedBearerPersonalAccessTokenError',
+                    'Message': 'Authorization was revoked or has expired. '
+                               'The user must authorize this application again.'
+                }, json.loads(response.data))
+                self.assertEqual(
+                    'Bearer error="invalid_token", '
+                    'error_description="DeauthorizedPersonalAccessTokenError"',
+                    response.headers['WWW-Authenticate']
+                )
+
     def test_repository_forbidden(self):
         # A repository that accepts the authentication but refuses access
         # causes a 403
