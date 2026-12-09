@@ -1044,8 +1044,8 @@ class UserService:
             try:
                 at_auth = self._registered_access_token(uat_auth)
             except InvalidAccessTokenError as e:
-                log.warning('Unable to exchange %s for an access token. '
-                            "The user's access token is no longer valid",
+                log.warning("Unable to exchange %s for an access token. "
+                            "The access token from the user's APAT session is no longer valid",
                             apat_auth, exc_info=e)
                 raise DeauthorizedPersonalAccessTokenError from e
             else:
