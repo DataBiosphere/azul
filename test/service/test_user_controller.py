@@ -1020,7 +1020,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self.assertRaises(InauthenticPersonalAccessTokenError):
             self._service.exchange_token(auth)
 
-    def test_apat_survives_authorization(self):
+    def test_apat_survives_reauthorization(self):
         apat = self._authorize_and_mint()
         with self._mock_token_for_refresh():
             self._service.exchange_token(apat)
