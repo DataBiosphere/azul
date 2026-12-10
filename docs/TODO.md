@@ -110,6 +110,31 @@ cite it, and whether the PR should link #8500 in addition to #452, so that it
 closes both, is undecided.
 
 
+## M: Limit the expiration of APATs to 7 days
+
+APATs expire 30 days after they are minted (`_apat_expiration`,
+`src/azul/service/user_service.py:369`). Lowering that to 7 days would limit to
+a week how long the victim's logins can revive an APAT minted with a stolen
+access token (see "APATs revived by the victim's logins" below). It would also
+shorten the life of the command line of a `curl` manifest, which embeds an APAT
+that the manifest controller mints automatically
+(`src/azul/service/manifest_controller.py:643`). The OpenAPI spec doesn't
+mention the lifetime. Not filed.
+
+
+## M: Document on #452 the limits of the mitigation
+
+An APAT minted with a stolen access token outlives the session of that token
+(see "APATs revived by the victim's logins" below). Together with the shorter
+expiration above, this branch mitigates that as far as is possible without the
+cooperation of the Data Browser. Closing the gap further would mean only minting
+an APAT within a short time after the login that started the token's session,
+say 15 minutes, both in `/user/token` and in the manifest controller. The Data
+Browser, and any other UI, would then have to be modified to send the user
+through the authorization code flow again before requesting an APAT or a `curl`
+manifest. #452 should document this, and that it wasn't done. Not done.
+
+
 ## L: The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
