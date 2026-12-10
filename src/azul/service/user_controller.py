@@ -130,59 +130,57 @@ class UserController(BadRequestResponseController,
             spec={
                 'summary': 'Obtain an OAuth 2.0 access token '
                            'in exchange for an authorization code',
-                'description': fd('''
-                    Invoke this endpoint as part of the authorization code flow
-                    from a single-page app.
+                'description': fd(
+                    '''
+                    Invoke this endpoint as part of the authorization code flow from a single-page
+                    app.
 
-                    Note that while this endpoint is part of the authorization
-                    code flow, which typically yields a refresh token along with
-                    the access token, this endpoint returns only the access
-                    token. Doing so is an aspect of the commonly adopted
+                    Note that while this endpoint is part of the authorization code flow, which
+                    typically yields a refresh token along with the access token, this endpoint
+                    returns only the access token. Doing so is an aspect of the commonly adopted
                     security best practice known as [Backend For Frontend](
                     https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).
 
-                    **When initiating the authorization code flow, be
-                    sure to request the {required_oauth_scopes} scopes.**
-                ''', required_oauth_scopes=self._required_oauth_scopes),
+                    **When initiating the authorization code flow, be sure to request the
+                    {required_oauth_scopes} scopes.**
+                    ''',
+                    required_oauth_scopes=self._required_oauth_scopes
+                ),
                 'requestBody': {
                     'description': fd('''
                         Either JSON conforming to the Google Sign-In [CodeResponse](
                         https://developers.google.com/identity/oauth2/web/reference/js-reference#CodeResponse)
                         or a form-encoded [OAuth 2.0 access token request](
-                        https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3).
-                        Both forms are part of the authorization code flow.
-                        The JSON form must omit the error-related parts. Any errors
-                        should have been handled by the client invoking this endpoint.
-                    '''),
+                        https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3). Both forms are
+                        part of the authorization code flow. The JSON form must omit the error-related
+                        parts. Any errors should have been handled by the client invoking this
+                        endpoint.'''),
                     'required': True,
                     'content': {
                         **application_json(object(
-                            code=describe(str, fd('''
-                                The authorization code of a successful token
-                                response.
-                            ''')),
-                            scope=describe(str, fd('''
-                                A space-delimited list of scopes that are
-                                approved by the user. Must contain
+                            code=describe(str, 'The authorization code of a successful token response.'),
+                            scope=describe(str, fd(
+                                '''
+                                A space-delimited list of scopes that are approved by the user. Must contain
                                 {required_oauth_scopes}.
-                            ''', required_oauth_scopes=self._required_oauth_scopes)),
+                                ''',
+                                required_oauth_scopes=self._required_oauth_scopes
+                            )),
                             state=optional(describe(str, fd('''
-                                The string value that your application uses to
-                                maintain state between your authorization
-                                request and the response.
-                            '''))),
+                                The string value that your application uses to maintain state between your
+                                authorization request and the response.'''))),
                             additionalProperties=True
                         )),
                         self._form_content_type: {
                             'schema': object(
-                                code=describe(str, fd('''
-                                    The authorization code received from the
-                                    authorization server.
-                                ''')),
-                                redirect_uri=describe(str, fd('''
-                                    The redirect URI that was used when
-                                    requesting the authorization code.
-                                ''')),
+                                code=describe(
+                                    str,
+                                    'The authorization code received from the authorization server.'
+                                ),
+                                redirect_uri=describe(
+                                    str,
+                                    'The redirect URI that was used when requesting the authorization code.'
+                                ),
                                 additionalProperties=True
                             )
                         }
@@ -193,38 +191,27 @@ class UserController(BadRequestResponseController,
                 'security': [],
                 'responses': {
                     '200': {
-                        'description': fd('''
-                            The authorization code flow was completed successfully
-                        '''),
+                        'description': 'The authorization code flow was completed successfully',
                         **json_content(
                             object(
-                                access_token=describe(str, fd('''
-                                    A fresh access token for the user
-                                ''')),
-                                expires_in=describe(int, fd('''
-                                    Expiration of the access token, in seconds
-                                ''')),
-                                scope=describe(str, fd('''
-                                    The scopes granted by the user
-                                ''')),
-                                token_type=describe(str, fd('''
-                                    Always 'Bearer'
-                                ''')),
-                                id_token=describe(str, fd('''
-                                    The OIDC ID token identifying the user
-                                '''))
+                                access_token=describe(str, 'A fresh access token for the user'),
+                                expires_in=describe(int, 'Expiration of the access token, in seconds'),
+                                scope=describe(str, 'The scopes granted by the user'),
+                                token_type=describe(str, "Always 'Bearer'"),
+                                id_token=describe(str, 'The OIDC ID token identifying the user')
                             )
                         )
                     },
                     '400': {
-                        'description': fd('''
-                            The request body is malformed or lacks a required
-                            property, the authorization code in it has an
-                            unexpected syntax, the `scope` property of a JSON
-                            body lacks any of the {required_oauth_scopes} scopes,
-                            or the request has an `Authorization` header, which
-                            this endpoint does not accept.
-                        ''', required_oauth_scopes=self._required_oauth_scopes)
+                        'description': fd(
+                            '''
+                            The request body is malformed or lacks a required property, the authorization
+                            code in it has an unexpected syntax, the `scope` property of a JSON body lacks
+                            any of the {required_oauth_scopes} scopes, or the request has an `Authorization`
+                            header, which this endpoint does not accept.
+                            ''',
+                            required_oauth_scopes=self._required_oauth_scopes
+                        )
                     }
                 }
             }
@@ -238,34 +225,25 @@ class UserController(BadRequestResponseController,
             cors=True,
             spec={
                 'summary': 'Obtain a personal access token',
-                'description': fd('''
-                    Obtain a long-lived, application-specific personal access
-                    token (APAT) in exchange for a valid OAuth 2.0 access token.
-                    The access token must be passed in the `Authorization`
-                    header as a Bearer token. The access token must have been
-                    obtained by completing the authorization code flow less
-                    than {hours} hours ago, or by exchanging such an access
-                    token at the `/user/reauthorize` endpoint. In the Swagger
-                    UI, the authorization code flow can be completed by
-                    clicking the Authorize button above. Once {hours} hours
-                    have passed since the user last completed the
-                    authorization code flow, requests authenticated with the
-                    APAT fail until the user completes the authorization code
-                    flow again.
-                ''', hours=self._reauthorization_limit_hours),
+                'description': fd(
+                    '''
+                    Obtain a long-lived, application-specific personal access token (APAT) in
+                    exchange for a valid OAuth 2.0 access token. The access token must be passed in
+                    the `Authorization` header as a Bearer token. The access token must have been
+                    obtained by completing the authorization code flow less than {hours} hours ago,
+                    or by exchanging such an access token at the `/user/reauthorize` endpoint. In
+                    the Swagger UI, the authorization code flow can be completed by clicking the
+                    Authorize button above. Once {hours} hours have passed since the user last
+                    completed the authorization code flow, requests authenticated with the APAT fail
+                    until the user completes the authorization code flow again.
+                    ''',
+                    hours=self._reauthorization_limit_hours
+                ),
                 'tags': ['User'],
                 'responses': {
                     '200': {
-                        'description': fd('''
-                            A personal access token was successfully minted
-                        '''),
-                        **json_content(
-                            object(
-                                token=describe(str, fd('''
-                                    The personal access token
-                                '''))
-                            )
-                        )
+                        'description': 'A personal access token was successfully minted',
+                        **json_content(object(token=describe(str, 'The personal access token')))
                     },
                     '400': self._user_bad_request_response(),
                     '401': self._unauthorized_response(
@@ -293,20 +271,19 @@ class UserController(BadRequestResponseController,
             spec={
                 'summary': 'Revoke all tokens and authorizations',
                 'description': fd('''
-                    Invalidate all OAuth 2.0 access tokens and personal access
-                    tokens (APATs) for the authenticated user, as well as any
-                    OAuth 2.0 authorizations of this application by that user.
-                    The client must provide a valid OAuth 2.0 access token in
-                    the `Authorization` header as a Bearer token. The provided
-                    token will be revoked as well. Afterwards, the user must
-                    authorize this application again before they can use it.
+                    Invalidate all OAuth 2.0 access tokens and personal access tokens (APATs) for
+                    the authenticated user, as well as any OAuth 2.0 authorizations of this
+                    application by that user. The client must provide a valid OAuth 2.0 access token
+                    in the `Authorization` header as a Bearer token. The provided token will be
+                    revoked as well. Afterwards, the user must authorize this application again
+                    before they can use it.
                 '''),
                 'tags': ['User'],
                 'responses': {
                     '204': {
                         'description': fd('''
-                            All access tokens, personal access tokens and
-                            authorizations were invalidated
+                            All access tokens, personal access tokens and authorizations were
+                            invalidated
                         ''')
                     },
                     '400': self._user_bad_request_response(),
@@ -332,48 +309,37 @@ class UserController(BadRequestResponseController,
             spec={
                 'summary': 'Obtain a fresh OAuth 2.0 access token '
                            'in exchange for one that is about to expire',
-                'description': fd('''
-                    Exchange the OAuth 2.0 access token in the `Authorization`
-                    header, passed as a Bearer token, for a fresh one. The user
-                    must have previously completed the authorization code flow.
-                    If the access token remains valid for more than
-                    {minutes} minutes, it is returned unchanged. Otherwise, a
-                    fresh one is only issued within {hours} hours of the user
-                    completing the authorization code flow that yielded the
-                    access token, or the access token it was exchanged for.
-                    If an earlier request already exchanged an access token
-                    that stems from the same completion of the authorization
-                    code flow, and the access token obtained by that request
-                    remains valid for more than {minutes} minutes, that
-                    token is returned instead of a new one.
-                ''',
-                                  minutes=self._service.reauthorization_window // 60,
-                                  hours=self._reauthorization_limit_hours),
+                'description': fd(
+                    '''
+                    Exchange the OAuth 2.0 access token in the `Authorization` header, passed as a
+                    Bearer token, for a fresh one. The user must have previously completed the
+                    authorization code flow. If the access token remains valid for more than
+                    {minutes} minutes, it is returned unchanged. Otherwise, a fresh one is only
+                    issued within {hours} hours of the user completing the authorization code flow
+                    that yielded the access token, or the access token it was exchanged for. If an
+                    earlier request already exchanged an access token that stems from the same
+                    completion of the authorization code flow, and the access token obtained by that
+                    request remains valid for more than {minutes} minutes, that token is returned
+                    instead of a new one.
+                    ''',
+                    minutes=self._service.reauthorization_window // 60,
+                    hours=self._reauthorization_limit_hours
+                ),
                 'tags': ['User'],
                 'responses': {
                     '200': {
-                        'description': fd('''
-                            The access token, or a fresh one if it was about to
-                            expire
-                        '''),
+                        'description': 'The access token, or a fresh one if it was about to expire',
                         **json_content(
                             object(
-                                access_token=describe(str, fd('''
-                                    An access token for the user
-                                ''')),
-                                expires_in=describe(int, fd('''
-                                    Expiration of the access token, in seconds
-                                ''')),
+                                access_token=describe(str, 'An access token for the user'),
+                                expires_in=describe(int, 'Expiration of the access token, in seconds'),
                                 scope=describe(nullable(str), fd('''
-                                    The scopes granted by the user, or `null`
-                                    if the access token is returned unchanged
+                                    The scopes granted by the user, or `null` if the access token is returned
+                                    unchanged
                                 ''')),
-                                token_type=describe(str, fd('''
-                                    Always 'Bearer'
-                                ''')),
+                                token_type=describe(str, "Always 'Bearer'"),
                                 id_token=optional(describe(str, fd('''
-                                    The OIDC ID token identifying the user,
-                                    absent if the access token is returned
+                                    The OIDC ID token identifying the user, absent if the access token is returned
                                     unchanged
                                 ''')))
                             )
@@ -410,11 +376,10 @@ class UserController(BadRequestResponseController,
                 'summary': 'Retrieve information about the user, '
                            'such as which contracts they accepted',
                 'description': fd('''
-                    Retrieve information about the authenticated user,
-                    including the contracts they accepted. The user must
-                    provide a valid OAuth 2.0 access token in the
-                    `Authorization` header as a Bearer token, and must have
-                    previously completed the authorization code flow.
+                    Retrieve information about the authenticated user, including the contracts they
+                    accepted. The user must provide a valid OAuth 2.0 access token in the
+                    `Authorization` header as a Bearer token, and must have previously completed the
+                    authorization code flow.
                 '''),
                 'tags': ['User'],
                 'responses': {
@@ -437,17 +402,16 @@ class UserController(BadRequestResponseController,
                 'summary': 'Update information about the user, '
                            'such as the contracts they accepted',
                 'description': fd('''
-                    Accept contracts on behalf of the authenticated user, or
-                    retract their acceptance. The user must provide a valid
-                    OAuth 2.0 access token in the `Authorization` header as a
-                    Bearer token, and must have previously completed the
+                    Accept contracts on behalf of the authenticated user, or retract their
+                    acceptance. The user must provide a valid OAuth 2.0 access token in the
+                    `Authorization` header as a Bearer token, and must have previously completed the
                     authorization code flow.
                 '''),
                 'tags': ['User'],
                 'requestBody': {
                     'description': fd('''
-                        The attributes of the user to update. Currently, only
-                        the `accepted_contracts` attribute can be updated.
+                        The attributes of the user to update. Currently, only the `accepted_contracts`
+                        attribute can be updated.
                     '''),
                     'required': True,
                     **json_content(
@@ -460,15 +424,11 @@ class UserController(BadRequestResponseController,
                                     ))
                                 )),
                                 fd('''
-                                    Maps the name of each contract to the
-                                    version of it the user accepts, or to
-                                    `null` to retract the acceptance of that
-                                    contract. The version must be accompanied
-                                    by the SHA-256 digest of its text, as listed
-                                    by the `GET /contracts/{name}` endpoint.
-                                    Contracts not mentioned are left alone.
-                                    `null` instead of a mapping retracts the
-                                    acceptance of every contract. The time of
+                                    Maps the name of each contract to the version of it the user accepts, or to
+                                    `null` to retract the acceptance of that contract. The version must be
+                                    accompanied by the SHA-256 digest of its text, as listed by the `GET
+                                    /contracts/{name}` endpoint. Contracts not mentioned are left alone. `null`
+                                    instead of a mapping retracts the acceptance of every contract. The time of
                                     acceptance is recorded by the server.
                                 ''')
                             ))
@@ -478,16 +438,15 @@ class UserController(BadRequestResponseController,
                 'responses': {
                     '200': {
                         'description': fd('''
-                            The user was updated. The response body is the same
-                            as that of a subsequent `GET` request.
+                            The user was updated. The response body is the same as that of a subsequent
+                            `GET` request.
                         '''),
                         **json_content(self._user_schema)
                     },
                     **self._user_error_responses,
                     '400': self._user_bad_request_response(' '.join(fd('''
-                        The request body is invalid, it names a contract or
-                        version of a contract that does not exist, or the
-                        SHA-256 digest does not match the version.
+                        The request body is invalid, it names a contract or version of a contract that
+                        does not exist, or the SHA-256 digest does not match the version.
                     ''').split()))
                 }
             }
@@ -624,28 +583,24 @@ class UserController(BadRequestResponseController,
         return object(
             email=describe(str, 'The email address of the user'),
             authorized_until=describe(str, fd('''
-                When, in UTC, the user's authorization of this application
-                lapses. The user's acceptance of every contract in
-                `accepted_contracts` lapses at the same time. Authorizing this
-                application again extends both.
+                When, in UTC, the user's authorization of this application lapses. The user's
+                acceptance of every contract in `accepted_contracts` lapses at the same time.
+                Authorizing this application again extends both.
             ''')),
             accepted_contracts=describe(
                 object(
                     additionalProperties=object(
-                        version=describe(int, fd('''
-                            The version of the contract the user accepted
-                        ''')),
-                        sha256=describe(ContractController.sha256_hexdigest_schema, fd('''
-                            The SHA-256 digest of the text of that version
-                        ''')),
-                        time=describe(str, fd('''
-                            When the user accepted the contract, in UTC
-                        '''))
+                        version=describe(int, 'The version of the contract the user accepted'),
+                        sha256=describe(
+                            ContractController.sha256_hexdigest_schema,
+                            'The SHA-256 digest of the text of that version'
+                        ),
+                        time=describe(str, 'When the user accepted the contract, in UTC')
                     )
                 ),
                 fd('''
-                    The contracts the user accepted, by name. Contracts the
-                    user did not accept are absent.
+                    The contracts the user accepted, by name. Contracts the user did not accept are
+                    absent.
                 ''')
             )
         )
@@ -678,9 +633,7 @@ class UserController(BadRequestResponseController,
 
     @property
     def _user_forbidden_response(self) -> JSON:
-        return self._forbidden_response(
-            ServiceAccountAccessTokensNotSupportedError
-        )
+        return self._forbidden_response(ServiceAccountAccessTokensNotSupportedError)
 
     def _get_user(self) -> JSON:
         auth = self._access_token()
@@ -716,8 +669,10 @@ class UserController(BadRequestResponseController,
                 if version not in contract.versions:
                     raise BadRequestError('No such version of the contract', name, version)
                 elif sha256 != contract.versions[version]:
-                    raise BadRequestError('The SHA-256 digest does not match the version of the contract',
-                                          name, version, sha256)
+                    raise BadRequestError(
+                        'The SHA-256 digest does not match the version of the contract',
+                        name, version, sha256
+                    )
 
     def _user_json(self, user: User) -> JSON:
         return {

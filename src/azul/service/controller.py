@@ -149,7 +149,8 @@ class UnauthorizedResponseController(ErrorResponseController):
 
     def _expiring(self, case: type[AuthenticationError]) -> str:
         description = self._case_description(case)
-        return 'The access token is about to expire, and ' + description[0].lower() + description[1:]
+        prefix = 'The access token is about to expire, and '
+        return prefix + description[0].lower() + description[1:]
 
     def _unauthorized_response(self,
                                *cases: type[AuthenticationError],
@@ -194,16 +195,16 @@ class ServiceController(SourceController,
         params.path(
             'file_uuid',
             str,
-            description='The UUID of the file to be returned.'),
+            description='The UUID of the file to be returned.'
+        ),
         params.query(
             'version',
             schema.optional(str),
             description=fd('''
-                The version of the file to be returned. File versions are opaque
-                strings with only one documented property: they can be
-                lexicographically compared with each other in order to determine
-                which version is more recent. If this parameter is omitted then the
-                most recent version of the file is returned.
+                The version of the file to be returned. File versions are opaque strings with
+                only one documented property: they can be lexicographically compared with each
+                other in order to determine which version is more recent. If this parameter is
+                omitted then the most recent version of the file is returned.
             ''')
         )
     ]
@@ -414,7 +415,11 @@ def validate_params(query_params: Mapping[str, str],
         ...
     chalice.app.BadRequestError: Unknown query parameter `foo`
 
-    >>> validate_params({'order': 'asc', 'foo': 'bar'}, order=str, allow_extra_params=True)
+    >>> validate_params(
+    ...     {'order': 'asc', 'foo': 'bar'},
+    ...     order=str,
+    ...     allow_extra_params=True
+    ... )
 
     >>> validate_params({}, foo=str)
 
