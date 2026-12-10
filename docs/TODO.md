@@ -101,6 +101,15 @@ token was issued. Whether Google rotates refresh tokens for Azul's client type
 is unverified. Not filed.
 
 
+## M: How this branch refers to #8500
+
+This branch implements the fix proposed in #8500, and
+`test_repository_deauthorized_apat` covers the responses that the issue
+expects, but none of the branch's commits cite the issue. Which of them should
+cite it, and whether the PR should link #8500 in addition to #452, so that it
+closes both, is undecided.
+
+
 ## L: The indexer's OpenAPI spec omits authentication
 
 Inferred from the generated spec and the code, not tested. The indexer
