@@ -14365,7 +14365,7 @@
                 "summary": "Obtain an OAuth 2.0 access token in exchange for an authorization code",
                 "description": "\nInvoke this endpoint as part of the authorization code flow from a single-page\napp.\n\nNote that while this endpoint is part of the authorization code flow, which\ntypically yields a refresh token along with the access token, this endpoint\nreturns only the access token. Doing so is an aspect of the commonly adopted\nsecurity best practice known as [Backend For Frontend](\nhttps://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).\n\n**When initiating the authorization code flow, be sure to request the\n`email` and `openid` scopes.**\n",
                 "requestBody": {
-                    "description": "\nEither JSON conforming to the Google Sign-In [CodeResponse](\nhttps://developers.google.com/identity/oauth2/web/reference/js-reference#CodeResponse)\nor a form-encoded [OAuth 2.0 access token request](\nhttps://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3). Both forms are\npart of the authorization code flow. The JSON form must omit the error-related\nparts. Any errors should have been handled by the client invoking this\nendpoint.",
+                    "description": "\nEither JSON conforming to the Google Sign-In [CodeResponse](\nhttps://developers.google.com/identity/oauth2/web/reference/js-reference#CodeResponse)\nor a form-encoded [OAuth 2.0 access token request](\nhttps://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3). Both forms are\npart of the authorization code flow. The JSON form must omit the error-related\nparts. Any errors should have been handled by the client invoking this endpoint.\n",
                     "required": true,
                     "content": {
                         "application/json": {
@@ -14382,7 +14382,7 @@
                                     },
                                     "state": {
                                         "type": "string",
-                                        "description": "\nThe string value that your application uses to maintain state between your\nauthorization request and the response."
+                                        "description": "\nThe string value that the client uses to maintain state between its\nauthorization request and the response.\n"
                                     }
                                 },
                                 "required": [
@@ -14450,27 +14450,65 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "200": {
-                        "description": "A personal access token was successfully minted",
+                        "description": "\nIf `type` is `api_token`, the freshly minted personal access token. If `type`\nis `access_token`, the access token, or a fresh one if it was about to expire.\n",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "token": {
-                                            "type": "string",
-                                            "description": "The personal access token"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "token": {
+                                                    "type": "string",
+                                                    "description": "The personal access token"
+                                                }
+                                            },
+                                            "required": [
+                                                "token"
+                                            ],
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "access_token": {
+                                                    "type": "string",
+                                                    "description": "An access token for the user"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "description": "Expiration of the access token, in seconds"
+                                                },
+                                                "scope": {
+                                                    "type": "string",
+                                                    "nullable": true,
+                                                    "description": "\nThe scopes granted by the user, or `null` if the access token is returned\nunchanged\n"
+                                                },
+                                                "token_type": {
+                                                    "type": "string",
+                                                    "description": "Always 'Bearer'"
+                                                },
+                                                "id_token": {
+                                                    "type": "string",
+                                                    "description": "\nThe OIDC ID token identifying the user, absent if the access token is returned\nunchanged\n"
+                                                }
+                                            },
+                                            "required": [
+                                                "access_token",
+                                                "expires_in",
+                                                "scope",
+                                                "token_type"
+                                            ],
+                                            "additionalProperties": false
                                         }
-                                    },
-                                    "required": [
-                                        "token"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                 }
                             }
                         }
                     },
                     "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.\n\n- This application no longer associates the OAuth 2.0 access token with an authorization of this application by the user.\n\n- The OAuth 2.0 access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.",
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The `type` parameter is `api_token` or the access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The `type` parameter is `api_token` or the access token is about to expire, and this application no longer associates the OAuth 2.0 access token with an authorization of this application by the user.\n\n- The `type` parameter is `api_token` or the access token is about to expire, and the OAuth 2.0 access token was obtained, directly or with a refresh, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The `type` parameter is `access_token`, the access token is about to expire, and the user's authorization of this application was revoked or has expired.",
                         "headers": {
                             "WWW-Authenticate": {
                                 "schema": {
@@ -14484,8 +14522,23 @@
                         "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
-                "summary": "Obtain a personal access token",
-                "description": "\nObtain a long-lived, application-specific personal access token (APAT) in\nexchange for a valid OAuth 2.0 access token. The access token must be passed in\nthe `Authorization` header as a Bearer token. The access token must have been\nobtained by completing the authorization code flow less than 12 hours ago,\nor by exchanging such an access token at the `/user/reauthorize` endpoint. In\nthe Swagger UI, the authorization code flow can be completed by clicking the\nAuthorize button above. Once 12 hours have passed since the user last\ncompleted the authorization code flow, requests authenticated with the APAT fail\nuntil the user completes the authorization code flow again.\n",
+                "summary": "Obtain a personal access token or a fresh OAuth 2.0 access token",
+                "description": "\nObtain a token of the type given by the `type` parameter. The request must carry\na valid OAuth 2.0 access token in the `Authorization` header, as a Bearer token.\nThe user must have previously completed the authorization code flow. In the\nSwagger UI, this can be done by clicking the Authorize button above.\n\nIf `type` is `api_token`, mint a long-lived, application-specific personal\naccess token (APAT). The access token must have been obtained by completing the\nauthorization code flow less than 12 hours ago, or by refreshing such an\naccess token at this endpoint. Once 12 hours have passed since the user\nlast completed the authorization code flow, requests authenticated with the APAT\nfail until the user completes the authorization code flow again.\n\nIf `type` is `access_token`, refresh the access token. If the access token\nremains valid for more than 15 minutes, it is returned unchanged.\nOtherwise, a fresh one is only issued within 12 hours of the user\ncompleting the authorization code flow that yielded the access token, or the\naccess token it was refreshed from. If an earlier request already refreshed an\naccess token that stems from the same completion of the authorization code flow,\nand the access token obtained by that request remains valid for more than\n15 minutes, that token is returned instead of a new one.\n",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "api_token",
+                                "access_token"
+                            ]
+                        },
+                        "description": "\nThe type of token to obtain: `api_token` for a personal access token (APAT),\nor `access_token` for a fresh OAuth 2.0 access token.\n"
+                    }
+                ],
                 "tags": [
                     "User"
                 ]
@@ -14521,7 +14574,7 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "204": {
-                        "description": "\nAll access tokens, personal access tokens and authorizations were\ninvalidated\n"
+                        "description": "\nAll access tokens, personal access tokens and authorizations were invalidated\n"
                     },
                     "401": {
                         "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
@@ -14540,98 +14593,6 @@
                 },
                 "summary": "Revoke all tokens and authorizations",
                 "description": "\nInvalidate all OAuth 2.0 access tokens and personal access tokens (APATs) for\nthe authenticated user, as well as any OAuth 2.0 authorizations of this\napplication by that user. The client must provide a valid OAuth 2.0 access token\nin the `Authorization` header as a Bearer token. The provided token will be\nrevoked as well. Afterwards, the user must authorize this application again\nbefore they can use it.\n",
-                "tags": [
-                    "User"
-                ]
-            }
-        },
-        "/user/reauthorize": {
-            "post": {
-                "responses": {
-                    "400": {
-                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- A personal access token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
-                        "headers": {
-                            "WWW-Authenticate": {
-                                "schema": {
-                                    "type": "string"
-                                },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1], when\napplicable. Its `error` attribute is `invalid_request`, and its\n`error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
-                    },
-                    "500": {
-                        "description": "Internal application error. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
-                    },
-                    "502": {
-                        "description": "Bad gateway. The frontend server received an invalid response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
-                    },
-                    "503": {
-                        "description": "Service unavailable. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
-                    },
-                    "504": {
-                        "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
-                    },
-                    "200": {
-                        "description": "The access token, or a fresh one if it was about to expire",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "access_token": {
-                                            "type": "string",
-                                            "description": "An access token for the user"
-                                        },
-                                        "expires_in": {
-                                            "type": "integer",
-                                            "format": "int64",
-                                            "description": "Expiration of the access token, in seconds"
-                                        },
-                                        "scope": {
-                                            "type": "string",
-                                            "nullable": true,
-                                            "description": "\nThe scopes granted by the user, or `null` if the access token is returned\nunchanged\n"
-                                        },
-                                        "token_type": {
-                                            "type": "string",
-                                            "description": "Always 'Bearer'"
-                                        },
-                                        "id_token": {
-                                            "type": "string",
-                                            "description": "\nThe OIDC ID token identifying the user, absent if the access token is returned\nunchanged\n"
-                                        }
-                                    },
-                                    "required": [
-                                        "access_token",
-                                        "expires_in",
-                                        "scope",
-                                        "token_type"
-                                    ],
-                                    "additionalProperties": false
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The access token is about to expire, and this application no longer associates the OAuth 2.0 access token with an authorization of this application by the user.\n\n- The access token is about to expire, and the OAuth 2.0 access token was obtained, directly or through `/user/reauthorize`, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The access token is about to expire, and the user's authorization of this application was revoked or has expired.",
-                        "headers": {
-                            "WWW-Authenticate": {
-                                "schema": {
-                                    "type": "string"
-                                },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
-                    }
-                },
-                "summary": "Obtain a fresh OAuth 2.0 access token in exchange for one that is about to expire",
-                "description": "\nExchange the OAuth 2.0 access token in the `Authorization` header, passed as a\nBearer token, for a fresh one. The user must have previously completed the\nauthorization code flow. If the access token remains valid for more than\n15 minutes, it is returned unchanged. Otherwise, a fresh one is only\nissued within 12 hours of the user completing the authorization code flow\nthat yielded the access token, or the access token it was exchanged for. If an\nearlier request already exchanged an access token that stems from the same\ncompletion of the authorization code flow, and the access token obtained by that\nrequest remains valid for more than 15 minutes, that token is returned\ninstead of a new one.\n",
                 "tags": [
                     "User"
                 ]

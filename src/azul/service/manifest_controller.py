@@ -190,15 +190,19 @@ class ManifestController(QueryController):
             If the access token has expired, obtain a new one and repeat the
             request with it.
         ''')
+        unauthorized_response = self._unauthorized_response(
+            *self._token_unauthorized_cases,
+            # Only the initiating request lists the sources the user can
+            # access, which requires the repository to accept the token
+            *iif(initiate, self._repository_unauthorized_cases)
+        )
+        description = json_str(unauthorized_response['description'])
         error_responses: JSON = {
             '400': self._token_bad_request_response,
-            '401': self._unauthorized_response(
-                *self._token_unauthorized_cases,
-                # Only the initiating request lists the sources the user can
-                # access, which requires the repository to accept the token
-                *iif(initiate, self._repository_unauthorized_cases),
-                note=' '.join(note.split())
-            ),
+            '401': {
+                **unauthorized_response,
+                'description': description + '\n\n' + ' '.join(note.split())
+            },
             # Only the initiating request applies the filters
             **iif(initiate, {
                 '403': self._forbidden_response(

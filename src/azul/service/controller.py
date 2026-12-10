@@ -1,7 +1,6 @@
 from typing import (
     Any,
     Callable,
-    Iterable,
     Mapping,
     Sequence,
 )
@@ -84,19 +83,18 @@ from azul.service.user_service import (
 )
 
 
-def _cases_description(cases: Iterable[str], note: str | None) -> str:
+def _cases_description(cases: Sequence[str]) -> str:
     """
-    The description of a response that occurs in the given cases, optionally
-    followed by the given note.
+    The description of a response that occurs in the given cases.
     """
-    cases = list(cases)
-    if len(cases) == 1:
-        paragraphs = cases
-    else:
-        paragraphs = ['One of the following applies:', *('- ' + case for case in cases)]
-    if note is not None:
-        paragraphs.append(note)
-    return '\n\n'.join(paragraphs)
+    match cases:
+        case [case]:
+            return case
+        case cases:
+            return '\n\n'.join([
+                'One of the following applies:',
+                *('- ' + case for case in cases)
+            ])
 
 
 class ErrorResponseController(Controller):
@@ -132,7 +130,7 @@ class BadRequestResponseController(ErrorResponseController):
         ]
         note = 'The request must not be retried without modification.'
         return {
-            'description': _cases_description(descriptions, note),
+            'description': _cases_description(descriptions) + '\n\n' + note,
             'headers': InvalidBearerRequestError.headers_spec
         }
 
@@ -147,27 +145,31 @@ class UnauthorizedResponseController(ErrorResponseController):
     def _reauthorization_limit_hours(self) -> str:
         return f'{config.reauthorization_limit / 3600:g}'
 
-    def _expiring(self, case: type[AuthenticationError]) -> str:
-        description = self._case_description(case)
-        prefix = 'The access token is about to expire, and '
-        return prefix + description[0].lower() + description[1:]
-
     def _unauthorized_response(self,
                                *cases: type[AuthenticationError],
-                               expiring: Sequence[type[AuthenticationError]] = (),
-                               note: str | None = None
+                               **conditional_cases: Sequence[type[AuthenticationError]]
                                ) -> JSON:
         """
         The OpenAPI specification of a 401 response that occurs in the given
-        cases, and in the given expiring cases, which only apply to an access
-        token that is about to expire, optionally followed by the given note.
+        cases, and in the given conditional cases, which only apply if the
+        condition they are keyed by holds.
         """
+
+        def conditional(condition: str, case: type[AuthenticationError]) -> str:
+            description = self._case_description(case)
+            condition = ' '.join(condition.split())
+            return condition + ', and ' + description[0].lower() + description[1:]
+
         descriptions = [
             *map(self._case_description, cases),
-            *map(self._expiring, expiring)
+            *(
+                conditional(condition, case)
+                for condition, condition_cases in conditional_cases.items()
+                for case in condition_cases
+            )
         ]
         return {
-            'description': _cases_description(descriptions, note),
+            'description': _cases_description(descriptions),
             'headers': AuthenticationError.headers_spec
         }
 
@@ -183,8 +185,8 @@ class ForbiddenResponseController(ErrorResponseController):
         The OpenAPI specification of a 403 response that occurs in the given
         cases
         """
-        descriptions = map(self._case_description, cases)
-        return {'description': _cases_description(descriptions, None)}
+        descriptions = list(map(self._case_description, cases))
+        return {'description': _cases_description(descriptions)}
 
 
 class ServiceController(SourceController,

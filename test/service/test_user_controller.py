@@ -310,7 +310,7 @@ class UserControllerTestCase(LocalAppTestCase,
 
     def _get_token(self, access_token: str | None = None):
         client = self._http_client
-        url = str(self.base_url.set(path='/user/token'))
+        url = str(self.base_url.set(path='/user/token', args={'type': 'api_token'}))
         headers = {}
         if access_token is not None:
             headers['Authorization'] = f'Bearer {access_token}'
@@ -416,7 +416,7 @@ class UserControllerTestCase(LocalAppTestCase,
         return self._request('GET', '/user', access_token)
 
     def _reauthorize(self, access_token: str | None = None):
-        return self._request('POST', '/user/reauthorize', access_token)
+        return self._request('GET', '/user/token', access_token, args={'type': 'access_token'})
 
     def _patch_user(self, body: AnyJSON, access_token: str | None = None):
         return self._request('PATCH', '/user', access_token, body)
@@ -1103,6 +1103,17 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_token_unauthenticated(self):
         response = self._get_token()
         self.assertEqual(401, response.status)
+
+    def test_token_type(self):
+        for args, message in [
+            ({}, 'Missing required query parameter `type`'),
+            ({'type': 'refresh_token'}, 'Invalid value for `type`'),
+            ({'type': 'api_token', 'foo': 'bar'}, 'Unknown query parameter `foo`')
+        ]:
+            with self.subTest(args=args):
+                response = self._request('GET', '/user/token', self._mock_access_token, args=args)
+                self.assertEqual(400, response.status)
+                self.assertEqual(message, json.loads(response.data)['Message'])
 
     def test_revoke(self):
         with self._mock_token_for_code():
@@ -1859,7 +1870,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual('Bearer', response.headers['WWW-Authenticate'])
 
     def test_unusable_authorization_header(self):
-        url = str(self.base_url.set(path='/user/token'))
+        url = str(self.base_url.set(path='/user/token', args={'type': 'api_token'}))
         # A refresh token is redactable, so it passes the syntax check in the
         # app and is rejected by `BearerTokenAuthentication.for_token` instead
         refresh_token = self._mock_refresh_token()

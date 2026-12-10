@@ -5,6 +5,10 @@ from collections.abc import (
 from contextlib import (
     contextmanager,
 )
+from enum import (
+    StrEnum,
+    auto,
+)
 import json
 from typing import (
     Any,
@@ -63,15 +67,18 @@ from azul.oauth2 import (
 )
 from azul.openapi import (
     application_json,
+    params,
 )
 from azul.openapi.responses import (
     json_content,
 )
 from azul.openapi.schema import (
     describe,
+    enum,
     nullable,
     object,
     optional,
+    union,
 )
 from azul.service.contract_controller import (
     ContractController,
@@ -83,7 +90,9 @@ from azul.service.contract_service import (
 from azul.service.controller import (
     BadRequestResponseController,
     ForbiddenResponseController,
+    Mandatory,
     UnauthorizedResponseController,
+    validate_params,
 )
 from azul.service.user_service import (
     ContractAcceptance,
@@ -100,6 +109,17 @@ from azul.service.user_service import (
 
 class UserUpdate(JSONTypedDict):
     accepted_contracts: NotRequired[dict[str, ContractAcceptance | None] | None]
+
+
+class TokenType(StrEnum):
+    """
+    The values of the `type` parameter of the `/user/token` endpoint
+    """
+    #: A personal access token (APAT)
+    api_token = auto()
+
+    #: A fresh OAuth 2.0 access token
+    access_token = auto()
 
 
 class UserController(BadRequestResponseController,
@@ -153,8 +173,8 @@ class UserController(BadRequestResponseController,
                         or a form-encoded [OAuth 2.0 access token request](
                         https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3). Both forms are
                         part of the authorization code flow. The JSON form must omit the error-related
-                        parts. Any errors should have been handled by the client invoking this
-                        endpoint.'''),
+                        parts. Any errors should have been handled by the client invoking this endpoint.
+                    '''),
                     'required': True,
                     'content': {
                         **application_json(object(
@@ -167,8 +187,9 @@ class UserController(BadRequestResponseController,
                                 required_oauth_scopes=self._required_oauth_scopes
                             )),
                             state=optional(describe(str, fd('''
-                                The string value that your application uses to maintain state between your
-                                authorization request and the response.'''))),
+                                The string value that the client uses to maintain state between its
+                                authorization request and the response.
+                            '''))),
                             additionalProperties=True
                         )),
                         self._form_content_type: {
@@ -224,26 +245,79 @@ class UserController(BadRequestResponseController,
             interactive=True,
             cors=True,
             spec={
-                'summary': 'Obtain a personal access token',
+                'summary': 'Obtain a personal access token '
+                           'or a fresh OAuth 2.0 access token',
                 'description': fd(
                     '''
-                    Obtain a long-lived, application-specific personal access token (APAT) in
-                    exchange for a valid OAuth 2.0 access token. The access token must be passed in
-                    the `Authorization` header as a Bearer token. The access token must have been
-                    obtained by completing the authorization code flow less than {hours} hours ago,
-                    or by exchanging such an access token at the `/user/reauthorize` endpoint. In
-                    the Swagger UI, the authorization code flow can be completed by clicking the
-                    Authorize button above. Once {hours} hours have passed since the user last
-                    completed the authorization code flow, requests authenticated with the APAT fail
-                    until the user completes the authorization code flow again.
+                    Obtain a token of the type given by the `type` parameter. The request must carry
+                    a valid OAuth 2.0 access token in the `Authorization` header, as a Bearer token.
+                    The user must have previously completed the authorization code flow. In the
+                    Swagger UI, this can be done by clicking the Authorize button above.
+
+                    If `type` is `{api_token}`, mint a long-lived, application-specific personal
+                    access token (APAT). The access token must have been obtained by completing the
+                    authorization code flow less than {hours} hours ago, or by refreshing such an
+                    access token at this endpoint. Once {hours} hours have passed since the user
+                    last completed the authorization code flow, requests authenticated with the APAT
+                    fail until the user completes the authorization code flow again.
+
+                    If `type` is `{access_token}`, refresh the access token. If the access token
+                    remains valid for more than {minutes} minutes, it is returned unchanged.
+                    Otherwise, a fresh one is only issued within {hours} hours of the user
+                    completing the authorization code flow that yielded the access token, or the
+                    access token it was refreshed from. If an earlier request already refreshed an
+                    access token that stems from the same completion of the authorization code flow,
+                    and the access token obtained by that request remains valid for more than
+                    {minutes} minutes, that token is returned instead of a new one.
                     ''',
+                    api_token=TokenType.api_token,
+                    access_token=TokenType.access_token,
+                    minutes=self._service.reauthorization_window // 60,
                     hours=self._reauthorization_limit_hours
                 ),
+                'parameters': [
+                    params.query(
+                        'type',
+                        enum(*TokenType, form=str),
+                        description=fd(
+                            '''
+                            The type of token to obtain: `{api_token}` for a personal access token (APAT),
+                            or `{access_token}` for a fresh OAuth 2.0 access token.
+                            ''',
+                            api_token=TokenType.api_token,
+                            access_token=TokenType.access_token
+                        )
+                    )
+                ],
                 'tags': ['User'],
                 'responses': {
                     '200': {
-                        'description': 'A personal access token was successfully minted',
-                        **json_content(object(token=describe(str, 'The personal access token')))
+                        'description': fd(
+                            '''
+                            If `type` is `{api_token}`, the freshly minted personal access token. If `type`
+                            is `{access_token}`, the access token, or a fresh one if it was about to expire.
+                            ''',
+                            api_token=TokenType.api_token,
+                            access_token=TokenType.access_token
+                        ),
+                        **json_content(
+                            union(
+                                object(token=describe(str, 'The personal access token')),
+                                object(
+                                    access_token=describe(str, 'An access token for the user'),
+                                    expires_in=describe(int, 'Expiration of the access token, in seconds'),
+                                    scope=describe(nullable(str), fd('''
+                                        The scopes granted by the user, or `null` if the access token is returned
+                                        unchanged
+                                    ''')),
+                                    token_type=describe(str, "Always 'Bearer'"),
+                                    id_token=optional(describe(str, fd('''
+                                        The OIDC ID token identifying the user, absent if the access token is returned
+                                        unchanged
+                                    ''')))
+                                )
+                            )
+                        )
                     },
                     '400': self._user_bad_request_response(),
                     '401': self._unauthorized_response(
@@ -252,9 +326,25 @@ class UserController(BadRequestResponseController,
                         InvalidBearerTokenSyntaxError,
                         InvalidBearerAccessTokenError,
                         RejectedBearerAccessTokenError,
-                        OrphanedBearerAccessTokenError,
-                        UnassociatedBearerAccessTokenError,
-                        LapsedBearerAccessTokenError
+                        # A fresh access token is returned without consulting
+                        # the user, so these cases only apply to a refresh of
+                        # one that is about to expire
+                        **{
+                            fd(
+                                'The `type` parameter is `{type}` or the access token is about to expire',
+                                type=TokenType.api_token
+                            ): (
+                                    OrphanedBearerAccessTokenError,
+                                    UnassociatedBearerAccessTokenError,
+                                    LapsedBearerAccessTokenError,
+                            ),
+                            fd(
+                                'The `type` parameter is `{type}`, the access token is about to expire',
+                                type=TokenType.access_token
+                            ): (
+                                    DeauthorizedBearerAccessTokenError,
+                            )
+                        }
                     ),
                     '403': self._user_forbidden_response
                 }
@@ -282,8 +372,7 @@ class UserController(BadRequestResponseController,
                 'responses': {
                     '204': {
                         'description': fd('''
-                            All access tokens, personal access tokens and authorizations were
-                            invalidated
+                            All access tokens, personal access tokens and authorizations were invalidated
                         ''')
                     },
                     '400': self._user_bad_request_response(),
@@ -301,72 +390,6 @@ class UserController(BadRequestResponseController,
         )
         def revoke():
             return self._revoke()
-
-        @self.app.route(
-            '/user/reauthorize',
-            methods=['POST'],
-            cors=True,
-            spec={
-                'summary': 'Obtain a fresh OAuth 2.0 access token '
-                           'in exchange for one that is about to expire',
-                'description': fd(
-                    '''
-                    Exchange the OAuth 2.0 access token in the `Authorization` header, passed as a
-                    Bearer token, for a fresh one. The user must have previously completed the
-                    authorization code flow. If the access token remains valid for more than
-                    {minutes} minutes, it is returned unchanged. Otherwise, a fresh one is only
-                    issued within {hours} hours of the user completing the authorization code flow
-                    that yielded the access token, or the access token it was exchanged for. If an
-                    earlier request already exchanged an access token that stems from the same
-                    completion of the authorization code flow, and the access token obtained by that
-                    request remains valid for more than {minutes} minutes, that token is returned
-                    instead of a new one.
-                    ''',
-                    minutes=self._service.reauthorization_window // 60,
-                    hours=self._reauthorization_limit_hours
-                ),
-                'tags': ['User'],
-                'responses': {
-                    '200': {
-                        'description': 'The access token, or a fresh one if it was about to expire',
-                        **json_content(
-                            object(
-                                access_token=describe(str, 'An access token for the user'),
-                                expires_in=describe(int, 'Expiration of the access token, in seconds'),
-                                scope=describe(nullable(str), fd('''
-                                    The scopes granted by the user, or `null` if the access token is returned
-                                    unchanged
-                                ''')),
-                                token_type=describe(str, "Always 'Bearer'"),
-                                id_token=optional(describe(str, fd('''
-                                    The OIDC ID token identifying the user, absent if the access token is returned
-                                    unchanged
-                                ''')))
-                            )
-                        )
-                    },
-                    **self._user_error_responses,
-                    '401': self._unauthorized_response(
-                        MissingAuthorizationHeaderError,
-                        UnsupportedAuthorizationSchemeError,
-                        InvalidBearerTokenSyntaxError,
-                        InvalidBearerAccessTokenError,
-                        RejectedBearerAccessTokenError,
-                        # A fresh access token is returned without consulting
-                        # the user, so these cases only apply to one that is
-                        # about to expire
-                        expiring=[
-                            OrphanedBearerAccessTokenError,
-                            UnassociatedBearerAccessTokenError,
-                            LapsedBearerAccessTokenError,
-                            DeauthorizedBearerAccessTokenError
-                        ]
-                    )
-                }
-            }
-        )
-        def reauthorize():
-            return self._reauthorize()
 
         @self.app.route(
             '/user',
@@ -561,22 +584,24 @@ class UserController(BadRequestResponseController,
         return {k: v for k, v in json_untyped_dict(response).items() if k in keys}
 
     def _token(self) -> JSON:
+        query_params = self._query_params(self.current_request)
+        validate_params(query_params, type=Mandatory(TokenType))
+        token_type = TokenType(query_params['type'])
         auth = self._access_token()
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
-            apat_auth = self._service.mint_personal_access_token(auth)
-        return {'token': apat_auth.token}
+            match token_type:
+                case TokenType.api_token:
+                    apat_auth = self._service.mint_personal_access_token(auth)
+                    return {'token': apat_auth.token}
+                case TokenType.access_token:
+                    response = self._service.reauthorize(auth)
+                    return self._token_response(response)
 
     def _revoke(self) -> Response:
         auth = self._access_token()
         with self._rejecting_unusable_token():
             self._service.revoke_personal_access_tokens(auth)
         return Response(status_code=204, body='')
-
-    def _reauthorize(self) -> JSON:
-        auth = self._access_token()
-        with self._rejecting_unusable_token(), self._rejecting_unusable_session():
-            response = self._service.reauthorize(auth)
-        return self._token_response(response)
 
     @property
     def _user_schema(self) -> JSON:

@@ -430,9 +430,9 @@ class DeauthorizedBearerAccessTokenError(UnusableBearerAccessTokenError,
 class LapsedBearerAccessTokenError(UnusableBearerAccessTokenError,
                                    LapsedAuthorizationError):
     """
-    The OAuth 2.0 access token was obtained, directly or through
-    `/user/reauthorize`, from an authorization of this application that the
-    user granted more than {hours} hours ago.
+    The OAuth 2.0 access token was obtained, directly or with a refresh, from
+    an authorization of this application that the user granted more than
+    {hours} hours ago.
     """
 
     def __init__(self, *, cause: Exception):
