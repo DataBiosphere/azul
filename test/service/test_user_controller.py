@@ -415,7 +415,7 @@ class UserControllerTestCase(LocalAppTestCase,
     def _get_user(self, access_token: str | None = None):
         return self._request('GET', '/user', access_token)
 
-    def _reauthorize(self, access_token: str | None = None):
+    def _refresh(self, access_token: str | None = None):
         return self._request('GET', '/user/token', access_token, args={'type': 'access_token'})
 
     def _patch_user(self, body: AnyJSON, access_token: str | None = None):
@@ -1153,7 +1153,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_user_endpoints_reject_service_account(self):
         # Only the first request verifies the token with the authorization
         # server, the others find it in the registry. The token is fresh, so
-        # reauthorizing it wouldn't even load the user.
+        # refreshing it wouldn't even load the user.
         with self._mock_service_account_token_info() as token_info:
             responses = self._token_responses(self._mock_service_account_token)
             token_info.assert_called_once()
@@ -1324,7 +1324,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         }, json.loads(response.data))
 
     @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_reauthorize(self, token_for_refresh):
+    def test_refresh(self, token_for_refresh):
         refreshed_token = 'ya29.refreshed_access_token'
         # The authorization server may rotate the refresh token, which must not
         # reach the client
@@ -1337,7 +1337,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             refresh_token=self._mock_refresh_token('mock_rotated_refresh_token'),
             refresh_token_expires_in=86400
         )
-        window = UserService.reauthorization_window
+        window = UserService.refresh_window
         now = self._service._now()
         for expires_in, expected_token in [
             (3600, self._mock_access_token),
@@ -1358,7 +1358,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     patch.object(UserService, '_now', return_value=now + 3600 - expires_in),
                     self._mock_token_info() as token_info
                 ):
-                    response = self._reauthorize(self._mock_access_token)
+                    response = self._refresh(self._mock_access_token)
                     if 3600 - expires_in < UserService.reverification_interval:
                         token_info.assert_not_called()
                     else:
@@ -1398,16 +1398,16 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 token_for_refresh.reset_mock()
 
     @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_reauthorize_foreign_token(self, token_for_refresh):
+    def test_refresh_foreign_token(self, token_for_refresh):
         with self._mock_token_for_code():
             self._authorize()
         # A token of the same user that this application didn't obtain
         foreign_token = 'ya29.foreign_access_token'
-        window = UserService.reauthorization_window
+        window = UserService.refresh_window
         for expires_in in [window + 1, window]:
             with self.subTest(expires_in=expires_in):
                 with self._mock_token_info(expires_in=expires_in) as token_info:
-                    response = self._reauthorize(foreign_token)
+                    response = self._refresh(foreign_token)
                     token_info.assert_called_once_with(foreign_token)
                 self.assertEqual(401, response.status)
                 expected_body = {
@@ -1417,20 +1417,20 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(expected_body, json.loads(response.data))
                 token_for_refresh.assert_not_called()
 
-    def test_reauthorize_rejected_refresh_token(self):
+    def test_refresh_rejected_refresh_token(self):
         now = self._service._now()
         with (
             patch.object(UserService, '_now', return_value=now),
             self._mock_token_for_code()
         ):
             self._authorize()
-        window = UserService.reauthorization_window
+        window = UserService.refresh_window
         with (
             patch.object(UserService, '_now', return_value=now + 3600 - window),
             self._mock_token_info(),
             patch.object(OAuth2Client, 'token_for_refresh', side_effect=InvalidRefreshTokenError)
         ):
-            response = self._reauthorize(self._mock_access_token)
+            response = self._refresh(self._mock_access_token)
         self.assertEqual(401, response.status)
         expected_body = {
             'Code': 'DeauthorizedBearerAccessTokenError',
@@ -1462,11 +1462,11 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                    'The user must authorize this application again.'
     }
 
-    def test_reauthorize_limit(self):
+    def test_refresh_limit(self):
         limit = config.reauthorization_limit
         now = self._service._now()
         # When the access token obtained by authorization is due for a refresh
-        due = now + 3600 - UserService.reauthorization_window
+        due = now + 3600 - UserService.refresh_window
         for authorization_time, expected_token in [
             (due - limit + 1, self._refreshed_access_token),
             (due - limit, None)
@@ -1484,7 +1484,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     self._mock_token_info(),
                     self._mock_token_for_refresh() as token_for_refresh
                 ):
-                    response = self._reauthorize(self._mock_access_token)
+                    response = self._refresh(self._mock_access_token)
                 body = json.loads(response.data)
                 if expected_token is None:
                     self.assertEqual(401, response.status)
@@ -1497,14 +1497,14 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     token_for_refresh.assert_called_once()
                     self.assertEqual([[self._mock_access_token, expected_token]],
                                      self._user_session_tokens())
-                # Reauthorization doesn't count as authorization
+                # A refresh doesn't count as an authorization
                 user = self._load_user()
                 self.assertEqual(now, user['authorization_time'])
                 [session] = user['sessions'].values()
                 self.assertEqual(authorization_time, session['authorization_time'])
 
     @patch.object(OAuth2Client, 'token_for_refresh')
-    def test_reauthorize_past_limit_unchanged(self, token_for_refresh):
+    def test_refresh_past_limit_unchanged(self, token_for_refresh):
         now = self._service._now()
         with (
             patch.object(UserService, '_now', return_value=now),
@@ -1515,14 +1515,14 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         # even past the limit
         self._set_session_authorization_time(now - 2 * config.reauthorization_limit)
         with patch.object(UserService, '_now', return_value=now):
-            response = self._reauthorize(self._mock_access_token)
+            response = self._refresh(self._mock_access_token)
         self.assertEqual(200, response.status)
         self.assertEqual(self._mock_access_token, json.loads(response.data)['access_token'])
         token_for_refresh.assert_not_called()
 
-    def test_reauthorize_stored_token(self):
+    def test_refresh_stored_token(self):
         stored_token = 'ya29.stored_access_token'
-        window = UserService.reauthorization_window
+        window = UserService.refresh_window
         now = self._service._now()
         # When the access token obtained by authorization is due for a refresh
         due = now + 3600 - window
@@ -1552,7 +1552,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     self._mock_token_info(),
                     self._mock_token_for_refresh() as token_for_refresh
                 ):
-                    response = self._reauthorize(self._mock_access_token)
+                    response = self._refresh(self._mock_access_token)
                 body = json.loads(response.data)
                 if expected_token is None:
                     self.assertEqual(401, response.status)
@@ -1571,11 +1571,11 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                     else:
                         token_for_refresh.assert_called_once()
 
-    def test_reauthorize_session(self):
+    def test_refresh_session(self):
         # The scenario this guards against is an access token stolen from a
         # user who keeps logging in
         stolen_token, later_token = 'ya29.stolen_access_token', 'ya29.later_access_token'
-        window, limit = UserService.reauthorization_window, config.reauthorization_limit
+        window, limit = UserService.refresh_window, config.reauthorization_limit
         now = self._service._now()
         due = now + 3600 - window
         with self._mock_token_for_code(access_token=stolen_token):
@@ -1585,22 +1585,22 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             with patch.object(UserService, '_now', return_value=due - window + 60):
                 self._authorize()
         with self.subTest('fresh token in other session'):
-            # A fresh access token in the later session isn't returned in
-            # exchange for one from the earlier session
+            # A refresh of an access token from the earlier session doesn't
+            # return a fresh access token from the later session
             with (
                 patch.object(UserService, '_now', return_value=due),
                 self._mock_token_info(),
                 self._mock_token_for_refresh() as token_for_refresh
             ):
-                response = self._reauthorize(stolen_token)
+                response = self._refresh(stolen_token)
             self.assertEqual(200, response.status)
             self.assertEqual(self._refreshed_access_token, json.loads(response.data)['access_token'])
             token_for_refresh.assert_called_once()
             self.assertEqual([[stolen_token, self._refreshed_access_token], [later_token]],
                              self._user_session_tokens())
         with self.subTest('later authorization'):
-            # When the access token obtained by the previous reauthorization is
-            # due for a refresh
+            # When the access token obtained by the previous refresh is due
+            # for a refresh
             later_due = due + 3600 - window
             # The limit applies to the session's authorization, regardless of
             # any later one. The earlier session reaches the limit then, the
@@ -1615,14 +1615,14 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self._mock_token_info(),
                 self._mock_token_for_refresh() as token_for_refresh
             ):
-                response = self._reauthorize(self._refreshed_access_token)
+                response = self._refresh(self._refreshed_access_token)
                 self.assertEqual(401, response.status)
                 self.assertEqual(self._past_limit_body, json.loads(response.data))
                 response = self._get_token(self._refreshed_access_token)
                 self.assertEqual(401, response.status)
                 self.assertEqual(self._past_limit_body, json.loads(response.data))
                 # The later session is still within the limit
-                response = self._reauthorize(later_token)
+                response = self._refresh(later_token)
                 self.assertEqual(200, response.status)
             token_for_refresh.assert_called_once()
 
@@ -1648,7 +1648,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 with self._mock_token_for_code(access_token=new_token):
                     self._authorize()
                 self.assertEqual([[new_token]], self._user_session_tokens())
-                response = self._reauthorize(self._mock_access_token)
+                response = self._refresh(self._mock_access_token)
                 self.assertEqual(401, response.status)
                 token_for_refresh.assert_not_called()
             response = self._get_token(new_token)
@@ -1659,14 +1659,14 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self._mock_token_for_refresh():
             at_auth = self._service.exchange_token(apat)
         now = self._service._now()
-        due = now + 3600 - UserService.reauthorization_window
+        due = now + 3600 - UserService.refresh_window
         with (
             patch.object(UserService, '_now', return_value=due),
             self._mock_token_info(),
             self._mock_token_for_refresh() as token_for_refresh
         ):
             for response in [
-                self._reauthorize(at_auth.token),
+                self._refresh(at_auth.token),
                 self._get_token(at_auth.token)
             ]:
                 self.assertEqual(401, response.status)
@@ -1685,13 +1685,13 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                                  ExpressionAttributeValues={':t': {'S': self._mock_access_token},
                                                             ':e': {'N': '9999999999'}})
         self.assertEqual({}, self._session_tokens())
-        due = self._service._now() + 3600 - UserService.reauthorization_window
+        due = self._service._now() + 3600 - UserService.refresh_window
         with (
             patch.object(UserService, '_now', return_value=due),
             self._mock_token_info()
         ):
             for response in [
-                self._reauthorize(self._mock_access_token),
+                self._refresh(self._mock_access_token),
                 self._get_token(self._mock_access_token)
             ]:
                 self.assertEqual(401, response.status)
@@ -1717,7 +1717,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self._authorize()
         # The session that started earliest was evicted
         self.assertEqual([[token] for token in tokens[1:]], self._user_session_tokens())
-        due = now + 3600 - UserService.reauthorization_window
+        due = now + 3600 - UserService.refresh_window
         with (
             patch.object(UserService, '_now', return_value=due),
             self._mock_token_info(),
@@ -1727,7 +1727,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             response = self._get_user(tokens[0])
             self.assertEqual(401, response.status)
             self.assertEqual(self._unregistered_body, json.loads(response.data))
-            response = self._reauthorize(tokens[1])
+            response = self._refresh(tokens[1])
             self.assertEqual(200, response.status)
 
     @patch.object(Config, 'reauthorization_limit', new_callable=PropertyMock, return_value=1800)
@@ -1799,10 +1799,10 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         apat_session = self._load_user()['sessions'][UserService.apat_session_id]
         self.assertEqual(later, apat_session['authorization_time'])
 
-    def test_concurrent_reauthorization(self):
+    def test_concurrent_refresh(self):
         concurrent_token = 'ya29.concurrent_access_token'
         now = self._service._now()
-        due = now + 3600 - UserService.reauthorization_window
+        due = now + 3600 - UserService.refresh_window
         with (
             patch.object(UserService, '_now', return_value=now),
             self._mock_token_for_code()
@@ -1824,7 +1824,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             self._mock_token_info(),
             patch.object(OAuth2Client, 'token_for_refresh', side_effect=concurrent_refresh) as mock
         ):
-            response = self._reauthorize(self._mock_access_token)
+            response = self._refresh(self._mock_access_token)
         self.assertEqual(200, response.status)
         mock.assert_called_once()
         # The token obtained by this request was discarded, in favor of the
@@ -1840,24 +1840,24 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         ):
             self._service.verify_access_token(auth)
             token_info.assert_not_called()
-        later_due = due + 3600 - UserService.reauthorization_window
+        later_due = due + 3600 - UserService.refresh_window
         with (
             patch.object(UserService, '_now', return_value=later_due),
             self._mock_token_info(),
             self._mock_token_for_refresh() as token_for_refresh
         ):
-            response = self._reauthorize(self._refreshed_access_token)
+            response = self._refresh(self._refreshed_access_token)
             self.assertEqual(401, response.status)
             self.assertEqual(self._unknown_session_body, json.loads(response.data))
             token_for_refresh.assert_not_called()
 
-    def test_reauthorize_rejects_pat(self):
+    def test_refresh_rejects_pat(self):
         apat = self._authorize_and_mint()
-        response = self._reauthorize(apat.token)
+        response = self._refresh(apat.token)
         self.assertEqual(400, response.status)
 
-    def test_reauthorize_unauthenticated(self):
-        response = self._reauthorize()
+    def test_refresh_unauthenticated(self):
+        response = self._refresh()
         self.assertEqual(401, response.status)
         self.assertEqual('Bearer', response.headers['WWW-Authenticate'])
 
@@ -1986,7 +1986,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
             self._revoke(token),
             self._get_user(token),
             self._patch_user({}, token),
-            self._reauthorize(token)
+            self._refresh(token)
         ]
 
     def test_get_user(self):

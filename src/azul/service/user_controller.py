@@ -272,7 +272,7 @@ class UserController(BadRequestResponseController,
                     ''',
                     api_token=TokenType.api_token,
                     access_token=TokenType.access_token,
-                    minutes=self._service.reauthorization_window // 60,
+                    minutes=self._service.refresh_window // 60,
                     hours=self._reauthorization_limit_hours
                 ),
                 'parameters': [
@@ -594,7 +594,7 @@ class UserController(BadRequestResponseController,
                     apat_auth = self._service.mint_personal_access_token(auth)
                     return {'token': apat_auth.token}
                 case TokenType.access_token:
-                    response = self._service.reauthorize(auth)
+                    response = self._service.refresh(auth)
                     return self._token_response(response)
 
     def _revoke(self) -> Response:

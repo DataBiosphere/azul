@@ -138,7 +138,7 @@ class Session(JSONTypedDict):
     reauthorization limit.
 
     A client continues a session by presenting one of its access tokens to
-    :meth:`UserService.reauthorize`. The APAT session is started or continued by
+    :meth:`UserService.refresh`. The APAT session is started or continued by
     :meth:`UserService.exchange_token`. A session ends when
 
     - its last access token expires
@@ -374,10 +374,9 @@ class UserService:
     #:
     reverification_interval = 5 * 60
 
-    #: An access token that expires within this many seconds can be exchanged
-    #: for a fresh one
+    #: An access token that expires within this many seconds can be refreshed
     #:
-    reauthorization_window = 15 * 60
+    refresh_window = 15 * 60
 
     #: The maximum number of sessions a user can have, not counting the APAT
     #: session. Authorizing this application once more evicts the session
@@ -1057,12 +1056,12 @@ class UserService:
                     assert at_auth.identity() == self._identity(user)
         return at_auth
 
-    def reauthorize(self,
-                    uat_auth: UnverifiedAccessTokenAuthentication
-                    ) -> TokenResponse:
+    def refresh(self,
+                uat_auth: UnverifiedAccessTokenAuthentication
+                ) -> TokenResponse:
         """
         Return the given access token if it remains valid for longer than
-        :attr:`reauthorization_window`. Otherwise, return the newest access
+        :attr:`refresh_window`. Otherwise, return the newest access
         token in the given token's session if that remains valid for longer than
         the window, or a fresh access token for the user, obtained with the
         user's refresh token, if it doesn't. The fresh token joins the session.
@@ -1086,8 +1085,8 @@ class UserService:
         at_auth = self._verify_user_access_token(uat_auth)
 
         expires_in = at_auth.expiration - self._now()
-        if expires_in > self.reauthorization_window:
-            log.info('No need to reauthorize %s, it is still fresh', at_auth)
+        if expires_in > self.refresh_window:
+            log.info('No need to refresh %s, it is still fresh', at_auth)
             # The registry lacks the token's scopes. Google always reports them,
             # hence the type, but here they are unknown.
             response = TokenResponse(
@@ -1135,15 +1134,15 @@ class UserService:
                              ) -> TokenResponse | None:
         """
         Return the newest access token in the given session, in place of the
-        given one, if it remains valid for longer than
-        :attr:`reauthorization_window`, or None otherwise.
+        given one, if it remains valid for longer than :attr:`refresh_window`,
+        or None otherwise.
         """
         newest = session['access_tokens'][-1]
         expires_in = newest['expiration'] - self._now()
-        if expires_in > self.reauthorization_window:
+        if expires_in > self.refresh_window:
             # Another request has already obtained a fresh access token in the
             # same session
-            log.info('No need to reauthorize %s, reusing access token %r',
+            log.info('No need to refresh %s, reusing access token %r',
                      at_auth, redact_json(newest['access_token']))
             return TokenResponse(
                 access_token=newest['access_token'],
@@ -1171,17 +1170,17 @@ class UserService:
             client_id=self._client_id,
             client_secret=self._client_secret
         )
-        at_reauth = AccessTokenAuthentication(
+        fresh_at_auth = AccessTokenAuthentication(
             token=response['access_token'],
             identity=self._identity(user),
             expiration=self._now() + response['expires_in'],
             service_account=False
         )
-        assert at_reauth.identity() == at_auth.identity()
-        log.info('Reauthorized %s as %s', at_auth, at_reauth)
-        self._register_access_token(at_reauth)
-        access_token = StoredAccessToken(access_token=at_reauth.token,
-                                         expiration=at_reauth.expiration)
+        assert fresh_at_auth.identity() == at_auth.identity()
+        log.info('Refreshed %s as %s', at_auth, fresh_at_auth)
+        self._register_access_token(fresh_at_auth)
+        access_token = StoredAccessToken(access_token=fresh_at_auth.token,
+                                         expiration=fresh_at_auth.expiration)
         session['access_tokens'].append(access_token)
         return response
 
