@@ -541,14 +541,14 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
         """
         # Without a filter, the test takes so long that there's a real risk of
         # failure due to new snapshots being added mid-test.
-        snapshot_filters_by_deployment = {
-            'tempdev': 'anvil_',  # ~5 snapshots
-            'anvildev': 'anvil_',  # ~5 snapshots
-            'dev': 'hca_dev_5',  # ~10 snapshots
-            'anvilprod': 'anvil_page_',  # ~13 snapshots
-            'prod': '_dcp37'  # ~13 snapshots
+        snapshot_filters = {
+            ('jade.datarepo-dev.broadinstitute.org', 'anvil'): 'anvil_',  # ~5 snapshots
+            ('jade.datarepo-dev.broadinstitute.org', 'hca'): 'hca_dev_5',  # ~10 snapshots
+            ('data.terra.bio', 'anvil'): 'anvil_page_',  # ~13 snapshots
+            ('data.terra.bio', 'hca'): '_dcp37'  # ~13 snapshots
         }
-        filter = snapshot_filters_by_deployment[config.main_deployment_stage]
+        atlas = 'anvil' if config.is_anvil_enabled() else 'hca'
+        filter = snapshot_filters[not_none(config.tdr_service_url.netloc), atlas]
         for page_size in 1, 2:
             with self.subTest(page_size=page_size):
                 with mock.patch.object(TDRClient, 'page_size', page_size):
