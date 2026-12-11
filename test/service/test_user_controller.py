@@ -528,6 +528,39 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         }, json.loads(response.data))
         self.assertIsNone(self._service._load_user(self._mock_identity))
 
+    def test_authorize_rejected_by_authorization_server(self):
+        # Only a rejected authorization code is the client's fault
+        message = 'The authorization server rejected the authorization code'
+        for status, error, expected_status, expected_message in [
+            (400, 'invalid_grant', 400, message),
+            (400, 'unauthorized_client', 500, None),
+            (401, 'invalid_client', 500, None),
+            (500, 'internal_failure', 500, None),
+            (503, 'temporarily_unavailable', 500, None)
+        ]:
+            with self.subTest(status=status, error=error):
+                response = Mock(status=status, data=json.dumps({'error': error}).encode())
+                http_client = Mock(request=Mock(return_value=response))
+                # The class-wide mock secret doesn't match the redaction regex
+                # that `token_for_code` enforces
+                with (
+                    patch.object(UserService, '_client_secret',
+                                 new_callable=PropertyMock,
+                                 return_value='GOCSPX-mock_client_secret'),
+                    patch.object(OAuth2Client, '_http_client',
+                                 new_callable=PropertyMock,
+                                 return_value=http_client)
+                ):
+                    response = self._authorize()
+                http_client.request.assert_called_once()
+                self.assertEqual(expected_status, response.status)
+                if expected_message is not None:
+                    self.assertEqual({
+                        'Code': 'BadRequestError',
+                        'Message': expected_message
+                    }, json.loads(response.data))
+                self.assertIsNone(self._service._load_user(self._mock_identity))
+
     def test_authorize_form(self):
         redirect_uri = 'https://example.org/oauth2-redirect.html'
         params = dict(code=self._mock_auth_code, redirect_uri=redirect_uri)

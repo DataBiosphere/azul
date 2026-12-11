@@ -14303,7 +14303,7 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "\nThe request body is malformed or lacks a required property, the authorization\ncode in it has an unexpected syntax, the `scope` property of a JSON body lacks\nany of the `email` and `openid` scopes, the authorization server returned no\nrefresh token because the client didn't specify `access_type=offline` and\n`prompt=consent`, or the request has an `Authorization` header, which this\nendpoint does not accept.\n"
+                        "description": "\nThe request body is malformed or lacks a required property, the authorization\ncode in it has an unexpected syntax, the authorization server rejected the code,\nfor example because it expired or was already used, the `scope` property of a\nJSON body lacks any of the `email` and `openid` scopes, the authorization\nserver returned no refresh token because the client didn't specify\n`access_type=offline` and `prompt=consent`, or the request has an\n`Authorization` header, which this endpoint does not accept.\n"
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"

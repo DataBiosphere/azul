@@ -110,6 +110,14 @@ class InvalidAccessTokenError(Exception):
     """
 
 
+class InvalidAuthorizationCodeError(Exception):
+    """
+    The authorization server rejected the authorization code. It may be expired
+    or already used, or the redirect URI may differ from the one used when the
+    code was requested.
+    """
+
+
 class InvalidRefreshTokenError(Exception):
     """
     The authorization server rejected the refresh token. It may be expired or
@@ -164,15 +172,23 @@ class OAuth2Client(HasCachedHttpClient):
         }
         url = furl('https://oauth2.googleapis.com/token')
         response = self._http_client.request('POST', str(url), fields=fields)
-        assert response.status == 200, R(
-            'Unexpected status of response from authorization server', response.status)
-        response = json.loads(response.data)
-        assert is_of_type(response, TokenForCodeResponse)
-        assert response['token_type'] == 'Bearer'
-        assert_redactable(response['access_token'])
-        if 'refresh_token' in response:
-            assert_redactable(response['refresh_token'])
-        return response
+        # https://datatracker.ietf.org/doc/html/rfc6749#section-5.2
+        if response.status == 400:
+            response = json.loads(response.data)
+            if response.get('error') == 'invalid_grant':
+                raise InvalidAuthorizationCodeError
+            else:
+                assert False, ('Unexpected or absent error code', response)
+        elif response.status == 200:
+            response = json.loads(response.data)
+            assert is_of_type(response, TokenForCodeResponse)
+            assert response['token_type'] == 'Bearer'
+            assert_redactable(response['access_token'])
+            if 'refresh_token' in response:
+                assert_redactable(response['refresh_token'])
+            return response
+        else:
+            assert False, ('Unexpected status', response.status)
 
     def token_for_refresh(self,
                           *,

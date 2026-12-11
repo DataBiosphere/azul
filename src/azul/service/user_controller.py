@@ -62,6 +62,7 @@ from azul.lib.types import (
 from azul.oauth2 import (
     Authorization,
     InvalidAccessTokenError,
+    InvalidAuthorizationCodeError,
     InvalidRefreshTokenError,
     TokenResponse,
 )
@@ -228,11 +229,12 @@ class UserController(BadRequestResponseController,
                         'description': fd(
                             '''
                             The request body is malformed or lacks a required property, the authorization
-                            code in it has an unexpected syntax, the `scope` property of a JSON body lacks
-                            any of the {required_oauth_scopes} scopes, the authorization server returned no
-                            refresh token because the client didn't specify `access_type=offline` and
-                            `prompt=consent`, or the request has an `Authorization` header, which this
-                            endpoint does not accept.
+                            code in it has an unexpected syntax, the authorization server rejected the code,
+                            for example because it expired or was already used, the `scope` property of a
+                            JSON body lacks any of the {required_oauth_scopes} scopes, the authorization
+                            server returned no refresh token because the client didn't specify
+                            `access_type=offline` and `prompt=consent`, or the request has an
+                            `Authorization` header, which this endpoint does not accept.
                             ''',
                             required_oauth_scopes=self._required_oauth_scopes
                         )
@@ -570,6 +572,8 @@ class UserController(BadRequestResponseController,
                 response = self._service.authorize(authorization,
                                                    redirect_uri=redirect_uri)
                 return self._token_response(response)
+        except InvalidAuthorizationCodeError:
+            raise BadRequestError('The authorization server rejected the authorization code')
         except AssertionError as e:
             if R.caused(e):
                 raise R.propagate(e, BadRequestError)
