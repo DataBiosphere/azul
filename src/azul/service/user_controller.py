@@ -162,7 +162,8 @@ class UserController(BadRequestResponseController,
                     https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).
 
                     **When initiating the authorization code flow, be sure to request the
-                    {required_oauth_scopes} scopes.**
+                    {required_oauth_scopes} scopes, and to specify `access_type=offline` and
+                    `prompt=consent`.**
                     ''',
                     required_oauth_scopes=self._required_oauth_scopes
                 ),
@@ -228,8 +229,10 @@ class UserController(BadRequestResponseController,
                             '''
                             The request body is malformed or lacks a required property, the authorization
                             code in it has an unexpected syntax, the `scope` property of a JSON body lacks
-                            any of the {required_oauth_scopes} scopes, or the request has an `Authorization`
-                            header, which this endpoint does not accept.
+                            any of the {required_oauth_scopes} scopes, the authorization server returned no
+                            refresh token because the client didn't specify `access_type=offline` and
+                            `prompt=consent`, or the request has an `Authorization` header, which this
+                            endpoint does not accept.
                             ''',
                             required_oauth_scopes=self._required_oauth_scopes
                         )
@@ -569,7 +572,7 @@ class UserController(BadRequestResponseController,
                 return self._token_response(response)
         except AssertionError as e:
             if R.caused(e):
-                raise BadRequestError(e.args)
+                raise R.propagate(e, BadRequestError)
             else:
                 raise
 

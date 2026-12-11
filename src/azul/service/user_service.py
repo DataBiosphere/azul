@@ -441,8 +441,9 @@ class UserService:
         retrieved later. Start a new session for the user, holding the access
         token. Return the response from the authorization server. The
         authorization must have been requested by the client, and that request
-        must have included the ``openid`` scope. The return value will contain
-        all three tokens: ID, refresh and access.
+        must have included the ``openid`` scope, ``access_type=offline`` and
+        ``prompt=consent``. The return value will contain all three tokens: ID,
+        refresh and access.
         """
         log.info("Authorizing app, using code %r", redact_json(authorization['code']))
         scopes = set(authorization['scope'].split())
@@ -455,6 +456,9 @@ class UserService:
             client_secret=self._client_secret,
             redirect_uri=redirect_uri
         )
+        assert 'refresh_token' in response, R(
+            'Be sure to specify `access_type=offline` and `prompt=consent`, '
+            'when requesting the authorization code')
         assert 'id_token' in response, response
         # Signature verification is unnecessary per OIDC 3.1.3.7 since the
         # token was received directly from the token endpoint over TLS.

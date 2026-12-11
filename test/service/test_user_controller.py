@@ -513,6 +513,21 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 response = self._authorize(scope=scope)
                 self.assertEqual(400, response.status)
 
+    def test_authorize_missing_refresh_token(self):
+        # The authorization server returns no refresh token unless the client
+        # requested offline access
+        token_response = self._mock_token_response()
+        del token_response['refresh_token']
+        with patch.object(OAuth2Client, 'token_for_code', return_value=token_response):
+            response = self._authorize()
+        self.assertEqual(400, response.status)
+        self.assertEqual({
+            'Code': 'BadRequestError',
+            'Message': 'Be sure to specify `access_type=offline` and `prompt=consent`, '
+                       'when requesting the authorization code'
+        }, json.loads(response.data))
+        self.assertIsNone(self._service._load_user(self._mock_identity))
+
     def test_authorize_form(self):
         redirect_uri = 'https://example.org/oauth2-redirect.html'
         params = dict(code=self._mock_auth_code, redirect_uri=redirect_uri)

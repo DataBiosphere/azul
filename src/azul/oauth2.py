@@ -77,8 +77,10 @@ class TokenResponse(JSONTypedDict):
 
 
 class TokenForCodeResponse(TokenResponse):
-    #: A long term secret that can be used to obtain more access tokens
-    refresh_token: str
+    #: A long term secret that can be used to obtain more access tokens. Only
+    #: present if the authorization code was requested with `prompt=consent` and
+    #: `access_type=offline`.
+    refresh_token: NotRequired[str]
     #: Only present when the user grants time-based access
     refresh_token_expires_in: NotRequired[int]
 
@@ -168,7 +170,8 @@ class OAuth2Client(HasCachedHttpClient):
         assert is_of_type(response, TokenForCodeResponse)
         assert response['token_type'] == 'Bearer'
         assert_redactable(response['access_token'])
-        assert_redactable(response['refresh_token'])
+        if 'refresh_token' in response:
+            assert_redactable(response['refresh_token'])
         return response
 
     def token_for_refresh(self,

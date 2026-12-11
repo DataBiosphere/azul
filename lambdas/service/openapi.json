@@ -14303,7 +14303,7 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "\nThe request body is malformed or lacks a required property, the authorization\ncode in it has an unexpected syntax, the `scope` property of a JSON body lacks\nany of the `email` and `openid` scopes, or the request has an `Authorization`\nheader, which this endpoint does not accept.\n"
+                        "description": "\nThe request body is malformed or lacks a required property, the authorization\ncode in it has an unexpected syntax, the `scope` property of a JSON body lacks\nany of the `email` and `openid` scopes, the authorization server returned no\nrefresh token because the client didn't specify `access_type=offline` and\n`prompt=consent`, or the request has an `Authorization` header, which this\nendpoint does not accept.\n"
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14363,7 +14363,7 @@
                     }
                 },
                 "summary": "Obtain an OAuth 2.0 access token in exchange for an authorization code",
-                "description": "\nInvoke this endpoint as part of the authorization code flow from a single-page\napp.\n\nNote that while this endpoint is part of the authorization code flow, which\ntypically yields a refresh token along with the access token, this endpoint\nreturns only the access token. Doing so is an aspect of the commonly adopted\nsecurity best practice known as [Backend For Frontend](\nhttps://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).\n\n**When initiating the authorization code flow, be sure to request the\n`email` and `openid` scopes.**\n",
+                "description": "\nInvoke this endpoint as part of the authorization code flow from a single-page\napp.\n\nNote that while this endpoint is part of the authorization code flow, which\ntypically yields a refresh token along with the access token, this endpoint\nreturns only the access token. Doing so is an aspect of the commonly adopted\nsecurity best practice known as [Backend For Frontend](\nhttps://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).\n\n**When initiating the authorization code flow, be sure to request the\n`email` and `openid` scopes, and to specify `access_type=offline` and\n`prompt=consent`.**\n",
                 "requestBody": {
                     "description": "\nEither JSON conforming to the Google Sign-In [CodeResponse](\nhttps://developers.google.com/identity/oauth2/web/reference/js-reference#CodeResponse)\nor a form-encoded [OAuth 2.0 access token request](\nhttps://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3). Both forms are\npart of the authorization code flow. The JSON form must omit the error-related\nparts. Any errors should have been handled by the client invoking this endpoint.\n",
                     "required": true,
