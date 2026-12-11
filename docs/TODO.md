@@ -4,18 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: Limit the expiration of APATs to 7 days
-
-APATs expire 30 days after they are minted (`_apat_expiration`,
-`src/azul/service/user_service.py:369`). Lowering that to 7 days would limit to
-a week how long the victim's logins can revive an APAT minted with a stolen
-access token (see "APATs revived by the victim's logins" below). It would also
-shorten the life of the command line of a `curl` manifest, which embeds an APAT
-that the manifest controller mints automatically
-(`src/azul/service/manifest_controller.py:643`). The OpenAPI spec doesn't
-mention the lifetime. Not filed.
-
-
 ## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
@@ -76,14 +64,14 @@ closes both, is undecided.
 ## M: Document on #452 the limits of the mitigation
 
 An APAT minted with a stolen access token outlives the session of that token
-(see "APATs revived by the victim's logins" below). Together with the shorter
-expiration above, this branch mitigates that as far as is possible without the
-cooperation of the Data Browser. Closing the gap further would mean only minting
-an APAT within a short time after the login that started the token's session,
-say 15 minutes, both in `/user/token` and in the manifest controller. The Data
-Browser, and any other UI, would then have to be modified to send the user
-through the authorization code flow again before requesting an APAT or a `curl`
-manifest. #452 should document this, and that it wasn't done. Not done.
+(see "APATs revived by the victim's logins" below). Together with the expiration
+of APATs after 7 days, this branch mitigates that as far as is possible without
+the cooperation of the Data Browser. Closing the gap further would mean only
+minting an APAT within a short time after the login that started the token's
+session, say 15 minutes, both in `/user/token` and in the manifest controller.
+The Data Browser, and any other UI, would then have to be modified to send the
+user through the authorization code flow again before requesting an APAT or a
+`curl` manifest. #452 should document this, and that it wasn't done. Not done.
 
 
 ## L: The indexer's OpenAPI spec omits authentication
@@ -125,8 +113,8 @@ undone. Older than this branch. Not filed.
 
 A deviation from the design in #452. An APAT is suspended while the user's most
 recent login is past the reauthorization limit. A login by the legitimate user
-therefore revives APATs an attacker minted, up to the APATs' 30-day expiration
-(`_apat_expiration`, `src/azul/service/user_service.py:369`). Accepted so far,
+therefore revives APATs an attacker minted, up to the APATs' 7-day expiration
+(`apat_expiration`, `src/azul/service/user_service.py:369`). Accepted so far,
 not revisited.
 
 
