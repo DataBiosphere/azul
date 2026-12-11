@@ -4,23 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: The `/user` endpoints verify the access token in the handler
-
-`ServiceController._authentication` (`src/azul/service/controller.py:334`)
-verifies an access token before the handler runs, and translates
-`InvalidAccessTokenError` and `RejectedAccessTokenError` into an
-`InvalidBearerTokenError`. `UserController` derives from `Controller` instead,
-by way of the response controller mixins, and `Controller._authentication`
-(`src/azul/chalice.py:1602`) doesn't verify. The token
-is verified by the `UserService` method that the handler calls, through
-`_verify_user_access_token` (`src/azul/service/user_service.py:621`), and
-`_rejecting_unusable_token` (`src/azul/service/user_controller.py:732`)
-translates the same two exceptions a second time.
-Verifying the token upfront, as `ServiceController` does, would remove the
-duplicate and leave the context manager with the cases of a service account
-and an unknown user. Not filed.
-
-
 ## H: A rotated refresh token is ignored
 
 When Google returns a new refresh token while Azul refreshes an access token,
@@ -161,9 +144,9 @@ not revisited.
 
 Inferred from the code, not tested. A user item that expires and is recreated by
 a new login starts over with `min_jti = max_jti = 0`
-(`src/azul/service/user_service.py:479`). Once the user has minted n new APATs,
+(`src/azul/service/user_service.py:483`). Once the user has minted n new APATs,
 every unexpired older APAT with a jti below n passes the check in
-`exchange_token` (`src/azul/service/user_service.py:1021`), revoked ones
+`exchange_token` (`src/azul/service/user_service.py:1017`), revoked ones
 included. Possible fixes: jtis that are never reused, or checking `iat` against
 a stored value. Not filed.
 
