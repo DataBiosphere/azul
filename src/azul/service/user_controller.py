@@ -23,8 +23,7 @@ from chalice.app import (
 import chevron
 
 from azul.auth import (
-    UnverifiedAccessTokenAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
+    AccessTokenAuthentication,
 )
 from azul.chalice import (
     DeauthorizedBearerAccessTokenError,
@@ -61,7 +60,6 @@ from azul.lib.types import (
 )
 from azul.oauth2 import (
     Authorization,
-    InvalidAccessTokenError,
     InvalidAuthorizationCodeError,
     InvalidRefreshTokenError,
     TokenResponse,
@@ -89,21 +87,17 @@ from azul.service.contract_service import (
     NoSuchContractError,
 )
 from azul.service.controller import (
-    BadRequestResponseController,
-    ForbiddenResponseController,
     Mandatory,
-    UnauthorizedResponseController,
+    ServiceController,
     validate_params,
 )
 from azul.service.user_service import (
     ContractAcceptance,
     ReauthorizationLimitError,
-    RejectedAccessTokenError,
     ServiceAccountException,
     UnknownSessionError,
     UnknownUserException,
     User,
-    UserService,
     format_authorized_until,
 )
 
@@ -123,16 +117,9 @@ class TokenType(StrEnum):
     access_token = auto()
 
 
-class UserController(BadRequestResponseController,
-                     UnauthorizedResponseController,
-                     ForbiddenResponseController):
-    accepts_personal_access_token = True
+class UserController(ServiceController):
     _json_content_type = 'application/json'
     _form_content_type = 'application/x-www-form-urlencoded'
-
-    @cached_property
-    def _service(self) -> UserService:
-        return UserService()
 
     @cached_property
     def _contract_service(self) -> ContractService:
@@ -277,7 +264,7 @@ class UserController(BadRequestResponseController,
                     ''',
                     api_token=TokenType.api_token,
                     access_token=TokenType.access_token,
-                    minutes=self._service.refresh_window // 60,
+                    minutes=self._user_service.refresh_window // 60,
                     hours=self._reauthorization_limit_hours
                 ),
                 'parameters': [
@@ -503,7 +490,7 @@ class UserController(BadRequestResponseController,
 
     @cached_property
     def _required_oauth_scopes(self) -> str:
-        scopes = sorted(self._service.required_oauth_scopes)
+        scopes = sorted(self._user_service.required_oauth_scopes)
         scopes = list(map(back_quote, scopes))
         return join_grammatically(scopes)
 
@@ -548,7 +535,7 @@ class UserController(BadRequestResponseController,
                         raise BadRequestError(f'Missing form parameter `{name}`')
                 authorization = Authorization(
                     code=params['code'][0],
-                    scope=' '.join(sorted(self._service.required_oauth_scopes))
+                    scope=' '.join(sorted(self._user_service.required_oauth_scopes))
                 )
                 redirect_uri = params['redirect_uri'][0]
             elif content_type == self._json_content_type:
@@ -569,8 +556,8 @@ class UserController(BadRequestResponseController,
             if not is_redactable(authorization['code']):
                 raise BadRequestError('Unexpected authorization code syntax')
             else:
-                response = self._service.authorize(authorization,
-                                                   redirect_uri=redirect_uri)
+                response = self._user_service.authorize(authorization,
+                                                        redirect_uri=redirect_uri)
                 return self._token_response(response)
         except InvalidAuthorizationCodeError:
             raise BadRequestError('The authorization server rejected the authorization code')
@@ -598,16 +585,16 @@ class UserController(BadRequestResponseController,
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             match token_type:
                 case TokenType.api_token:
-                    apat_auth = self._service.mint_personal_access_token(auth)
+                    apat_auth = self._user_service.mint_personal_access_token(auth)
                     return {'token': apat_auth.token}
                 case TokenType.access_token:
-                    response = self._service.refresh(auth)
+                    response = self._user_service.refresh(auth)
                     return self._token_response(response)
 
     def _revoke(self) -> Response:
         auth = self._access_token()
         with self._rejecting_unusable_token():
-            self._service.revoke_personal_access_tokens(auth)
+            self._user_service.revoke_personal_access_tokens(auth)
         return Response(status_code=204, body='')
 
     @property
@@ -670,7 +657,7 @@ class UserController(BadRequestResponseController,
     def _get_user(self) -> JSON:
         auth = self._access_token()
         with self._rejecting_unusable_token():
-            user = self._service.get_user(auth)
+            user = self._user_service.get_user(auth)
         return self._user_json(user)
 
     def _update_user(self) -> JSON:
@@ -684,7 +671,7 @@ class UserController(BadRequestResponseController,
                 for name, acceptance in accepted_contracts.items():
                     self._validate_acceptance(name, acceptance)
             with self._rejecting_unusable_token():
-                user = self._service.update_accepted_contracts(auth, accepted_contracts)
+                user = self._user_service.update_accepted_contracts(auth, accepted_contracts)
             return self._user_json(user)
 
     def _validate_acceptance(self,
@@ -716,32 +703,27 @@ class UserController(BadRequestResponseController,
             }
         }
 
-    def _access_token(self) -> UnverifiedAccessTokenAuthentication:
+    def _access_token(self) -> AccessTokenAuthentication:
         """
-        Return the access token the current request is authenticated with.
+        Return the verified access token the current request is authenticated
+        with.
         """
         auth = self._authentication()
-        if isinstance(auth, UnverifiedPersonalAccessTokenAuthentication):
-            raise PersonalAccessTokensNotSupportedError
-        elif isinstance(auth, UnverifiedAccessTokenAuthentication):
-            return auth
-        else:
+        if auth is None:
             raise MissingAuthorizationHeaderError
+        else:
+            assert isinstance(auth, AccessTokenAuthentication), type(auth)
+            return auth
 
     @contextmanager
     def _rejecting_unusable_token(self) -> Iterator[None]:
         """
-        An access token can be unusable for various reasons. Translate each of
-        those into a suitable response. An unexpected response from the
-        authorization server is not one of those reasons; it raises, and the
-        resulting 5xx trips an alarm, as it should.
+        A verified access token can still be unusable, because it belongs to a
+        service account, or to a user unknown to this application. Translate
+        each of those cases into a suitable response.
         """
         try:
             yield
-        except InvalidAccessTokenError as e:
-            raise InvalidBearerAccessTokenError(cause=e)
-        except RejectedAccessTokenError as e:
-            raise RejectedBearerAccessTokenError(cause=e)
         except ServiceAccountException:
             raise ServiceAccountAccessTokensNotSupportedError
         except UnknownUserException as e:

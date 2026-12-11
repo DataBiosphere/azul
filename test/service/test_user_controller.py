@@ -326,7 +326,7 @@ class UserControllerTestCase(LocalAppTestCase,
 
     @cached_property
     def _service(self) -> UserService:
-        return self._app.user_controller._service  # type: ignore[attr-defined]
+        return self._app.user_controller._user_service  # type: ignore[attr-defined]
 
     def _load_user(self) -> User:
         return not_none(self._service._load_user(self._mock_identity))
@@ -409,7 +409,8 @@ class UserControllerTestCase(LocalAppTestCase,
         with self._mock_token_for_code():
             self._authorize()
             with self._mock_token_info():
-                auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                uat_auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                auth = self._service.verify_access_token(uat_auth)
                 return self._service.mint_personal_access_token(auth)
 
     def _get_user(self, access_token: str | None = None):
@@ -638,7 +639,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self._mock_token_for_code():
             with self._mock_token_info() as token_info:
                 self._authorize()
-                auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                uat_auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                auth = self._service.verify_access_token(uat_auth)
                 apat_auth = self._service.mint_personal_access_token(auth)
                 # Authorizing registered the access token, so it was verified
                 # without asking the authorization server.
@@ -658,15 +660,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_mint_personal_access_token_unknown_user(self):
         # A service account never authorizes this application
         with self._mock_service_account_token_info():
-            auth = UnverifiedAccessTokenAuthentication(self._mock_service_account_token)
+            uat_auth = UnverifiedAccessTokenAuthentication(self._mock_service_account_token)
+            auth = self._service.verify_access_token(uat_auth)
             with self.assertRaises(ServiceAccountException):
-                self._service.mint_personal_access_token(auth)
-
-    def test_mint_personal_access_token_foreign_token(self):
-        with self._mock_token_info() as token_info:
-            token_info.return_value['aud'] = '456-other_client_id.apps.googleusercontent.com'
-            auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
-            with self.assertRaises(RejectedAccessTokenError):
                 self._service.mint_personal_access_token(auth)
 
     def test_verify_access_token(self):
@@ -1089,7 +1085,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_exchange_token_revoked(self):
         apat = self._authorize_and_mint()
         with self._mock_token_info():
-            auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+            uat_auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+            auth = self._service.verify_access_token(uat_auth)
             self._service.revoke_personal_access_tokens(auth)
         with self.assertRaises(RevokedPersonalAccessTokenError):
             self._service.exchange_token(apat)
@@ -1098,7 +1095,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self._mock_token_for_code():
             self._authorize()
             with self._mock_token_info():
-                auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                uat_auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                auth = self._service.verify_access_token(uat_auth)
                 apat1 = self._service.mint_personal_access_token(auth)
                 apat2 = self._service.mint_personal_access_token(auth)
         # All of a user's APATs share one session
@@ -1143,7 +1141,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self._mock_token_for_code():
             self._authorize()
             with self._mock_token_info():
-                auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                uat_auth = UnverifiedAccessTokenAuthentication(self._mock_access_token)
+                auth = self._service.verify_access_token(uat_auth)
                 apat = self._service.mint_personal_access_token(auth)
                 response = self._get_token(apat.token)
                 self.assertEqual(400, response.status)

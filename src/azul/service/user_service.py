@@ -622,22 +622,14 @@ class UserService:
                         self._register_access_token(at_auth)
         return at_auth
 
-    def _verify_user_access_token(self,
-                                  uat_auth: UnverifiedAccessTokenAuthentication
-                                  ) -> AccessTokenAuthentication:
+    def _reject_service_accounts(self, at_auth: AccessTokenAuthentication) -> None:
         """
-        Verify the given access token, like :meth:`verify_access_token` does,
-        and ensure that it belongs to a user.
-
-        :raise ServiceAccountException: if the token belongs to a service
-                                        account
+        :raise ServiceAccountException: if the given access token belongs to a
+                                        service account
         """
-        at_auth = self.verify_access_token(uat_auth)
         if at_auth.service_account:
             log.warning('Rejected access token %s, it belongs to a service account', at_auth)
             raise ServiceAccountException(*self._decode_identity(at_auth.identity()))
-        else:
-            return at_auth
 
     def _is_user_token(self, token_info: TokenInfoResponse) -> bool:
         """
@@ -790,12 +782,12 @@ class UserService:
             require(False, 'Unexpected type of authorized party')
         return token_info
 
-    def get_user(self, uat_auth: UnverifiedAccessTokenAuthentication) -> User:
+    def get_user(self, at_auth: AccessTokenAuthentication) -> User:
         """
         Return the stored information about the user identified by the given
         access token.
         """
-        at_auth = self._verify_user_access_token(uat_auth)
+        self._reject_service_accounts(at_auth)
         user = self._load_user(at_auth.identity())
         if user is None:
             raise UnknownUserException(*self._decode_identity(at_auth.identity()))
@@ -803,7 +795,7 @@ class UserService:
             return user
 
     def update_accepted_contracts(self,
-                                  uat_auth: UnverifiedAccessTokenAuthentication,
+                                  at_auth: AccessTokenAuthentication,
                                   accepted_contracts: Mapping[str, ContractAcceptance | None] | None
                                   ) -> User:
         """
@@ -811,7 +803,7 @@ class UserService:
         retracted the acceptance of, the given contracts, and return the updated
         information about that user.
 
-        :param uat_auth: The access token of the user
+        :param at_auth: The access token of the user
 
         :param accepted_contracts: Maps the name of each contract to the version
                                    the user accepted and its SHA-256 digest, or
@@ -820,7 +812,7 @@ class UserService:
                                    mapping are left alone. None retracts the
                                    acceptance of every contract.
         """
-        at_auth = self._verify_user_access_token(uat_auth)
+        self._reject_service_accounts(at_auth)
         now = format_dcp2_datetime(datetime.now(timezone.utc))
 
         def callback(user: User) -> None:
@@ -858,7 +850,7 @@ class UserService:
         return user
 
     def mint_personal_access_token(self,
-                                   uat_auth: UnverifiedAccessTokenAuthentication
+                                   at_auth: AccessTokenAuthentication
                                    ) -> PersonalAccessTokenAuthentication:
         """
         Given a valid access token for a user, issue a long-lived,
@@ -878,8 +870,8 @@ class UserService:
                                           :attr:`Config.reauthorization_limit`
                                           seconds ago
         """
-        log.info('Minting APAT for %s', uat_auth)
-        at_auth = self._verify_user_access_token(uat_auth)
+        log.info('Minting APAT for %s', at_auth)
+        self._reject_service_accounts(at_auth)
 
         def callback(user: User) -> int:
             self._session(user, at_auth)
@@ -1061,7 +1053,7 @@ class UserService:
         return at_auth
 
     def refresh(self,
-                uat_auth: UnverifiedAccessTokenAuthentication
+                at_auth: AccessTokenAuthentication
                 ) -> TokenResponse:
         """
         Return the given access token if it remains valid for longer than
@@ -1086,7 +1078,7 @@ class UserService:
         :raise InvalidRefreshTokenError: if the authorization server rejects
                                          the user's refresh token
         """
-        at_auth = self._verify_user_access_token(uat_auth)
+        self._reject_service_accounts(at_auth)
 
         expires_in = at_auth.expiration - self._now()
         if expires_in > self.refresh_window:
@@ -1189,14 +1181,14 @@ class UserService:
         return response
 
     def revoke_personal_access_tokens(self,
-                                      uat_auth: UnverifiedAccessTokenAuthentication
+                                      at_auth: AccessTokenAuthentication
                                       ) -> None:
         """
         Revoke all APATs for the user identified by the given access token, and
         end all of the user's sessions.
         """
-        log.info('Revoking all APATs for %s', uat_auth)
-        at_auth = self._verify_user_access_token(uat_auth)
+        log.info('Revoking all APATs for %s', at_auth)
+        self._reject_service_accounts(at_auth)
 
         def callback(user: User) -> None:
             user['min_jti'] = user['max_jti']
