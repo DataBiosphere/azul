@@ -581,20 +581,20 @@ class UserController(ServiceController):
         query_params = self._query_params(self.current_request)
         validate_params(query_params, type=Mandatory(TokenType))
         token_type = TokenType(query_params['type'])
-        auth = self._access_token()
+        at_auth = self._access_token_auth()
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             match token_type:
                 case TokenType.api_token:
-                    apat_auth = self._user_service.mint_personal_access_token(auth)
+                    apat_auth = self._user_service.mint_personal_access_token(at_auth)
                     return {'token': apat_auth.token}
                 case TokenType.access_token:
-                    response = self._user_service.refresh(auth)
+                    response = self._user_service.refresh(at_auth)
                     return self._token_response(response)
 
     def _revoke(self) -> Response:
-        auth = self._access_token()
+        at_auth = self._access_token_auth()
         with self._rejecting_unusable_token():
-            self._user_service.revoke_personal_access_tokens(auth)
+            self._user_service.revoke_personal_access_tokens(at_auth)
         return Response(status_code=204, body='')
 
     @property
@@ -655,13 +655,13 @@ class UserController(ServiceController):
         return self._forbidden_response(ServiceAccountAccessTokensNotSupportedError)
 
     def _get_user(self) -> JSON:
-        auth = self._access_token()
+        at_auth = self._access_token_auth()
         with self._rejecting_unusable_token():
-            user = self._user_service.get_user(auth)
+            user = self._user_service.get_user(at_auth)
         return self._user_json(user)
 
     def _update_user(self) -> JSON:
-        auth = self._access_token()
+        at_auth = self._access_token_auth()
         request = self.current_request.json_body
         if not is_of_type(request, UserUpdate):
             raise BadRequestError('Invalid request body')
@@ -671,7 +671,7 @@ class UserController(ServiceController):
                 for name, acceptance in accepted_contracts.items():
                     self._validate_acceptance(name, acceptance)
             with self._rejecting_unusable_token():
-                user = self._user_service.update_accepted_contracts(auth, accepted_contracts)
+                user = self._user_service.update_accepted_contracts(at_auth, accepted_contracts)
             return self._user_json(user)
 
     def _validate_acceptance(self,
@@ -703,7 +703,7 @@ class UserController(ServiceController):
             }
         }
 
-    def _access_token(self) -> AccessTokenAuthentication:
+    def _access_token_auth(self) -> AccessTokenAuthentication:
         """
         Return the verified access token the current request is authenticated
         with.
