@@ -459,7 +459,7 @@ class UserService:
         assert 'refresh_token' in response, R(
             'Be sure to specify `access_type=offline` and `prompt=consent`, '
             'when requesting the authorization code')
-        assert 'id_token' in response, response
+        assert 'id_token' in response, redact_json(json_untyped_dict(response))
         # Signature verification is unnecessary per OIDC 3.1.3.7 since the
         # token was received directly from the token endpoint over TLS.
         options = jwt.types.Options(verify_signature=False)
