@@ -4,16 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: A rotated refresh token is ignored
-
-When Google returns a new refresh token while Azul refreshes an access token,
-Azul keeps using the one stored by the last `/user/authorize`. It should store
-and use the new one. That write would go through `_update_user`, and it bears on
-`authorization_time`, which currently doubles as the time the stored refresh
-token was issued. Whether Google rotates refresh tokens for Azul's client type
-is unverified. Not filed.
-
-
 ## H: Limit the expiration of APATs to 7 days
 
 APATs expire 30 days after they are minted (`_apat_expiration`,
