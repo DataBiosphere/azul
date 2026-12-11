@@ -4,17 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: `/user/authorize` answers an outage at Google with a 400
-
-Inferred from the code, not tested. `token_for_code` asserts with `R` that
-Google's token endpoint responded with a 200
-(`src/azul/oauth2.py:167`), and `_authorize` turns every `R` assertion into a
-400 (`src/azul/service/user_controller.py:575`). A 5xx from Google therefore
-yields a 400, which blames the client and trips no alarm. It should be a 5xx.
-An authorization code that Google rejects, because it expired or was already
-used, should still yield a 400. Not filed.
-
-
 ## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
@@ -73,7 +62,7 @@ by way of the response controller mixins, and `Controller._authentication`
 (`src/azul/chalice.py:1602`) doesn't verify. The token
 is verified by the `UserService` method that the handler calls, through
 `_verify_user_access_token` (`src/azul/service/user_service.py:621`), and
-`_rejecting_unusable_token` (`src/azul/service/user_controller.py:725`)
+`_rejecting_unusable_token` (`src/azul/service/user_controller.py:732`)
 translates the same two exceptions a second time.
 Verifying the token upfront, as `ServiceController` does, would remove the
 duplicate and leave the context manager with the cases of a service account
