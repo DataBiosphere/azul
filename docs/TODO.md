@@ -4,6 +4,45 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
+## H: The `/user` endpoints verify the access token in the handler
+
+`ServiceController._authentication` (`src/azul/service/controller.py:334`)
+verifies an access token before the handler runs, and translates
+`InvalidAccessTokenError` and `RejectedAccessTokenError` into an
+`InvalidBearerTokenError`. `UserController` derives from `Controller` instead,
+by way of the response controller mixins, and `Controller._authentication`
+(`src/azul/chalice.py:1602`) doesn't verify. The token
+is verified by the `UserService` method that the handler calls, through
+`_verify_user_access_token` (`src/azul/service/user_service.py:621`), and
+`_rejecting_unusable_token` (`src/azul/service/user_controller.py:732`)
+translates the same two exceptions a second time.
+Verifying the token upfront, as `ServiceController` does, would remove the
+duplicate and leave the context manager with the cases of a service account
+and an unknown user. Not filed.
+
+
+## H: A rotated refresh token is ignored
+
+When Google returns a new refresh token while Azul refreshes an access token,
+Azul keeps using the one stored by the last `/user/authorize`. It should store
+and use the new one. That write would go through `_update_user`, and it bears on
+`authorization_time`, which currently doubles as the time the stored refresh
+token was issued. Whether Google rotates refresh tokens for Azul's client type
+is unverified. Not filed.
+
+
+## H: Limit the expiration of APATs to 7 days
+
+APATs expire 30 days after they are minted (`_apat_expiration`,
+`src/azul/service/user_service.py:369`). Lowering that to 7 days would limit to
+a week how long the victim's logins can revive an APAT minted with a stolen
+access token (see "APATs revived by the victim's logins" below). It would also
+shorten the life of the command line of a `curl` manifest, which embeds an APAT
+that the manifest controller mints automatically
+(`src/azul/service/manifest_controller.py:643`). The OpenAPI spec doesn't
+mention the lifetime. Not filed.
+
+
 ## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
@@ -52,33 +91,6 @@ already uses the new one. APATs are on `prod` and `anvilprod`, so the rename
 changes a released API. Not filed.
 
 
-## M: The `/user` endpoints verify the access token in the handler
-
-`ServiceController._authentication` (`src/azul/service/controller.py:334`)
-verifies an access token before the handler runs, and translates
-`InvalidAccessTokenError` and `RejectedAccessTokenError` into an
-`InvalidBearerTokenError`. `UserController` derives from `Controller` instead,
-by way of the response controller mixins, and `Controller._authentication`
-(`src/azul/chalice.py:1602`) doesn't verify. The token
-is verified by the `UserService` method that the handler calls, through
-`_verify_user_access_token` (`src/azul/service/user_service.py:621`), and
-`_rejecting_unusable_token` (`src/azul/service/user_controller.py:732`)
-translates the same two exceptions a second time.
-Verifying the token upfront, as `ServiceController` does, would remove the
-duplicate and leave the context manager with the cases of a service account
-and an unknown user. Not filed.
-
-
-## M: A rotated refresh token is ignored
-
-When Google returns a new refresh token while Azul refreshes an access token,
-Azul keeps using the one stored by the last `/user/authorize`. It should store
-and use the new one. That write would go through `_update_user`, and it bears on
-`authorization_time`, which currently doubles as the time the stored refresh
-token was issued. Whether Google rotates refresh tokens for Azul's client type
-is unverified. Not filed.
-
-
 ## M: How this branch refers to #8500
 
 This branch implements the fix proposed in #8500, and
@@ -86,18 +98,6 @@ This branch implements the fix proposed in #8500, and
 expects, but none of the branch's commits cite the issue. Which of them should
 cite it, and whether the PR should link #8500 in addition to #452, so that it
 closes both, is undecided.
-
-
-## M: Limit the expiration of APATs to 7 days
-
-APATs expire 30 days after they are minted (`_apat_expiration`,
-`src/azul/service/user_service.py:369`). Lowering that to 7 days would limit to
-a week how long the victim's logins can revive an APAT minted with a stolen
-access token (see "APATs revived by the victim's logins" below). It would also
-shorten the life of the command line of a `curl` manifest, which embeds an APAT
-that the manifest controller mints automatically
-(`src/azul/service/manifest_controller.py:643`). The OpenAPI spec doesn't
-mention the lifetime. Not filed.
 
 
 ## M: Document on #452 the limits of the mitigation
