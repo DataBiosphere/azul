@@ -4,6 +4,44 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
+## H: Rename APAT to API token (APIT)
+
+Both the personal access token (APAT) and the OAuth 2.0 access token use the
+term "access". The APAT should be called an API token, abbreviated APIT. The
+term occurs on about 390 lines, mostly in `src/azul/service/user_service.py`,
+`src/azul/service/user_controller.py` and `test/service/test_user_controller.py`,
+including class names like `UnverifiedPersonalAccessTokenAuthentication` and
+`InvalidPersonalAccessTokenError`, as well as the descriptions in the OpenAPI
+spec. The paths of the endpoints, `/user/token` and `/user/revoke`, don't contain
+the term, but the value `api_token` of the parameter `type` of `/user/token`
+already uses the new one. APATs are on `prod` and `anvilprod`, so the rename
+changes a released API. Not filed.
+
+
+## H: Revoked APATs can become valid again
+
+Inferred from the code, not tested. A user item that expires and is recreated by
+a new login starts over with `min_jti = max_jti = 0`
+(`src/azul/service/user_service.py:483`). Once the user has minted n new APATs,
+every unexpired older APAT with a jti below n passes the check in
+`exchange_token` (`src/azul/service/user_service.py:1017`), revoked ones
+included. Possible fixes: jtis that are never reused, or checking `iat` against
+a stored value. Not filed.
+
+
+## H: A revoked authorization yields misleading errors for APATs
+
+When Google rejects the user's stored refresh token, or the access tokens in the
+APAT session, most likely because the user's authorization was revoked,
+requests authenticated with the user's APATs got responses that misrepresented
+the cause and didn't name the remedy. `exchange_token` checks a cached access
+token with Google again only after `reverification_interval`
+(`src/azul/service/user_service.py:375`), so a revocation can go unnoticed for
+up to five minutes. Filed as #8500. This branch implements all five parts of the
+fix proposed there. The reproduction in the issue hasn't been repeated against
+this branch.
+
+
 ## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
@@ -36,20 +74,6 @@ docstrings, for the challenge to match the body. Docstrings would become a
 runtime dependency, missing under `python -OO`. Messages would grow from a few
 words to one or two sentences. Many unit tests and the integration test compare
 messages. Not filed.
-
-
-## M: Rename APAT to API token (APIT)
-
-Both the personal access token (APAT) and the OAuth 2.0 access token use the
-term "access". The APAT should be called an API token, abbreviated APIT. The
-term occurs on about 390 lines, mostly in `src/azul/service/user_service.py`,
-`src/azul/service/user_controller.py` and `test/service/test_user_controller.py`,
-including class names like `UnverifiedPersonalAccessTokenAuthentication` and
-`InvalidPersonalAccessTokenError`, as well as the descriptions in the OpenAPI
-spec. The paths of the endpoints, `/user/token` and `/user/revoke`, don't contain
-the term, but the value `api_token` of the parameter `type` of `/user/token`
-already uses the new one. APATs are on `prod` and `anvilprod`, so the rename
-changes a released API. Not filed.
 
 
 ## M: How this branch refers to #8500
@@ -116,27 +140,3 @@ recent login is past the reauthorization limit. A login by the legitimate user
 therefore revives APATs an attacker minted, up to the APATs' 7-day expiration
 (`apat_expiration`, `src/azul/service/user_service.py:369`). Accepted so far,
 not revisited.
-
-
-## L: Revoked APATs can become valid again
-
-Inferred from the code, not tested. A user item that expires and is recreated by
-a new login starts over with `min_jti = max_jti = 0`
-(`src/azul/service/user_service.py:483`). Once the user has minted n new APATs,
-every unexpired older APAT with a jti below n passes the check in
-`exchange_token` (`src/azul/service/user_service.py:1017`), revoked ones
-included. Possible fixes: jtis that are never reused, or checking `iat` against
-a stored value. Not filed.
-
-
-## L: A revoked authorization yields misleading errors for APATs
-
-When Google rejects the user's stored refresh token, or the access tokens in the
-APAT session, most likely because the user's authorization was revoked,
-requests authenticated with the user's APATs got responses that misrepresented
-the cause and didn't name the remedy. `exchange_token` checks a cached access
-token with Google again only after `reverification_interval`
-(`src/azul/service/user_service.py:375`), so a revocation can go unnoticed for
-up to five minutes. Filed as #8500. This branch implements all five parts of the
-fix proposed there. The reproduction in the issue hasn't been repeated against
-this branch.
