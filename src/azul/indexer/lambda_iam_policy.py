@@ -35,7 +35,7 @@ policy = {
                 'es:ESHttpPost',
                 'es:ESHttpDelete'
             ],
-            'Resource': f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{config.opensearch_domain}/*'
+            'Resource': f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{aws.opensearch_domain}/*'
         },
         {
             'Effect': 'Allow',
@@ -45,7 +45,7 @@ policy = {
             'Resource': [
                 f'arn:aws:es:{aws.region_name}:{aws.account}:domain/{name}'
                 for name in [
-                    config.opensearch_domain,
+                    aws.opensearch_domain,
                     # For the state of the instance that isn't live
                     *(
                         config.instance_opensearch_domains.values()
