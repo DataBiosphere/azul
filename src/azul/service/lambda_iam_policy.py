@@ -17,7 +17,7 @@ from azul.modules import (
 direct_access_role = config.dss_direct_access_role('service')
 service = load_app_module('service')
 
-domain = config.opensearch_domain
+domain = aws.opensearch_domain
 policy = {
     'Version': '2012-10-17',
     'Statement': [
@@ -90,7 +90,7 @@ policy = {
                 's3:GetObjectTagging'
             ],
             'Resource': [
-                '${aws_s3_bucket.%s.arn}/*' % config.storage_term,
+                f'{aws.storage_bucket_arn}/*',
                 f'arn:aws:s3:::{aws.shared_bucket}/*'
             ]
         },
@@ -110,7 +110,7 @@ policy = {
                 's3:ListBucket'  # Without this, GetObject and HeadObject yield 403 for missing keys, not 404
             ],
             'Resource': [
-                '${aws_s3_bucket.%s.arn}' % config.storage_term,
+                aws.storage_bucket_arn,
                 f'arn:aws:s3:::{aws.shared_bucket}'
             ]
         },

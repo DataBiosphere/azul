@@ -318,12 +318,35 @@ class AWS:
 
     @property
     @_cache
+    def opensearch_domain(self) -> str:
+        """
+        The name of the OpenSearch domain that the current deployment uses. A
+        deployment that shares the domain of the main deployment, while the
+        latter is in blue-green mode, uses the domain of the live instance,
+        since the alias has no domain of its own.
+        """
+        domain = config.opensearch_domain
+        if config.share_opensearch_domain:
+            alias = config.main_deployment_stage
+            number = DeploymentService().live_instance_number(alias)
+            if number is None:
+                return domain
+            else:
+                assert domain.endswith(alias), R(
+                    'The name of the shared OpenSearch domain must end in that '
+                    'of the main deployment', domain, alias)
+                return domain + str(number)
+        else:
+            return domain
+
+    @property
+    @_cache
     def _opensearch_domain_status(self) -> DomainStatusTypeDef:
         """
         Return the status of the current deployment's OpenSearch domain
         """
         response = self.opensearch.describe_domain(
-            DomainName=config.opensearch_domain
+            DomainName=self.opensearch_domain
         )
         return response['DomainStatus']
 
@@ -637,8 +660,16 @@ class AWS:
 
     @property
     def storage_bucket(self):
+        """
+        The bucket for manifests and the cached health status. In blue-green
+        mode, both instances share the bucket of the alias.
+        """
         return self.qualified_bucket_name(config.storage_term,
-                                          deployment_name=config.deployment_stage)
+                                          deployment_name=config.effective_stage)
+
+    @property
+    def storage_bucket_arn(self) -> str:
+        return f'arn:aws:s3:::{self.storage_bucket}'
 
     @property
     def mirror_bucket(self):
@@ -1076,12 +1107,22 @@ class DeploymentService(HasCachedHttpClient):
         if alias is None:
             return None
         else:
-            try:
-                parameter = aws.ssm.get_parameter(Name=config.live_instance_parameter)
-            except aws.ssm.exceptions.ParameterNotFound:
-                return None
-            else:
-                return alias, int(parameter['Parameter']['Value'])
+            number = self.live_instance_number(alias.name)
+            return None if number is None else (alias, number)
+
+    def live_instance_number(self, alias: str) -> int | None:
+        """
+        The number of the live instance of the deployment in blue-green mode
+        with the given alias, or ``None`` if no instance of it has been made
+        live yet, or if that deployment is stand-alone.
+        """
+        name = config.live_instance_parameter_for(alias)
+        try:
+            parameter = aws.ssm.get_parameter(Name=name)
+        except aws.ssm.exceptions.ParameterNotFound:
+            return None
+        else:
+            return int(parameter['Parameter']['Value'])
 
     def _is_live(self) -> bool:
         return self.live_instance == self.stage

@@ -2023,7 +2023,7 @@ class Deployment:
         the value of the current deployment through :meth:`render`.
 
         >>> Deployment('anvilprod').blue_green_mode
-        False
+        True
         """
         if self.name == config.deployment_stage:
             return config.blue_green_mode
@@ -2037,8 +2037,14 @@ class Deployment:
         deployment in blue-green mode that this deployment belongs to, which is
         this deployment itself if it is the alias.
 
-        >>> Deployment('anvilprod').alias is None
+        >>> Deployment('prod').alias is None
         True
+
+        >>> Deployment('anvilprod1').alias.name
+        'anvilprod'
+
+        >>> Deployment('anvilprod').alias.name
+        'anvilprod'
         """
         if self.blue_green_mode:
             # instance or alias
@@ -2072,6 +2078,12 @@ class Deployment:
         in blue-green mode whose name has no numeric suffix.
 
         >>> Deployment('anvilprod').is_alias
+        True
+
+        >>> Deployment('anvilprod1').is_alias
+        False
+
+        >>> Deployment('prod').is_alias
         False
         """
         return self.alias == self
@@ -2084,6 +2096,9 @@ class Deployment:
 
         >>> Deployment('anvilprod').is_instance
         False
+
+        >>> Deployment('anvilprod1').is_instance
+        True
         """
         return self.alias_of_instance is not None
 

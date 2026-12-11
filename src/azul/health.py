@@ -160,7 +160,8 @@ class HealthController(Controller):
 
     @property
     def _cache_key(self) -> str:
-        return 'health/' + self.app_name
+        # In blue-green mode, both instances share the storage bucket
+        return 'health/' + config.deployment_stage + '/' + self.app_name
 
     @property
     def _health(self):

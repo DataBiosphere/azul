@@ -46,6 +46,9 @@ from google.cloud.bigquery import (
     QueryJobConfig,
     QueryPriority,
 )
+from google.cloud.bigquery.enums import (
+    JobCreationMode,
+)
 from google.cloud.bigquery.table import (
     RowIterator,
 )
@@ -453,8 +456,13 @@ class TDRClient(SAMClient, DRSClient):
         #
         # Google uses the docstring syntax to annotate types in its BQ client.
         #
+        # Let BigQuery run short queries without creating a job. Job creation
+        # is subject to a per-project and per-region rate limit (#8288).
+        #
         # noinspection PyTypeChecker
-        return bigquery.Client(project=project, credentials=self.credentials)
+        return bigquery.Client(project=project,
+                               credentials=self.credentials,
+                               default_job_creation_mode=JobCreationMode.JOB_CREATION_OPTIONAL)
 
     class _EmptySQLResult(Exception):
         pass
@@ -482,10 +490,9 @@ class TDRClient(SAMClient, DRSClient):
             delays = (10, 20, 40, 80)
             assert sum(delays) < config.contribution_lambda_timeout(retry=False)
             for attempt, delay in enumerate((*delays, None)):
-                job = bigquery.query(query)
                 try:
-                    result = job.result()
-                    job_info = self._job_info(job, result)
+                    result = bigquery.query_and_wait(query)
+                    job_info = self._query_info(query, result)
                     if not self._job_has_result(job_info):
                         raise self._EmptySQLResult
                 except self._retryable_exceptions as e:
@@ -530,6 +537,20 @@ class TDRClient(SAMClient, DRSClient):
             'total_rows': result.total_rows,
             'stats': stats,
             'query': self._trunc_query(job.query)
+        }
+
+    def _query_info(self, query: str, result: RowIterator) -> JSON:
+        stats = {
+            'totalBytesProcessed': result.total_bytes_processed,
+            'totalSlotMs': result.slot_millis
+        }
+        return {
+            # None unless BigQuery decided to create a job for the query
+            'job_id': result.job_id,
+            'query_id': result.query_id,
+            'total_rows': result.total_rows,
+            'stats': {k: v for k, v in stats.items() if v is not None},
+            'query': self._trunc_query(query)
         }
 
     def _job_has_result(self, job_info: JSON) -> bool:
