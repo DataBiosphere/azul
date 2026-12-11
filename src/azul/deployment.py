@@ -637,8 +637,16 @@ class AWS:
 
     @property
     def storage_bucket(self):
+        """
+        The bucket for manifests and the cached health status. In blue-green
+        mode, both instances share the bucket of the alias.
+        """
         return self.qualified_bucket_name(config.storage_term,
-                                          deployment_name=config.deployment_stage)
+                                          deployment_name=config.effective_stage)
+
+    @property
+    def storage_bucket_arn(self) -> str:
+        return f'arn:aws:s3:::{self.storage_bucket}'
 
     @property
     def mirror_bucket(self):

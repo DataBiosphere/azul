@@ -84,9 +84,16 @@ _validate_deployment() {
 }
 
 _set_deployment() {
-	_validate_deployment "$1" &&
-	export azul_current_deployment="$1" &&
+	_export_deployment "$1" &&
 	_write_hook_env "$1"
+}
+
+# Like _set_deployment but without recording the deployment for use by the
+# hooks, so that the selection doesn't outlive the current shell
+#
+_export_deployment() {
+	_validate_deployment "$1" &&
+	export azul_current_deployment="$1"
 }
 
 _unset_deployment() {
@@ -387,7 +394,9 @@ __update_clone() {
 # Destroy the most expensive resources in a main deployment and its components.
 # Compared to complete destruction, hibernation has the advantage of needing
 # less time to come back from, and not requiring incrementing the incarnation
-# counter or adding service accounts to Terra groups.
+# counter or adding service accounts to Terra groups. For a deployment in
+# blue-green mode, select the alias. Its instances are hibernated along with
+# the components of the alias, regardless of which instance is live.
 #
 _hibernate() {
 	# shellcheck disable=SC2154
@@ -395,19 +404,21 @@ _hibernate() {
 		echo "Must have main component selected"
 		return 1
 	fi
+	if python -m azul -t config.deployment.is_instance; then
+		echo "Must have the alias selected, not one of its instances"
+		return 1
+	fi
 	if ! {
     _login_google &&
     _login_aws &&
-    make -C lambdas && (
-      cd terraform &&
-      make validate &&
-      terraform destroy \
-        -target aws_cloudwatch_metric_alarm.indexercachehealth \
-        -target aws_cloudwatch_metric_alarm.servicecachehealth \
-        -target aws_opensearch_domain.index
-    ) && (
+    if python -m azul -t config.deployment.is_alias; then
+      __hibernate_main "${AZUL_DEPLOYMENT_STAGE}1" &&
+      __hibernate_main "${AZUL_DEPLOYMENT_STAGE}2"
+    else
+      __hibernate_main "$AZUL_DEPLOYMENT_STAGE"
+    fi && (
       cd terraform/shared &&
-      _set_deployment "$AZUL_DEPLOYMENT_STAGE.shared" &&
+      _export_deployment "$AZUL_DEPLOYMENT_STAGE.shared" &&
       _refresh &&
       make validate &&
       terraform destroy \
@@ -415,7 +426,8 @@ _hibernate() {
         -target aws_cloudwatch_metric_alarm.freshclam
     ) && (
       cd terraform/gitlab &&
-      _set_deployment "$AZUL_DEPLOYMENT_STAGE.gitlab" && _refresh &&
+      _export_deployment "$AZUL_DEPLOYMENT_STAGE.gitlab" &&
+      _refresh &&
       make validate &&
       terraform destroy \
         -target aws_cloudwatch_metric_alarm.gitlab_cpu_use \
@@ -428,14 +440,29 @@ _hibernate() {
         -target aws_lb.gitlab_nlb \
         -target aws_lb.gitlab_alb
     ) &&
-    _set_deployment "$AZUL_DEPLOYMENT_STAGE" &&
-    _refresh &&
     echo "Successfully hibernated $AZUL_DEPLOYMENT_STAGE"
   } then {
     echo "Failed to hibernate $AZUL_DEPLOYMENT_STAGE."
-    echo "Use _select to ensure that the right deployment is selected."
     return 1
   } fi
+}
+
+# Destroy the most expensive resources in the main component of the given
+# deployment, which must have one, so it can't be the alias of a deployment in
+# blue-green mode. An instance that rests has none of them left to destroy.
+#
+__hibernate_main() {
+	(
+		_export_deployment "$1" &&
+		_refresh &&
+		make -C lambdas &&
+		cd terraform &&
+		make validate &&
+		terraform destroy \
+			-target aws_cloudwatch_metric_alarm.indexercachehealth \
+			-target aws_cloudwatch_metric_alarm.servicecachehealth \
+			-target aws_opensearch_domain.index
+	)
 }
 
 # Auto-completion for _select
