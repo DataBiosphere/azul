@@ -63,10 +63,10 @@ openapi: check_python
 	python $(project_root)/scripts/generate_openapi_document.py
 
 
-docker_repo = $(azul_docker_registry)$(AZUL_DOMAIN_NAME)/azul/lambda
+docker_repo = $(azul_docker_registry)$(shell AZUL_DEBUG=0 python -m azul 'docker.lambda_image_repository_name()')
 
 define docker_image_macro
-docker_tag := $$(docker_repo):$$(AZUL_DEPLOYMENT_STAGE)-$1
+docker_tag = $$(docker_repo):$$(AZUL_DEPLOYMENT_STAGE)-$1
 
 .PHONY: docker_image
 docker_image: check_docker package

@@ -2,30 +2,54 @@
 Fetch AWS Inspector findings and generate a CSV file with the results grouped by
 vulnerability.
 """
+import argparse
 from collections import (
     defaultdict,
+)
+from collections.abc import (
+    Mapping,
+    Sequence,
 )
 import csv
 import datetime
 import json
 import logging
 import sys
+from typing import (
+    TypedDict,
+)
 
+from more_itertools import (
+    one,
+)
+
+from azul import (
+    Deployment,
+)
 from azul.args import (
     AzulArgumentHelpFormatter,
 )
 from azul.deployment import (
     aws,
 )
+from azul.docker import (
+    lambda_image_repository_name,
+)
 from azul.http import (
+    HttpClient,
     http_client,
 )
 from azul.lib import (
+    R,
     cached_property,
 )
 from azul.lib.types import (
     JSON,
     JSONs,
+    json_element_mappings,
+    json_element_strings,
+    json_mapping,
+    json_str,
 )
 from azul.logging import (
     configure_script_logging,
@@ -33,7 +57,13 @@ from azul.logging import (
 
 log = logging.getLogger(__name__)
 
-SummaryType = dict[str, str | set[str]]
+
+class Summary(TypedDict):
+    severity: str
+    source_url: str
+    packages: set[str]
+    resource_type: str
+    resources: set[str]
 
 
 class ParseInspectorFindings:
@@ -56,8 +86,7 @@ class ParseInspectorFindings:
     debian_url_prefix = 'https://security-tracker.debian.org/tracker/'
 
     @classmethod
-    def _parse_args(cls, argv):
-        import argparse
+    def _parse_args(cls, argv: list[str]) -> argparse.Namespace:
         parser = argparse.ArgumentParser(description=__doc__,
                                          formatter_class=AzulArgumentHelpFormatter)
         parser.add_argument('--severity', '-s',
@@ -71,7 +100,8 @@ class ParseInspectorFindings:
         parser.add_argument('--all-images', '-a',
                             default=False, action='store_true',
                             help='Fetch findings for all images, including those'
-                                 ' outside the security boundary.')
+                                 ' outside the security boundary and the app'
+                                 ' images of sandbox and personal deployments.')
         parser.add_argument('--json', '-j',
                             default=False, action='store_true',
                             help='Dump findings to a JSON file.')
@@ -79,15 +109,15 @@ class ParseInspectorFindings:
         return args
 
     @cached_property
-    def http(self):
+    def http(self) -> HttpClient:
         return http_client()
 
     def __init__(self, argv: list[str]) -> None:
         super().__init__()
         self.args = self._parse_args(argv)
         self.date = datetime.datetime.now().strftime('%Y-%m-%d')
-        self.images = set()
-        self.instances = set()
+        self.images: set[str] = set()
+        self.instances: set[str] = set()
 
     def main(self) -> None:
         log.info('Fetching findings from AWS Inspector')
@@ -129,10 +159,12 @@ class ParseInspectorFindings:
                  len(findings), self.args.severity)
         if self.args.json:
             self.dump_to_json(findings)
-        parsed_findings = defaultdict(list)
+        parsed_findings: defaultdict[str, list[Summary]] = defaultdict(list)
         for finding in findings:
             vulnerability, summary = self.parse_finding(finding)
-            parsed_findings[vulnerability].append(summary)
+            # A finding whose images are all excluded would yield an empty row
+            if summary['resources']:
+                parsed_findings[vulnerability].append(summary)
         log.info('Found %i unique vulnerabilities', len(parsed_findings))
         log.info('Generating CSV output')
         self.write_to_csv(parsed_findings)
@@ -144,38 +176,43 @@ class ParseInspectorFindings:
         with open(output_file_name, 'w') as f:
             json.dump({'findings': findings}, f, default=str, indent=4)
 
-    def parse_finding(self, finding: JSON) -> tuple[str, SummaryType]:
-        severity = finding['severity']
+    def parse_finding(self, finding: JSON) -> tuple[str, Summary]:
+        severity = json_str(finding['severity'])
         # The vulnerabilityId is usually a substring of the finding title (e.g.
         # "CVE-2023-44487" vs"CVE-2023-44487 - google.golang.org/grpc,
         # google.golang.org/grpc"), however this is not always the case,
         # specifically wih the "SNYK-" prefixed vulnerabilityIds, so instead of
         # using the vulnerabilityId we just use the first part of the title.
-        vulnerability, _, _ = finding['title'].partition(' ')
+        vulnerability, _, _ = json_str(finding['title']).partition(' ')
+        vulnerability_details = json_mapping(finding['packageVulnerabilityDetails'])
         packages = {
-            p['name'].rpartition(':')[2]
-            for p in finding['packageVulnerabilityDetails']['vulnerablePackages']
+            json_str(p['name']).rpartition(':')[2]
+            for p in json_element_mappings(vulnerability_details['vulnerablePackages'])
         }
-        assert len(finding['resources']) == 1, finding
-        resource = finding['resources'][0]
-        resource_type = resource['type']
-        summary = {
+        resource = one(json_element_mappings(finding['resources']))
+        resource_type = json_str(resource['type'])
+        summary: Summary = {
             'severity': severity,
-            'source_url': finding['packageVulnerabilityDetails']['sourceUrl'],
+            'source_url': json_str(vulnerability_details['sourceUrl']),
             'packages': packages,
             'resource_type': resource_type,
             'resources': set(),
         }
         if resource_type == 'AWS_ECR_CONTAINER_IMAGE':
-            for tag in resource['details']['awsEcrContainerImage']['imageTags']:
-                repo = resource['details']['awsEcrContainerImage']['repositoryName']
-                image = f'{repo}/{tag}'
-                summary['resources'].add(image)
-                self.images.add(image)
+            resource_details = json_mapping(resource['details'])
+            image_details = json_mapping(resource_details['awsEcrContainerImage'])
+            repo = json_str(image_details['repositoryName'])
+            for tag in json_element_strings(image_details['imageTags']):
+                if not self.is_excluded_image(repo, tag):
+                    image = f'{repo}/{tag}'
+                    summary['resources'].add(image)
+                    self.images.add(image)
         elif resource_type == 'AWS_EC2_INSTANCE':
-            instance_name = resource['tags']['Name']
-            instance_image_id = resource['details']['awsEc2Instance']['imageId']
-            instance_id = resource['id']
+            resource_details = json_mapping(resource['details'])
+            instance_details = json_mapping(resource_details['awsEc2Instance'])
+            instance_name = json_str(json_mapping(resource['tags'])['Name'])
+            instance_image_id = json_str(instance_details['imageId'])
+            instance_id = json_str(resource['id'])
             instance = f'{instance_name} {instance_image_id} {instance_id}'
             summary['resources'].add(instance)
             self.instances.add(instance)
@@ -183,13 +220,28 @@ class ParseInspectorFindings:
             assert False, resource
         return vulnerability, summary
 
+    def is_excluded_image(self, repo: str, tag: str) -> bool:
+        if self.args.all_images or repo != lambda_image_repository_name():
+            return False
+        else:
+            # Sandbox and personal deployments push their app images to the
+            # same repository as their main deployment, but only the findings
+            # for main deployments are representative of stable deployments.
+            # The tag starts with the deployment name, which can't contain a
+            # hyphen (see lambda_image_uri).
+            deployment, separator, app_and_platform = tag.partition('-')
+            assert separator, R('Malformed app image tag', tag)
+            return not Deployment(deployment).is_main
+
     def column_alpha(self, col: int) -> str:
         assert col > 0, col
         chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
         cols = list(chars) + [a + b for a in chars for b in chars]
         return cols[col - 1]
 
-    def findings_sort(self, item: tuple[str, list[SummaryType]]) -> tuple[int, str]:
+    def findings_sort(self,
+                      item: tuple[str, Sequence[Summary]]
+                      ) -> tuple[int, str, str]:
         score = 0
         vulnerability, summaries = item
         for summary in summaries:
@@ -212,7 +264,7 @@ class ParseInspectorFindings:
             vulnerability = vulnerability.removesuffix(sequence) + f'{sequence:0>7}'
         return score, packages, vulnerability
 
-    def write_to_csv(self, findings: dict[str, list[SummaryType]]) -> None:
+    def write_to_csv(self, findings: Mapping[str, Sequence[Summary]]) -> None:
         titles = [
             'Packages',
             'Vulnerability',
@@ -276,4 +328,4 @@ class ParseInspectorFindings:
 if __name__ == '__main__':
     configure_script_logging(log)
     parser = ParseInspectorFindings(sys.argv[1:])
-    sys.exit(parser.main())
+    parser.main()
