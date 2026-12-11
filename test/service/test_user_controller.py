@@ -653,7 +653,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual('#' + self._mock_sub, claims['sub'])
                 self.assertEqual('0', claims['jti'])
                 now = self._service._now()
-                self.assertAlmostEqual(UserService._apat_expiration,
+                self.assertAlmostEqual(UserService.apat_expiration,
                                        claims['exp'] - now,
                                        delta=5)
 

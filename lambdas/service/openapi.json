@@ -14460,7 +14460,7 @@
                                             "properties": {
                                                 "token": {
                                                     "type": "string",
-                                                    "description": "The personal access token"
+                                                    "description": "The personal access token. It expires 7 days after it is minted."
                                                 }
                                             },
                                             "required": [

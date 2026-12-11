@@ -366,7 +366,7 @@ class UserService:
     #: The number of seconds after it is minted that an APAT expires. A revoked
     #: or suspended APAT is unusable before then.
     #:
-    _apat_expiration = 30 * 24 * 60 * 60
+    apat_expiration = 7 * 24 * 60 * 60
 
     #: A registered access token is verified again with the authorization
     #: server once this many seconds have passed since it was last verified
@@ -883,7 +883,7 @@ class UserService:
         now = self._now()
         payload = {
             'sub': at_auth.identity(),
-            'exp': now + self._apat_expiration,
+            'exp': now + self.apat_expiration,
             'iat': now,
             'jti': str(jti)
         }

@@ -98,6 +98,7 @@ from azul.service.user_service import (
     UnknownSessionError,
     UnknownUserException,
     User,
+    UserService,
     format_authorized_until,
 )
 
@@ -294,7 +295,10 @@ class UserController(ServiceController):
                         ),
                         **json_content(
                             union(
-                                object(token=describe(str, 'The personal access token')),
+                                object(token=describe(str, fd(
+                                    'The personal access token. It expires {days} days after it is minted.',
+                                    days=UserService.apat_expiration // (24 * 60 * 60)
+                                ))),
                                 object(
                                     access_token=describe(str, 'An access token for the user'),
                                     expires_in=describe(int, 'Expiration of the access token, in seconds'),
