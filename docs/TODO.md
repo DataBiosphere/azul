@@ -4,23 +4,12 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: `/user/authorize` fails with a 500 without a refresh token
-
-`TokenForCodeResponse` requires a refresh token (`src/azul/oauth2.py:81`), so
-`token_for_code` fails a plain assertion on a response without one
-(`src/azul/oauth2.py:167`), which `_authorize` re-raises
-(`src/azul/service/user_controller.py:570`). Google only returns a refresh token
-if the client passes `access_type=offline` and, after the first authorization,
-`prompt=consent`. A client that doesn't gets an `AssertionError` and a 500. This
-should be a 401 or a 403, which one is undecided. Not filed.
-
-
 ## H: `/user/authorize` answers an outage at Google with a 400
 
 Inferred from the code, not tested. `token_for_code` asserts with `R` that
 Google's token endpoint responded with a 200
-(`src/azul/oauth2.py:165`), and `_authorize` turns every `R` assertion into a
-400 (`src/azul/service/user_controller.py:570`). A 5xx from Google therefore
+(`src/azul/oauth2.py:167`), and `_authorize` turns every `R` assertion into a
+400 (`src/azul/service/user_controller.py:575`). A 5xx from Google therefore
 yields a 400, which blames the client and trips no alarm. It should be a 5xx.
 An authorization code that Google rejects, because it expired or was already
 used, should still yield a 400. Not filed.
