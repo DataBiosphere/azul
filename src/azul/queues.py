@@ -580,6 +580,7 @@ class Queues:
             try:
                 result[key] = json_str(attributes[key])
             except KeyError:
+                # Only FIFO messages have these attributes
                 pass
         return result
 

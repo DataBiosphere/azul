@@ -93,11 +93,11 @@ def main(argv):
                         'Use with caution. '
                         'The messages will be lost forever.')
 
-    sp = sps.add_parser('dump_all',
-                        parents=[dump_options],
-                        help='Dump all messages in all queues in the current deployment. '
-                             'Each queue will be dumped into a separate JSONL file. '
-                             'The name of that file is the name of the queue followed by ".jsonl"')
+    sps.add_parser('dump_all',
+                   parents=[dump_options],
+                   help='Dump all messages in all queues in the current deployment. '
+                        'Each queue will be dumped into a separate JSONL file. '
+                        'The name of that file is the name of the queue followed by ".jsonl"')
 
     args = p.parse_args(argv)
 
