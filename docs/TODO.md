@@ -4,20 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: Rename APAT to API token (APIT)
-
-Both the personal access token (APAT) and the OAuth 2.0 access token use the
-term "access". The APAT should be called an API token, abbreviated APIT. The
-term occurs on about 390 lines, mostly in `src/azul/service/user_service.py`,
-`src/azul/service/user_controller.py` and `test/service/test_user_controller.py`,
-including class names like `UnverifiedPersonalAccessTokenAuthentication` and
-`InvalidPersonalAccessTokenError`, as well as the descriptions in the OpenAPI
-spec. The paths of the endpoints, `/user/token` and `/user/revoke`, don't contain
-the term, but the value `api_token` of the parameter `type` of `/user/token`
-already uses the new one. APATs are on `prod` and `anvilprod`, so the rename
-changes a released API. Not filed.
-
-
 ## H: Revoked APATs can become valid again
 
 Inferred from the code, not tested. A user item that expires and is recreated by
