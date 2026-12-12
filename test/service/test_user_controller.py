@@ -2094,11 +2094,11 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(400, response.status)
         self.assertEqual({
             'Code': 'APITokensNotSupportedError',
-            'Message': 'Personal access tokens not supported by this endpoint'
+            'Message': 'API tokens not supported by this endpoint'
         }, json.loads(response.data))
         self.assertEqual(
             'Bearer error="invalid_request", '
-            'error_description="Personal access tokens not supported by this endpoint"',
+            'error_description="API tokens not supported by this endpoint"',
             response.headers['WWW-Authenticate']
         )
 

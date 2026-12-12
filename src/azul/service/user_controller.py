@@ -238,7 +238,7 @@ class UserController(ServiceController):
             interactive=True,
             cors=True,
             spec={
-                'summary': 'Obtain a personal access token '
+                'summary': 'Obtain an API token '
                            'or a fresh OAuth 2.0 access token',
                 'description': fd(
                     '''
@@ -247,12 +247,12 @@ class UserController(ServiceController):
                     The user must have previously completed the authorization code flow. In the
                     Swagger UI, this can be done by clicking the Authorize button above.
 
-                    If `type` is `{api_token}`, mint a long-lived, application-specific personal
-                    access token (APAT). The access token must have been obtained by completing the
-                    authorization code flow less than {hours} hours ago, or by refreshing such an
-                    access token at this endpoint. Once {hours} hours have passed since the user
-                    last completed the authorization code flow, requests authenticated with the APAT
-                    fail until the user completes the authorization code flow again.
+                    If `type` is `{api_token}`, mint a long-lived, application-specific API token
+                    (APIT). The access token must have been obtained by completing the authorization
+                    code flow less than {hours} hours ago, or by refreshing such an access token at
+                    this endpoint. Once {hours} hours have passed since the user last completed the
+                    authorization code flow, requests authenticated with the APIT fail until the
+                    user completes the authorization code flow again.
 
                     If `type` is `{access_token}`, refresh the access token. If the access token
                     remains valid for more than {minutes} minutes, it is returned unchanged.
@@ -274,7 +274,7 @@ class UserController(ServiceController):
                         enum(*TokenType, form=str),
                         description=fd(
                             '''
-                            The type of token to obtain: `{api_token}` for a personal access token (APAT),
+                            The type of token to obtain: `{api_token}` for an API token (APIT),
                             or `{access_token}` for a fresh OAuth 2.0 access token.
                             ''',
                             api_token=TokenType.api_token,
@@ -287,7 +287,7 @@ class UserController(ServiceController):
                     '200': {
                         'description': fd(
                             '''
-                            If `type` is `{api_token}`, the freshly minted personal access token. If `type`
+                            If `type` is `{api_token}`, the freshly minted API token. If `type`
                             is `{access_token}`, the access token, or a fresh one if it was about to expire.
                             ''',
                             api_token=TokenType.api_token,
@@ -296,7 +296,7 @@ class UserController(ServiceController):
                         **json_content(
                             union(
                                 object(token=describe(str, fd(
-                                    'The personal access token. It expires {days} days after it is minted.',
+                                    'The API token. It expires {days} days after it is minted.',
                                     days=UserService.apit_expiration // (24 * 60 * 60)
                                 ))),
                                 object(
@@ -357,7 +357,7 @@ class UserController(ServiceController):
             spec={
                 'summary': 'Revoke all tokens and authorizations',
                 'description': fd('''
-                    Invalidate all OAuth 2.0 access tokens and personal access tokens (APATs) for
+                    Invalidate all OAuth 2.0 access tokens and API tokens (APITs) for
                     the authenticated user, as well as any OAuth 2.0 authorizations of this
                     application by that user. The client must provide a valid OAuth 2.0 access token
                     in the `Authorization` header as a Bearer token. The provided token will be
@@ -368,7 +368,7 @@ class UserController(ServiceController):
                 'responses': {
                     '204': {
                         'description': fd('''
-                            All access tokens, personal access tokens and authorizations were invalidated
+                            All access tokens, API tokens and authorizations were invalidated
                         ''')
                     },
                     '400': self._user_bad_request_response(),

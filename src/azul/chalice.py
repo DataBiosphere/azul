@@ -449,34 +449,33 @@ class RepositoryRejectedBearerAccessTokenError(UnusableBearerAccessTokenError,
 
 class UnusableBearerAPITokenError(InvalidBearerTokenError):
     """
-    This application rejected the personal access token in the request.
+    This application rejected the API token in the request.
     """
 
 
 class InvalidBearerAPITokenError(UnusableBearerAPITokenError):
     """
-    The personal access token in the request is malformed or wasn't signed by
-    this application.
+    The API token in the request is malformed or wasn't signed by this
+    application.
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__('Personal access token is not valid', cause=cause)
+        super().__init__('API token is not valid', cause=cause)
 
 
 class ExpiredBearerAPITokenError(UnusableBearerAPITokenError):
     """
-    The personal access token has expired.
+    The API token has expired.
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__('Personal access token has expired', cause=cause)
+        super().__init__('API token has expired', cause=cause)
 
 
 class OrphanedBearerAPITokenError(UnusableBearerAPITokenError):
     """
     This application has no record of the authorization of this application
-    by the user the personal access token was issued to, for example
-    because it expired.
+    by the user the API token was issued to, for example because it expired.
     """
 
     def __init__(self, *, cause: Exception):
@@ -485,18 +484,18 @@ class OrphanedBearerAPITokenError(UnusableBearerAPITokenError):
 
 class RevokedBearerAPITokenError(UnusableBearerAPITokenError):
     """
-    The personal access token was revoked.
+    The API token was revoked.
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__('Personal access token has been revoked', cause=cause)
+        super().__init__('API token has been revoked', cause=cause)
 
 
 class DeauthorizedBearerAPITokenError(UnusableBearerAPITokenError,
                                       ReauthorizationRequiredError):
     """
-    The authorization of this application by the user the personal access
-    token was issued to was revoked or has expired.
+    The authorization of this application by the user the API token was
+    issued to was revoked or has expired.
     """
 
     def __init__(self, *, cause: Exception):
@@ -506,21 +505,21 @@ class DeauthorizedBearerAPITokenError(UnusableBearerAPITokenError,
 class SuspendedBearerAPITokenError(UnusableBearerAPITokenError,
                                    LapsedAuthorizationError):
     """
-    The user the personal access token was issued to last authorized this
-    application more than {hours} hours ago. The token becomes usable again
-    once the user authorizes this application again.
+    The user the API token was issued to last authorized this application
+    more than {hours} hours ago. The token becomes usable again once the user
+    authorizes this application again.
     """
 
     def __init__(self, *, cause: Exception):
-        super().__init__('Personal access token is suspended', cause=cause)
+        super().__init__('API token is suspended', cause=cause)
 
 
 class RepositoryRejectedExchangedAccessTokenError(UnusableBearerAPITokenError,
                                                   RepositoryRejectedAccessTokenError):
     """
     The repository rejected the OAuth 2.0 access token that this application
-    obtained in exchange for the personal access token in the request, for
-    example because the user's authorization of this application was revoked.
+    obtained in exchange for the API token in the request, for example
+    because the user's authorization of this application was revoked.
     """
 
 
@@ -560,12 +559,11 @@ class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
 
 class APITokensNotSupportedError(InvalidBearerRequestError):
     """
-    A personal access token was provided, but the endpoint does not accept
-    those.
+    An API token was provided, but the endpoint does not accept those.
     """
 
     def __init__(self):
-        super().__init__('Personal access tokens not supported by this endpoint')
+        super().__init__('API tokens not supported by this endpoint')
 
 
 class AuthorizationError(ForbiddenError, DocumentedError):
