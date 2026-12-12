@@ -785,6 +785,10 @@ class Chalice:
             # an atomic update of the function, avoiding a race condition
             # between the update of the function's configuration and its code.
             resource['publish'] = True
+            # Delay the creation or update of the function until the policy of
+            # its role has propagated in IAM.
+            assert 'depends_on' not in resource, resource
+            resource['depends_on'] = [f'time_sleep.{app_name}_role_policy']
             # Log forwarders don't use OpenSearch and shouldn't depend on it.
             # Omitting the dependency prevents them from being destroyed as a
             # collateral of the OpenSearch domain when a blue-green instance
