@@ -18,9 +18,6 @@ from typing import (
 )
 
 import attr
-from chalice.app import (
-    ForbiddenError,
-)
 from more_itertools import (
     one,
     only,
@@ -555,6 +552,15 @@ def normalize_filters(filters: FiltersJSON) -> FiltersJSON:
     return filters_
 
 
+class InaccessibleSourceError(Exception):
+    """
+    The explicit filters name sources that are not accessible to the user.
+    """
+
+    def __init__(self, sources: set[str]):
+        super().__init__('Cannot filter by inaccessible sources', sources)
+
+
 @attr.s(auto_attribs=True, kw_only=True, frozen=True)
 class Filters:
     explicit: FiltersJSON
@@ -627,8 +633,7 @@ class Filters:
             else:
                 forbidden_sources = explicit_sources - self.source_ids
                 if forbidden_sources:
-                    raise ForbiddenError('Cannot filter by inaccessible sources',
-                                         forbidden_sources)
+                    raise InaccessibleSourceError(forbidden_sources)
                 else:
                     sources = explicit_sources if True in accessible else []
         else:

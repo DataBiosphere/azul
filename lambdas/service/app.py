@@ -1,14 +1,16 @@
 import logging.config
 
-from chalice.app import (
-    UnauthorizedError,
-)
-
 from azul import (
     config,
 )
 from azul.auth import (
+    UnexpectedTokenSyntaxError,
     UnverifiedBearerTokenAuthentication,
+)
+from azul.chalice import (
+    InvalidBearerTokenSyntaxError,
+    MalformedAuthorizationHeaderError,
+    UnsupportedAuthorizationSchemeError,
 )
 from azul.health import (
     HealthApp,
@@ -63,7 +65,7 @@ spec: JSON = {
         # changes and reset the minor version to zero. Otherwise, increment only
         # the minor version for backwards compatible changes. A backwards
         # compatible change is one that does not require updates to clients.
-        'version': '24.5',
+        'version': '24.6',
         'description': fd(f'''
             # Overview
 
@@ -281,15 +283,21 @@ class ServiceApp(HealthApp):
             try:
                 auth_type, auth_token = header.split()
             except ValueError:
-                raise UnauthorizedError('Malformed Authorization header')
+                raise MalformedAuthorizationHeaderError
             else:
                 if auth_type.lower() == 'bearer':
                     if not is_redactable(auth_token):
-                        raise UnauthorizedError('Unexpected token syntax')
+                        raise InvalidBearerTokenSyntaxError
                     else:
-                        return UnverifiedBearerTokenAuthentication.for_token(auth_token)
+                        try:
+                            return UnverifiedBearerTokenAuthentication.for_token(auth_token)
+                        except UnexpectedTokenSyntaxError:
+                            raise InvalidBearerTokenSyntaxError
                 else:
-                    raise UnauthorizedError('Unsupported authorization scheme')
+                    raise UnsupportedAuthorizationSchemeError
+
+    def _default_challenge(self) -> str | None:
+        return 'Bearer'
 
 
 app = ServiceApp()

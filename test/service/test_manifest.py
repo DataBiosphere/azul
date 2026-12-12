@@ -42,9 +42,6 @@ from uuid import (
 )
 
 import attrs
-from chalice import (
-    ForbiddenError,
-)
 import fastavro
 from furl import (
     furl,
@@ -65,6 +62,7 @@ from azul import (
 from azul.filters import (
     Filters,
     FiltersJSON,
+    InaccessibleSourceError,
 )
 from azul.http import (
     parse_header,
@@ -731,6 +729,21 @@ class TestManifests(DCP1ManifestTestCase):
                                           filters=dict(fileFormat=['pdf'])))
         response = requests.put(str(url))
         self.assertEqual(400, response.status_code, response.content)
+
+    def test_manifest_inaccessible_source_filter(self):
+        inaccessible_source = 'cafebabe-5b46-40e9-81c5-aaa7ebadf00d'
+        filters = {'sourceId': {'is': [inaccessible_source]}}
+        for fetch in False, True:
+            with self.subTest(fetch=fetch):
+                path = '/fetch/manifest/files' if fetch else '/manifest/files'
+                url = self.base_url.set(path=path,
+                                        args=dict(catalog=self.catalog,
+                                                  format='compact',
+                                                  filters=json.dumps(filters)))
+                response = requests.put(str(url))
+                self.assertEqual(403, response.status_code, response.content)
+                self.assertEqual('InaccessibleSourceFilterError',
+                                 response.json()['Code'])
 
     @patch_config('enable_bundle_notifications', True)
     def test_content_disposition_header_with_notifications_enabled(self) -> None:
@@ -1892,7 +1905,7 @@ class TestVerbatimJSONLManifestPartitioningBySource(DCP1ManifestTestCase):
     def test_inaccessible_source(self):
         accessible_source = list(self.sources_by_bundle_uuid.values())[0].id
         inaccessible_source = 'cafebabe-5b46-40e9-81c5-aaa7ebadf00d'
-        with self.assertRaises(ForbiddenError) as e:
+        with self.assertRaises(InaccessibleSourceError) as e:
             filters = {'sourceId': {'is': [accessible_source, inaccessible_source]}}
             self._get_manifest(ManifestFormat.verbatim_jsonl, filters)
         expected_args = (

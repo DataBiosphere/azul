@@ -77,8 +77,10 @@ class TokenResponse(JSONTypedDict):
 
 
 class TokenForCodeResponse(TokenResponse):
-    #: A long term secret that can be used to obtain more access tokens
-    refresh_token: str
+    #: A long term secret that can be used to obtain more access tokens. Only
+    #: present if the authorization code was requested with `prompt=consent` and
+    #: `access_type=offline`.
+    refresh_token: NotRequired[str]
     #: Only present when the user grants time-based access
     refresh_token_expires_in: NotRequired[int]
 
@@ -103,8 +105,16 @@ class TokenInfoResponse(TypedDict):
 
 class InvalidAccessTokenError(Exception):
     """
-    The authorization server rejected the access token. It may be expired,
-    revoked or forged.
+    The authorization server rejected the OAuth 2.0 access token. It may be
+    expired, revoked or forged.
+    """
+
+
+class InvalidAuthorizationCodeError(Exception):
+    """
+    The authorization server rejected the authorization code. It may be expired
+    or already used, or the redirect URI may differ from the one used when the
+    code was requested.
     """
 
 
@@ -162,14 +172,23 @@ class OAuth2Client(HasCachedHttpClient):
         }
         url = furl('https://oauth2.googleapis.com/token')
         response = self._http_client.request('POST', str(url), fields=fields)
-        assert response.status == 200, R(
-            'Unexpected status of response from authorization server', response.status)
-        response = json.loads(response.data)
-        assert is_of_type(response, TokenForCodeResponse)
-        assert response['token_type'] == 'Bearer'
-        assert_redactable(response['access_token'])
-        assert_redactable(response['refresh_token'])
-        return response
+        # https://datatracker.ietf.org/doc/html/rfc6749#section-5.2
+        if response.status == 400:
+            response = json.loads(response.data)
+            if response.get('error') == 'invalid_grant':
+                raise InvalidAuthorizationCodeError
+            else:
+                assert False, ('Unexpected or absent error code', response)
+        elif response.status == 200:
+            response = json.loads(response.data)
+            assert is_of_type(response, TokenForCodeResponse)
+            assert response['token_type'] == 'Bearer'
+            assert_redactable(response['access_token'])
+            if 'refresh_token' in response:
+                assert_redactable(response['refresh_token'])
+            return response
+        else:
+            assert False, ('Unexpected status', response.status)
 
     def token_for_refresh(self,
                           *,
@@ -205,7 +224,7 @@ class OAuth2Client(HasCachedHttpClient):
                    args=dict(access_token=access_token))
         response = self._http_client.request('GET', str(url))
         if response.status == 400:
-            raise InvalidAccessTokenError
+            raise InvalidAccessTokenError('The authorization server rejected the access token')
         else:
             assert response.status == 200, R('Unexpected response status',
                                              response.status)

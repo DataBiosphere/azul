@@ -54,12 +54,16 @@ from azul.lib.types import (
 )
 from azul.plugins import (
     File,
+    RepositoryAuthenticationError,
+    RepositoryAuthorizationError,
     RepositoryPlugin,
 )
 from azul.terra import (
     TDRClient,
     TDRSourceRef,
     TDRSourceSpec,
+    TerraAuthenticationError,
+    TerraAuthorizationError,
 )
 
 log = logging.getLogger(__name__)
@@ -107,7 +111,12 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                      authentication: Authentication | None
                      ) -> list[TDRSourceRef]:
         tdr = self._authenticated_tdr(authentication)
-        snapshots_by_id = tdr.list_snapshots(filter=self._common_source_filter)
+        try:
+            snapshots_by_id = tdr.list_snapshots(filter=self._common_source_filter)
+        except TerraAuthenticationError as e:
+            raise RepositoryAuthenticationError(*e.args) from e
+        except TerraAuthorizationError as e:
+            raise RepositoryAuthorizationError(*e.args) from e
         return [
             TDRSourceRef(id=id,
                          spec=TDRSourceSpec(name=snapshot['name'],
@@ -122,7 +131,12 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                         authentication: Authentication | None
                         ) -> set[str]:
         tdr = self._authenticated_tdr(authentication)
-        return tdr.list_snapshot_ids()
+        try:
+            return tdr.list_snapshot_ids()
+        except TerraAuthenticationError as e:
+            raise RepositoryAuthenticationError(*e.args) from e
+        except TerraAuthorizationError as e:
+            raise RepositoryAuthorizationError(*e.args) from e
 
     @property
     def tdr(self):
@@ -156,7 +170,7 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
         elif isinstance(authentication, AccessTokenAuthentication):
             return TDRClient.for_registered_user(authentication)
         else:
-            raise PermissionError('Unsupported authentication', type(authentication))
+            assert False, R('Unsupported kind of authentication', type(authentication))
 
     def _lookup_source_id(self, spec: TDRSourceSpec) -> str:
         return self.tdr.lookup_source(spec)
@@ -221,13 +235,20 @@ class TDRPlugin[TDR_BUNDLE: TDRBundle,
                 headers = {'x-user-project': config.tdr_requester_pays_project}
             else:
                 headers = None
-            drs_client = self.drs_object(file.drs_uri, authentication)
-            access = drs_client.get(access_method=AccessMethod.gs, headers=headers)
-            assert access.method is AccessMethod.https, R(str(access.method))
-            assert access.headers is None, R(str(access.headers))
-            signed_url = access.url
-            assert_signed_url_redactable(signed_url)
-            return signed_url
+            drs_object = self.drs_object(file.drs_uri, authentication)
+            try:
+                access = drs_object.get(access_method=AccessMethod.gs, headers=headers)
+            except TerraAuthenticationError as e:
+                # TDR rejected the user's access token with a 401. A 401 for the
+                # token of a service account is raised as an AssertionError
+                # instead because it indicates a misconfiguration of Azul.
+                raise RepositoryAuthenticationError(*e.args) from e
+            else:
+                assert access.method is AccessMethod.https, R(str(access.method))
+                assert access.headers is None, R(str(access.headers))
+                signed_url = access.url
+                assert_signed_url_redactable(signed_url)
+                return signed_url
 
     def validate_version(self, version: str) -> None:
         parse_dcp2_version(version)

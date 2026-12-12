@@ -2,7 +2,7 @@
     "openapi": "3.0.1",
     "info": {
         "title": "Azul REST API (azul-service-dev)",
-        "version": "24.5",
+        "version": "24.6",
         "description": "\n# Overview\n\nAzul is a REST web service for querying metadata associated with\nboth experimental and analysis data from a data repository. In order\nto deliver response times that make it suitable for interactive use\ncases, the set of metadata properties that it exposes for sorting,\nfiltering, and aggregation is limited. Azul provides a uniform view\nof the metadata over a range of diverse schemas, effectively\nshielding clients from changes in the schemas as they occur over\ntime. It does so, however, at the expense of detail in the set of\nmetadata properties it exposes and in the accuracy with which it\naggregates them.\n\nAzul denormalizes and aggregates metadata into several different\nindices for selected entity types. Metadata entities can be queried\nusing the [Index](#operations-tag-Index) endpoints.\n\nA set of indices forms a catalog. There is a default catalog called\n`dcp2` which will be used unless a\ndifferent catalog name is specified using the `catalog` query\nparameter. Metadata from different catalogs is completely\nindependent: a response obtained by querying one catalog does not\nnecessarily correlate to a response obtained by querying another\none. Two catalogs can contain metadata from the same sources or\ndifferent sources. It is only guaranteed that the body of a\nresponse by any given endpoint adheres to one schema,\nindependently of which catalog was specified in the request.\n\nAzul provides the ability to download data and metadata via the\n[Manifests](#operations-tag-Manifests) endpoints. The\n`curl` format manifests can be used to\ndownload data files. Other formats provide various views of the\nmetadata. Manifests can be generated for a selection of files using\nfilters. These filters are interchangeable with the filters used by\nthe [Index](#operations-tag-Index) endpoints.\n\nAzul also provides a [summary](#operations-Index-get_index_summary)\nview of indexed data.\n\n## Data model\n\nAny index, when queried, returns a JSON array of hits. Each hit\nrepresents a metadata entity. Nested in each hit is a summary of the\nproperties of entities associated with the hit. An entity is\nassociated either by a direct edge in the original metadata graph,\nor indirectly as a series of edges. The nested properties are\ngrouped by the type of the associated entity. The properties of all\ndata files associated with a particular sample, for example, are\nlisted under `hits[*].files` in a `/index/samples` response. It is\nimportant to note that while each _hit_ represents a discrete\nentity, the properties nested within that hit are the result of an\naggregation over potentially many associated entities.\n\nTo illustrate this, consider a data file that is part of two\nprojects (a project is a group of related experiments, typically by\none laboratory, institution or consortium). Querying the `files`\nindex for this file yields a hit looking something like:\n\n```\n{\n    \"projects\": [\n        {\n            \"projectTitle\": \"Project One\"\n            \"laboratory\": ...,\n            ...\n        },\n        {\n            \"projectTitle\": \"Project Two\"\n            \"laboratory\": ...,\n            ...\n        }\n    ],\n    \"files\": [\n        {\n            \"format\": \"pdf\",\n            \"name\": \"Team description.pdf\",\n            ...\n        }\n    ]\n}\n```\n\nThis example hit contains two kinds of nested entities (a hit in an\nactual Azul response will contain more): There are the two projects\nentities, and the file itself. These nested entities contain\nselected metadata properties extracted in a consistent way. This\nmakes filtering and sorting simple.\n\nAlso notice that there is only one file. When querying a particular\nindex, the corresponding entity will always be a singleton like\nthis.\n\n\n## Contact us\n\nFor technical support please file an issue at\n[GitHub](https://github.com/DataBiosphere/azul/issues) or email\n`azul-group@ucsc.edu`. To report a security concern or misconduct please email\n`azul-group@ucsc.edu`.\n"
     },
     "tags": [
@@ -1096,7 +1096,15 @@
             "head": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -1115,6 +1123,20 @@
                     },
                     "200": {
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index__entity_type_).\n"
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -2876,7 +2898,15 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -3005,6 +3035,20 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n, with filters provided in the request body.\n",
@@ -4767,7 +4811,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -4896,6 +4948,20 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "\nSearch an index for entities of interest\n.\n",
@@ -6660,7 +6726,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -6766,6 +6840,20 @@
                             }
                         }
                     },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user is not registered with Terra."
+                    },
                     "404": {
                         "description": "\nNo entity of the given type has the given UUID, in the\ngiven catalog and among the sources the request is\nauthorized to access.\n"
                     }
@@ -6813,7 +6901,15 @@
             "head": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -6832,6 +6928,20 @@
                     },
                     "200": {
                         "description": "\nThe HEAD method can be used to test whether an index is\noperational, or to check the validity of query parameters\nfor the [GET method](#operations-Index-get_index_summary).\n"
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- Registered access was requested without an OAuth 2.0 access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "Perform a query without returning its result.",
@@ -8473,7 +8583,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -8545,10 +8663,18 @@
                         }
                     },
                     "401": {
-                        "description": "\nRegistered access was requested without authentication.\n"
+                        "description": "One of the following applies:\n\n- Registered access was requested without an OAuth 2.0 access token.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "403": {
-                        "description": "\nRegistered access was requested by a user who has yet to\naccept the current version of the\n[corresponding contract][1].\n\n[1]: #operations-tag-Contracts\n"
+                        "description": "One of the following applies:\n\n- The user is not eligible for registered access.\n\n- Registered access was requested by a user who has yet to accept the current version of the [corresponding contract](#operations-tag-Contracts).\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "summary": "Statistics on the data present across all entities.",
@@ -10192,7 +10318,15 @@
             "put": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -10240,7 +10374,18 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n"
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "tags": [
@@ -11898,7 +12043,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -11946,7 +12099,15 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nThe access token may expire while the manifest is being\nprepared.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n"
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "410": {
                         "description": "\nThe manifest preparation job has expired. Request a\nnew preparation using the `PUT /manifest/files`\nendpoint.\n"
@@ -11964,7 +12125,15 @@
             "put": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -12027,7 +12196,18 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n"
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\nIf the access token has expired, obtain a new one and repeat the request with it.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- The filters name a source that the user is not authorized to access, and the entity type is not one of those exempted from access enforcement, like `projects` or `datasets`."
                     }
                 },
                 "tags": [
@@ -13685,7 +13865,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -13748,7 +13936,15 @@
                         }
                     },
                     "401": {
-                        "description": "\nThe `Authorization` header is malformed, or the access token\nit contains is invalid or has expired.\n\nThe access token may expire while the manifest is being\nprepared.\n\nIf the access token has expired, obtain a new one and repeat\nthe request with it.\n"
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\nThe access token may expire while the manifest is being prepared. If the access token has expired, obtain a new one and repeat the request with it.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     }
                 },
                 "tags": [
@@ -13763,7 +13959,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -13796,6 +14000,20 @@
                                 "description": "\nSet to a value that makes user agents download the file\ninstead of rendering it, suggesting a meaningful name\nfor the downloaded file stored on the user's file\nsystem. The suggested file name is taken  from the\n`fileName` request parameter or, if absent, from\nmetadata describing the file. It generally does not\ncorrelate with the path component of the URL returned in\nthe `Location` header.\n"
                             }
                         }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The API token in the request is malformed or wasn't signed by this application.\n\n- The API token has expired.\n\n- This application has no record of the authorization of this application by the user the API token was issued to, for example because it expired.\n\n- The API token was revoked.\n\n- The user the API token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the API token was issued to was revoked or has expired.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\n- The repository rejected the OAuth 2.0 access token that this application obtained in exchange for the API token in the request, for example because the user's authorization of this application was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
                     }
                 },
                 "tags": [
@@ -13831,7 +14049,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "\nThe version of the file to be returned. File versions are opaque\nstrings with only one documented property: they can be\nlexicographically compared with each other in order to determine\nwhich version is more recent. If this parameter is omitted then the\nmost recent version of the file is returned.\n"
+                        "description": "\nThe version of the file to be returned. File versions are opaque strings with\nonly one documented property: they can be lexicographically compared with each\nother in order to determine which version is more recent. If this parameter is\nomitted then the most recent version of the file is returned.\n"
                     },
                     {
                         "name": "fileName",
@@ -13860,7 +14078,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -13900,6 +14126,20 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The API token in the request is malformed or wasn't signed by this application.\n\n- The API token has expired.\n\n- This application has no record of the authorization of this application by the user the API token was issued to, for example because it expired.\n\n- The API token was revoked.\n\n- The user the API token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the API token was issued to was revoked or has expired.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\n- The repository rejected the OAuth 2.0 access token that this application obtained in exchange for the API token in the request, for example because the user's authorization of this application was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "One of the following applies:\n\n- The repository refused the user access, for example because the user is not registered with Terra.\n\n- No mirrored copy of the file is available, so it needs to be downloaded from the repository, but the repository requires the requester to pay, which Azul can't currently facilitate.\n\n- The file is hosted by a DRS server different from the repository. Downloading it requires authentication that Azul can't provide."
                     }
                 },
                 "tags": [
@@ -13935,7 +14175,7 @@
                         "schema": {
                             "type": "string"
                         },
-                        "description": "\nThe version of the file to be returned. File versions are opaque\nstrings with only one documented property: they can be\nlexicographically compared with each other in order to determine\nwhich version is more recent. If this parameter is omitted then the\nmost recent version of the file is returned.\n"
+                        "description": "\nThe version of the file to be returned. File versions are opaque strings with\nonly one documented property: they can be lexicographically compared with each\nother in order to determine which version is more recent. If this parameter is\nomitted then the most recent version of the file is returned.\n"
                     },
                     {
                         "name": "fileName",
@@ -13963,7 +14203,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14014,6 +14262,20 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "description": "One of the following applies:\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The API token in the request is malformed or wasn't signed by this application.\n\n- The API token has expired.\n\n- This application has no record of the authorization of this application by the user the API token was issued to, for example because it expired.\n\n- The API token was revoked.\n\n- The user the API token was issued to last authorized this application more than 12 hours ago. The token becomes usable again once the user authorizes this application again.\n\n- The authorization of this application by the user the API token was issued to was revoked or has expired.\n\n- The repository rejected the OAuth 2.0 access token in the request, for example because it was revoked.\n\n- The repository rejected the OAuth 2.0 access token that this application obtained in exchange for the API token in the request, for example because the user's authorization of this application was revoked.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The repository refused the user access, for example because the user is not registered with Terra."
                     }
                 },
                 "summary": "List available data sources",
@@ -14041,7 +14303,7 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "\nThe request body is malformed or lacks a required\nproperty, the authorization code in it has an\nunexpected syntax, or the `scope` property of a JSON\nbody lacks any of the `email` and `openid` scopes.\n"
+                        "description": "\nThe request body is malformed or lacks a required property, the authorization\ncode in it has an unexpected syntax, the authorization server rejected the code,\nfor example because it expired or was already used, the `scope` property of a\nJSON body lacks any of the `email` and `openid` scopes, the authorization\nserver returned no refresh token because the client didn't specify\n`access_type=offline` and `prompt=consent`, or the request has an\n`Authorization` header, which this endpoint does not accept.\n"
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14059,7 +14321,7 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "200": {
-                        "description": "\nThe authorization code flow was completed successfully\n",
+                        "description": "The authorization code flow was completed successfully",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14067,24 +14329,24 @@
                                     "properties": {
                                         "access_token": {
                                             "type": "string",
-                                            "description": "\nA fresh access token for the user\n"
+                                            "description": "A fresh access token for the user"
                                         },
                                         "expires_in": {
                                             "type": "integer",
                                             "format": "int64",
-                                            "description": "\nExpiration of the access token, in seconds\n"
+                                            "description": "Expiration of the access token, in seconds"
                                         },
                                         "scope": {
                                             "type": "string",
-                                            "description": "\nThe scopes granted by the user\n"
+                                            "description": "The scopes granted by the user"
                                         },
                                         "token_type": {
                                             "type": "string",
-                                            "description": "\nAlways 'Bearer'\n"
+                                            "description": "Always 'Bearer'"
                                         },
                                         "id_token": {
                                             "type": "string",
-                                            "description": "\nThe OIDC ID token identifying the user\n"
+                                            "description": "The OIDC ID token identifying the user"
                                         }
                                     },
                                     "required": [
@@ -14101,9 +14363,9 @@
                     }
                 },
                 "summary": "Obtain an OAuth 2.0 access token in exchange for an authorization code",
-                "description": "\nInvoke this endpoint as part of the authorization code flow\nfrom a single-page app.\n\nNote that while this endpoint is part of the authorization\ncode flow, which typically yields a refresh token along with\nthe access token, this endpoint returns only the access\ntoken. Doing so is an aspect of the commonly adopted\nsecurity best practice known as [Backend For Frontend](\nhttps://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).\n\n**When initiating the authorization code flow, be\nsure to request the `email` and `openid` scopes.**\n",
+                "description": "\nInvoke this endpoint as part of the authorization code flow from a single-page\napp.\n\nNote that while this endpoint is part of the authorization code flow, which\ntypically yields a refresh token along with the access token, this endpoint\nreturns only the access token. Doing so is an aspect of the commonly adopted\nsecurity best practice known as [Backend For Frontend](\nhttps://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps#section-6.1).\n\n**When initiating the authorization code flow, be sure to request the\n`email` and `openid` scopes, and to specify `access_type=offline` and\n`prompt=consent`.**\n",
                 "requestBody": {
-                    "description": "\nEither JSON conforming to the Google Sign-In [CodeResponse](\nhttps://developers.google.com/identity/oauth2/web/reference/js-reference#CodeResponse)\nor a form-encoded [OAuth 2.0 access token request](\nhttps://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3).\nBoth forms are part of the authorization code flow.\nThe JSON form must omit the error-related parts. Any errors\nshould have been handled by the client invoking this endpoint.\n",
+                    "description": "\nEither JSON conforming to the Google Sign-In [CodeResponse](\nhttps://developers.google.com/identity/oauth2/web/reference/js-reference#CodeResponse)\nor a form-encoded [OAuth 2.0 access token request](\nhttps://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3). Both forms are\npart of the authorization code flow. The JSON form must omit the error-related\nparts. Any errors should have been handled by the client invoking this endpoint.\n",
                     "required": true,
                     "content": {
                         "application/json": {
@@ -14112,15 +14374,15 @@
                                 "properties": {
                                     "code": {
                                         "type": "string",
-                                        "description": "\nThe authorization code of a successful token\nresponse.\n"
+                                        "description": "The authorization code of a successful token response."
                                     },
                                     "scope": {
                                         "type": "string",
-                                        "description": "\nA space-delimited list of scopes that are\napproved by the user. Must contain\n`email` and `openid`.\n"
+                                        "description": "\nA space-delimited list of scopes that are approved by the user. Must contain\n`email` and `openid`.\n"
                                     },
                                     "state": {
                                         "type": "string",
-                                        "description": "\nThe string value that your application uses to\nmaintain state between your authorization\nrequest and the response.\n"
+                                        "description": "\nThe string value that the client uses to maintain state between its\nauthorization request and the response.\n"
                                     }
                                 },
                                 "required": [
@@ -14136,11 +14398,11 @@
                                 "properties": {
                                     "code": {
                                         "type": "string",
-                                        "description": "\nThe authorization code received from the\nauthorization server.\n"
+                                        "description": "The authorization code received from the authorization server."
                                     },
                                     "redirect_uri": {
                                         "type": "string",
-                                        "description": "\nThe redirect URI that was used when\nrequesting the authorization code.\n"
+                                        "description": "The redirect URI that was used when requesting the authorization code."
                                     }
                                 },
                                 "required": [
@@ -14154,14 +14416,23 @@
                 },
                 "tags": [
                     "User"
-                ]
+                ],
+                "security": []
             }
         },
         "/user/token": {
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14179,34 +14450,95 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "200": {
-                        "description": "\nA personal access token was successfully minted\n",
+                        "description": "\nIf `type` is `api_token`, the freshly minted API token. If `type`\nis `access_token`, the access token, or a fresh one if it was about to expire.\n",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "token": {
-                                            "type": "string",
-                                            "description": "\nThe personal access token\n"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "token": {
+                                                    "type": "string",
+                                                    "description": "The API token. It expires 7 days after it is minted."
+                                                }
+                                            },
+                                            "required": [
+                                                "token"
+                                            ],
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "access_token": {
+                                                    "type": "string",
+                                                    "description": "An access token for the user"
+                                                },
+                                                "expires_in": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "description": "Expiration of the access token, in seconds"
+                                                },
+                                                "scope": {
+                                                    "type": "string",
+                                                    "nullable": true,
+                                                    "description": "\nThe scopes granted by the user, or `null` if the access token is returned\nunchanged\n"
+                                                },
+                                                "token_type": {
+                                                    "type": "string",
+                                                    "description": "Always 'Bearer'"
+                                                },
+                                                "id_token": {
+                                                    "type": "string",
+                                                    "description": "\nThe OIDC ID token identifying the user, absent if the access token is returned\nunchanged\n"
+                                                }
+                                            },
+                                            "required": [
+                                                "access_token",
+                                                "expires_in",
+                                                "scope",
+                                                "token_type"
+                                            ],
+                                            "additionalProperties": false
                                         }
-                                    },
-                                    "required": [
-                                        "token"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                 }
                             }
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided\n"
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- The `type` parameter is `api_token` or the access token is about to expire, and this application has no record of the user's authorization of this application, for example because it expired.\n\n- The `type` parameter is `api_token` or the access token is about to expire, and this application no longer associates the OAuth 2.0 access token with an authorization of this application by the user.\n\n- The `type` parameter is `api_token` or the access token is about to expire, and the OAuth 2.0 access token was obtained, directly or with a refresh, from an authorization of this application that the user granted more than 12 hours ago.\n\n- The `type` parameter is `access_token`, the access token is about to expire, and the user's authorization of this application was revoked or has expired.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe exchanged for another one\n"
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
-                "summary": "Obtain a personal access token",
-                "description": "\nObtain a long-lived, application-specific personal access\ntoken (APAT) in exchange for a valid OAuth 2.0 access token.\nThe access token must be passed in the `Authorization`\nheader as a Bearer token. The user must have previously\ncompleted the authorization code flow. In the Swagger UI,\nthis can be done by clicking the Authorize button above.\nOnce 12 hours have passed since the user last completed\nthe authorization code flow, requests authenticated with\nthe APAT fail until the user completes the authorization\ncode flow again.\n",
+                "summary": "Obtain an API token or a fresh OAuth 2.0 access token",
+                "description": "\nObtain a token of the type given by the `type` parameter. The request must carry\na valid OAuth 2.0 access token in the `Authorization` header, as a Bearer token.\nThe user must have previously completed the authorization code flow. In the\nSwagger UI, this can be done by clicking the Authorize button above.\n\nIf `type` is `api_token`, mint a long-lived, application-specific API token\n(APIT). The access token must have been obtained by completing the authorization\ncode flow less than 12 hours ago, or by refreshing such an access token at\nthis endpoint. Once 12 hours have passed since the user last completed the\nauthorization code flow, requests authenticated with the APIT fail until the\nuser completes the authorization code flow again.\n\nIf `type` is `access_token`, refresh the access token. If the access token\nremains valid for more than 15 minutes, it is returned unchanged.\nOtherwise, a fresh one is only issued within 12 hours of the user\ncompleting the authorization code flow that yielded the access token, or the\naccess token it was refreshed from. If an earlier request already refreshed an\naccess token that stems from the same completion of the authorization code flow,\nand the access token obtained by that request remains valid for more than\n15 minutes, that token is returned instead of a new one.\n",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "api_token",
+                                "access_token"
+                            ]
+                        },
+                        "description": "\nThe type of token to obtain: `api_token` for an API token (APIT),\nor `access_token` for a fresh OAuth 2.0 access token.\n"
+                    }
+                ],
                 "tags": [
                     "User"
                 ]
@@ -14216,7 +14548,15 @@
             "post": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14234,93 +14574,25 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "204": {
-                        "description": "\nAll personal access tokens were revoked\n"
+                        "description": "\nAll access tokens, API tokens and authorizations were invalidated\n"
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided\n"
-                    },
-                    "403": {
-                        "description": "\nA personal access token was provided, which cannot\nbe used to revoke\n"
-                    }
-                },
-                "summary": "Revoke all personal access tokens",
-                "description": "\nRevoke all personal access tokens (APATs) for the\nauthenticated user. The user must provide a valid OAuth 2.0\naccess token in the `Authorization` header as a Bearer\ntoken.\n",
-                "tags": [
-                    "User"
-                ]
-            }
-        },
-        "/user/reauthorize": {
-            "post": {
-                "responses": {
-                    "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
-                    },
-                    "429": {
-                        "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
-                    },
-                    "500": {
-                        "description": "Internal application error. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
-                    },
-                    "502": {
-                        "description": "Bad gateway. The frontend server received an invalid response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
-                    },
-                    "503": {
-                        "description": "Service unavailable. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
-                    },
-                    "504": {
-                        "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
-                    },
-                    "200": {
-                        "description": "\nThe access token, or a fresh one if it was about to\nexpire\n",
-                        "content": {
-                            "application/json": {
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "access_token": {
-                                            "type": "string",
-                                            "description": "\nAn access token for the user\n"
-                                        },
-                                        "expires_in": {
-                                            "type": "integer",
-                                            "format": "int64",
-                                            "description": "\nExpiration of the access token, in seconds\n"
-                                        },
-                                        "scope": {
-                                            "type": "string",
-                                            "nullable": true,
-                                            "description": "\nThe scopes granted by the user, or `null`\nif the access token is returned unchanged\n"
-                                        },
-                                        "token_type": {
-                                            "type": "string",
-                                            "description": "\nAlways 'Bearer'\n"
-                                        },
-                                        "id_token": {
-                                            "type": "string",
-                                            "description": "\nThe OIDC ID token identifying the user,\nabsent if the access token is returned\nunchanged\n"
-                                        }
-                                    },
-                                    "required": [
-                                        "access_token",
-                                        "expires_in",
-                                        "scope",
-                                        "token_type"
-                                    ],
-                                    "additionalProperties": false
-                                }
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
                             }
                         }
                     },
-                    "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, the\nuser has not completed the authorization code flow,\nor the access token is about to expire and either\nthe user's authorization of this application has\nlapsed or the user completed the authorization code\nflow more than 12 hours ago. In the latter two\ncases, the user must authorize this application\nagain.\n"
-                    },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint\n"
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
-                "summary": "Obtain a fresh OAuth 2.0 access token in exchange for one that is about to expire",
-                "description": "\nExchange the OAuth 2.0 access token in the `Authorization`\nheader, passed as a Bearer token, for a fresh one. The user\nmust have previously completed the authorization code flow.\nIf the access token remains valid for more than\n15 minutes, it is returned unchanged. Otherwise, a\nfresh one is only issued within 12 hours of the user\ncompleting the authorization code flow. If an earlier\nrequest already obtained a fresh access token for the user,\nand that token remains valid for more than 15\nminutes, that token is returned instead of a new one.\n",
+                "summary": "Revoke all tokens and authorizations",
+                "description": "\nInvalidate all OAuth 2.0 access tokens and API tokens (APITs) for\nthe authenticated user, as well as any OAuth 2.0 authorizations of this\napplication by that user. The client must provide a valid OAuth 2.0 access token\nin the `Authorization` header as a Bearer token. The provided token will be\nrevoked as well. Afterwards, the user must authorize this application again\nbefore they can use it.\n",
                 "tags": [
                     "User"
                 ]
@@ -14330,7 +14602,15 @@
             "get": {
                 "responses": {
                     "400": {
-                        "description": "Bad request. The request was rejected due to malformed parameters. It must not be retried without modification."
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14360,7 +14640,7 @@
                                         },
                                         "authorized_until": {
                                             "type": "string",
-                                            "description": "\nWhen, in UTC, the user's authorization of this application\nlapses. The user's acceptance of every contract in\n`accepted_contracts` lapses at the same time. Authorizing this\napplication again extends both.\n"
+                                            "description": "\nWhen, in UTC, the user's authorization of this application lapses. The user's\nacceptance of every contract in `accepted_contracts` lapses at the same time.\nAuthorizing this application again extends both.\n"
                                         },
                                         "accepted_contracts": {
                                             "type": "object",
@@ -14371,16 +14651,16 @@
                                                     "version": {
                                                         "type": "integer",
                                                         "format": "int64",
-                                                        "description": "\nThe version of the contract the user accepted\n"
+                                                        "description": "The version of the contract the user accepted"
                                                     },
                                                     "sha256": {
                                                         "type": "string",
                                                         "pattern": "^[0-9a-f]{64}$",
-                                                        "description": "\nThe SHA-256 digest of the text of that version\n"
+                                                        "description": "The SHA-256 digest of the text of that version"
                                                     },
                                                     "time": {
                                                         "type": "string",
-                                                        "description": "\nWhen the user accepted the contract, in UTC\n"
+                                                        "description": "When the user accepted the contract, in UTC"
                                                     }
                                                 },
                                                 "required": [
@@ -14390,7 +14670,7 @@
                                                 ],
                                                 "additionalProperties": false
                                             },
-                                            "description": "\nThe contracts the user accepted, by name. Contracts the\nuser did not accept are absent.\n"
+                                            "description": "\nThe contracts the user accepted, by name. Contracts the user did not accept are\nabsent.\n"
                                         }
                                     },
                                     "required": [
@@ -14404,14 +14684,22 @@
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or the user\nhas not completed the authorization code flow\n"
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint\n"
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Retrieve information about the user, such as which contracts they accepted",
-                "description": "\nRetrieve information about the authenticated user,\nincluding the contracts they accepted. The user must\nprovide a valid OAuth 2.0 access token in the\n`Authorization` header as a Bearer token, and must have\npreviously completed the authorization code flow.\n",
+                "description": "\nRetrieve information about the authenticated user, including the contracts they\naccepted. The user must provide a valid OAuth 2.0 access token in the\n`Authorization` header as a Bearer token, and must have previously completed the\nauthorization code flow.\n",
                 "tags": [
                     "User"
                 ]
@@ -14419,7 +14707,15 @@
             "patch": {
                 "responses": {
                     "400": {
-                        "description": "\nThe request body is invalid, it names a contract\nor version of a contract that does not exist, or\nthe SHA-256 digest does not match the version\n"
+                        "description": "One of the following applies:\n\n- The request has malformed parameters.\n\n- The request body is invalid, it names a contract or version of a contract that does not exist, or the SHA-256 digest does not match the version.\n\n- The `Authorization` header of the request is malformed.\n\n- An API token was provided, but the endpoint does not accept those.\n\nThe request must not be retried without modification.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nThe `Azul-WWW-Authenticate` response header is present only if the `Authorization` request\nheader caused the error. The challenge's `error` attribute is `invalid_request`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_request\", error_description=\"Malformed Authorization header\"`\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "429": {
                         "description": "Too many requests. \nClients should wait the number of seconds specified in the\nRetry-After response header and then retry the request.\n"
@@ -14437,7 +14733,7 @@
                         "description": "Gateway timeout. The frontend server did not receive a timely response from the backend server. \nIt is unlikely that a retry will be successful until the problem is\nresolved by an operator.\n"
                     },
                     "200": {
-                        "description": "\nThe user was updated. The response body is the same\nas that of a subsequent `GET` request.\n",
+                        "description": "\nThe user was updated. The response body is the same as that of a subsequent\n`GET` request.\n",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14449,7 +14745,7 @@
                                         },
                                         "authorized_until": {
                                             "type": "string",
-                                            "description": "\nWhen, in UTC, the user's authorization of this application\nlapses. The user's acceptance of every contract in\n`accepted_contracts` lapses at the same time. Authorizing this\napplication again extends both.\n"
+                                            "description": "\nWhen, in UTC, the user's authorization of this application lapses. The user's\nacceptance of every contract in `accepted_contracts` lapses at the same time.\nAuthorizing this application again extends both.\n"
                                         },
                                         "accepted_contracts": {
                                             "type": "object",
@@ -14460,16 +14756,16 @@
                                                     "version": {
                                                         "type": "integer",
                                                         "format": "int64",
-                                                        "description": "\nThe version of the contract the user accepted\n"
+                                                        "description": "The version of the contract the user accepted"
                                                     },
                                                     "sha256": {
                                                         "type": "string",
                                                         "pattern": "^[0-9a-f]{64}$",
-                                                        "description": "\nThe SHA-256 digest of the text of that version\n"
+                                                        "description": "The SHA-256 digest of the text of that version"
                                                     },
                                                     "time": {
                                                         "type": "string",
-                                                        "description": "\nWhen the user accepted the contract, in UTC\n"
+                                                        "description": "When the user accepted the contract, in UTC"
                                                     }
                                                 },
                                                 "required": [
@@ -14479,7 +14775,7 @@
                                                 ],
                                                 "additionalProperties": false
                                             },
-                                            "description": "\nThe contracts the user accepted, by name. Contracts the\nuser did not accept are absent.\n"
+                                            "description": "\nThe contracts the user accepted, by name. Contracts the user did not accept are\nabsent.\n"
                                         }
                                     },
                                     "required": [
@@ -14493,19 +14789,27 @@
                         }
                     },
                     "401": {
-                        "description": "\nNo valid OAuth 2.0 access token was provided, or the user\nhas not completed the authorization code flow\n"
+                        "description": "One of the following applies:\n\n- The request carried no Authorization header.\n\n- The `Authorization` header uses a scheme other than `Bearer`.\n\n- The token in the `Authorization` header is syntactically invalid.\n\n- The authorization server rejected the OAuth 2.0 access token, for example because it expired or was revoked.\n\n- The authorization server accepted the OAuth 2.0 access token in the request but this application doesn't.\n\n- This application has no record of the user's authorization of this application, for example because it expired.",
+                        "headers": {
+                            "Azul-WWW-Authenticate": {
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1].\n\nIf the request carried a bearer token, and this application or the authorization\nserver rejected it, the `error` attribute of the challenge is `invalid_token`,\nand its `error_description` attribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no attributes:\n`Bearer`.\n\nRFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon\nAPI Gateway, through which this application is served, renames that header in\nevery response (see the table of headers in [Amazon API Gateway important\nnotes][2]). This application therefore carries the challenge in this header\ninstead.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n[2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html\n"
+                            }
+                        }
                     },
                     "403": {
-                        "description": "\nA personal access token was provided, which cannot be used\nfor this endpoint\n"
+                        "description": "A valid OAuth 2.0 access token of a service account was provided, but the endpoint does not accept those."
                     }
                 },
                 "summary": "Update information about the user, such as the contracts they accepted",
-                "description": "\nAccept contracts on behalf of the authenticated user, or\nretract their acceptance. The user must provide a valid\nOAuth 2.0 access token in the `Authorization` header as a\nBearer token, and must have previously completed the\nauthorization code flow.\n",
+                "description": "\nAccept contracts on behalf of the authenticated user, or retract their\nacceptance. The user must provide a valid OAuth 2.0 access token in the\n`Authorization` header as a Bearer token, and must have previously completed the\nauthorization code flow.\n",
                 "tags": [
                     "User"
                 ],
                 "requestBody": {
-                    "description": "\nThe attributes of the user to update. Currently, only\nthe `accepted_contracts` attribute can be updated.\n",
+                    "description": "\nThe attributes of the user to update. Currently, only the `accepted_contracts`\nattribute can be updated.\n",
                     "required": true,
                     "content": {
                         "application/json": {
@@ -14535,7 +14839,7 @@
                                             "nullable": true
                                         },
                                         "nullable": true,
-                                        "description": "\nMaps the name of each contract to the\nversion of it the user accepts, or to\n`null` to retract the acceptance of that\ncontract. The version must be accompanied\nby the SHA-256 digest of its text, as listed\nby the `GET /contracts/{name}` endpoint.\nContracts not mentioned are left alone.\n`null` instead of a mapping retracts the\nacceptance of every contract. The time of\nacceptance is recorded by the server.\n"
+                                        "description": "\nMaps the name of each contract to the version of it the user accepts, or to\n`null` to retract the acceptance of that contract. The version must be\naccompanied by the SHA-256 digest of its text, as listed by the `GET\n/contracts/{name}` endpoint. Contracts not mentioned are left alone. `null`\ninstead of a mapping retracts the acceptance of every contract. The time of\nacceptance is recorded by the server.\n"
                                     }
                                 },
                                 "additionalProperties": false

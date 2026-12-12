@@ -43,6 +43,9 @@ from azul import (
 from azul.auth import (
     AccessTokenAuthentication,
 )
+from azul.chalice import (
+    AuthenticationError,
+)
 from azul.filters import (
     Filters,
     FiltersJSON,
@@ -83,6 +86,8 @@ from azul.service.manifest_service import (
     SignedManifestKey,
 )
 from azul.service.user_service import (
+    ReauthorizationLimitError,
+    UnknownSessionError,
     UnknownUserException,
     UserService,
 )
@@ -813,7 +818,8 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
         the manifest's format makes use of the token.
         """
         get_manifest_url.return_value = 'https://url.to.manifest?foo=bar'
-        token_info.side_effect = InvalidAccessTokenError
+        message = 'The authorization server rejected the access token'
+        token_info.side_effect = InvalidAccessTokenError(message)
         access_token = 'ya29.mock_access_token'
         for format, fetch in product([ManifestFormat.compact, ManifestFormat.curl],
                                      [True, False]):
@@ -842,15 +848,20 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                                         allow_redirects=False)
                 self.assertEqual(401, response.status_code)
                 expected_response = {
-                    'Code': 'UnauthorizedError',
-                    'Message': 'Invalid access token'
+                    'Code': 'InvalidBearerAccessTokenError',
+                    'Message': 'Access token rejected by authorization server'
                 }
                 self.assertEqual(expected_response, response.json())
+                expected_challenge = (
+                    'Bearer error="invalid_token", '
+                    f'error_description="InvalidAccessTokenError: {message}"'
+                )
+                self.assertEqual(expected_challenge, response.headers[AuthenticationError.challenge_header])
                 token_info.assert_called_once_with(access_token)
                 token_info.reset_mock()
 
     @mock.patch.object(UserService, '_registered_access_token')
-    @mock.patch.object(UserService, '_load_user', side_effect=UnknownUserException)
+    @mock.patch.object(UserService, '_load_user', return_value=None)
     @mock.patch.object(OAuth2Client, 'token_info')
     @mock.patch.object(ManifestService, 'sign_manifest_key')
     @mock.patch.object(ManifestService, 'get_manifest_url')
@@ -865,14 +876,15 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                                                                load_user,
                                                                registered_access_token):
         """
-        Minting a personal access token for the command lines of a finished
+        Minting an API token for the command lines of a finished
         cURL manifest should rely on the verification of the access token in
         the same request, instead of verifying the token a second time.
         """
         access_token = 'ya29.mock_access_token'
         registered_access_token.return_value = AccessTokenAuthentication(token=access_token,
                                                                          identity='#105096702580025601450',
-                                                                         expiration=2 ** 31)
+                                                                         expiration=2 ** 31,
+                                                                         service_account=False)
         get_manifest_url.return_value = 'https://url.to.manifest?foo=bar'
         manifest_key = ManifestKey(catalog=self.catalog,
                                    format=ManifestFormat.curl,
@@ -905,10 +917,64 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                     self.assertEqual(302, response.status_code)
                 registered_access_token.assert_called_once()
                 token_info.assert_not_called()
-                # The user is looked up while minting the personal access token
+                # The user is looked up while minting the API token
                 load_user.assert_called_once()
                 registered_access_token.reset_mock()
                 load_user.reset_mock()
+
+    @mock.patch.object(UserService, 'mint_api_token')
+    @mock.patch.object(UserService, '_registered_access_token')
+    @mock.patch.object(ManifestService, 'sign_manifest_key')
+    @mock.patch.object(ManifestService, 'get_manifest_url')
+    @mock.patch.object(ManifestService, 'get_cached_manifest_with_key')
+    @mock.patch.object(AsyncManifestService, 'inspect_generation')
+    def test_finished_curl_manifest_without_api_token(self,
+                                                      inspect_generation,
+                                                      get_cached_manifest_with_key,
+                                                      get_manifest_url,
+                                                      sign_manifest_key,
+                                                      registered_access_token,
+                                                      mint_api_token):
+        """
+        If no API token can be minted for the command lines of a
+        finished cURL manifest, the command lines should use the access token
+        the manifest was requested with.
+        """
+        access_token = 'ya29.mock_access_token'
+        registered_access_token.return_value = AccessTokenAuthentication(token=access_token,
+                                                                         identity='#105096702580025601450',
+                                                                         expiration=2 ** 31,
+                                                                         service_account=False)
+        get_manifest_url.return_value = 'https://url.to.manifest?foo=bar'
+        manifest_key = ManifestKey(catalog=self.catalog,
+                                   format=ManifestFormat.curl,
+                                   manifest_hash=UUID('d2b0ce3c-46f0-57fe-b9d4-2e38d8934fd4'),
+                                   source_hash=UUID('77936747-5968-588e-809f-af842d6be9e0'))
+        manifest = Manifest(object_key='key/of/manifest',
+                            was_cached=False,
+                            format=ManifestFormat.curl,
+                            manifest_key=manifest_key,
+                            file_name='some_file_name')
+        inspect_generation.return_value = {'output': {'manifest': manifest.to_json()}}
+        get_cached_manifest_with_key.return_value = manifest
+        sign_manifest_key.return_value = SignedManifestKey(
+            value=BareManifestKey.unpack(manifest_key.pack()),
+            signature=b'123'
+        )
+        for exception in UnknownUserException, UnknownSessionError, ReauthorizationLimitError:
+            mint_api_token.side_effect = exception
+            with self.subTest(exception=exception.__name__):
+                url = self.base_url.set(path=['fetch', 'manifest', 'files', self.token])
+                response = requests.get(str(url),
+                                        headers={'Authorization': f'Bearer {access_token}'},
+                                        allow_redirects=False)
+                self.assertEqual(200, response.status_code)
+                body = response.json()
+                self.assertEqual(302, body['Status'])
+                mint_api_token.assert_called_once()
+                mint_api_token.reset_mock()
+                for command_line in body['CommandLine'].values():
+                    self.assertIn(f'Authorization: Bearer {access_token}', command_line)
 
     def _request(self, method: str, url: furl, *, expect: int) -> furl:
         response = requests.request(method=method,

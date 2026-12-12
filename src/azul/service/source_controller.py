@@ -2,7 +2,6 @@ import logging
 
 from chalice.app import (
     TooManyRequestsError,
-    UnauthorizedError,
 )
 
 from azul import (
@@ -14,6 +13,8 @@ from azul.auth import (
 from azul.chalice import (
     BadGatewayError,
     Controller,
+    RepositoryRefusedAccessError,
+    RepositoryRejectedAccessTokenError,
     TemporaryRedirectError,
 )
 from azul.http import (
@@ -25,6 +26,10 @@ from azul.lib import (
 )
 from azul.lib.types import (
     JSONs,
+)
+from azul.plugins import (
+    RepositoryAuthenticationError,
+    RepositoryAuthorizationError,
 )
 from azul.service.source_service import (
     SourceService,
@@ -45,8 +50,10 @@ class SourceController(Controller):
                      ) -> JSONs:
         try:
             sources = self._source_service.list_sources(catalog, authentication)
-        except PermissionError:
-            raise UnauthorizedError
+        except RepositoryAuthenticationError as e:
+            raise RepositoryRejectedAccessTokenError.for_authentication(authentication, cause=e)
+        except RepositoryAuthorizationError:
+            raise RepositoryRefusedAccessError
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:
@@ -73,8 +80,10 @@ class SourceController(Controller):
                          ) -> set[str]:
         try:
             source_ids = self._source_service.list_source_ids(catalog, authentication)
-        except PermissionError:
-            raise UnauthorizedError
+        except RepositoryAuthenticationError as e:
+            raise RepositoryRejectedAccessTokenError.for_authentication(authentication, cause=e)
+        except RepositoryAuthorizationError:
+            raise RepositoryRefusedAccessError
         except LimitedTimeoutException as e:
             raise TemporaryRedirectError(*e.args)
         except TooManyRequestsException as e:

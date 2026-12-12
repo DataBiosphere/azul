@@ -17,14 +17,12 @@ from time import (
 )
 from typing import (
     ClassVar,
+    Never,
     Self,
     TypedDict,
 )
 
 import attrs
-from chalice.app import (
-    UnauthorizedError,
-)
 from furl import (
     furl,
 )
@@ -199,7 +197,18 @@ class TDRSourceRef(SourceRef[TDRSourceSpec]):
 class TerraCredentialsProvider(CredentialsProvider, metaclass=ABCMeta):
 
     @abstractmethod
-    def insufficient_access(self, resource: str) -> Exception:
+    def unauthorized(self, resource: str) -> Exception:
+        """
+        The exception to raise when the given resource rejects the credentials
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def forbidden(self, resource: str) -> Exception:
+        """
+        The exception to raise when the given resource accepts the credentials
+        but refuses access, or doesn't exist
+        """
         raise NotImplementedError
 
 
@@ -222,7 +231,13 @@ class ServiceAccountCredentialsProvider(TerraCredentialsProvider):
         credentials.refresh(Request())  # Obtain access token
         return credentials
 
-    def insufficient_access(self, resource: str):
+    def unauthorized(self, resource: str):
+        return AssertionError(
+            f'{resource} rejected the credentials of the service account (SA) '
+            f'{self.scoped_credentials().service_account_email!r}.'
+        )
+
+    def forbidden(self, resource: str):
         return AssertionError(
             f'The service account (SA) {self.scoped_credentials().service_account_email!r} is not '
             f'authorized to access {resource} or that resource does not exist. Make sure '
@@ -254,19 +269,39 @@ class UserCredentialsProvider(TerraCredentialsProvider):
         # FIXME: this assumes the user has selected all required scopes.
         return TokenCredentials(self.token, scopes=self.oauth2_scopes())
 
-    def insufficient_access(self, resource: str):
+    def unauthorized(self, resource: str):
+        return TerraAuthenticationError(
+            f'{resource} rejected the access token of the current user, for '
+            f'example because it expired.'
+        )
+
+    def forbidden(self, resource: str):
         scopes = ', '.join(self.oauth2_scopes())
-        return UnauthorizedError(
+        return TerraAuthorizationError(
             f'The current user is not authorized to access {resource} or that '
             f'resource does not exist. Make sure that it exists, that the user '
-            f'is registered with Terra, that the provided access token is not '
-            f'expired, and that the following access scopes were granted when '
-            f'authenticating: {scopes}.'
+            f'is registered with Terra, and that the following access scopes '
+            f'were granted when authenticating: {scopes}.'
         )
 
 
 class TerraClientException(Exception):
     pass
+
+
+class TerraAuthenticationError(TerraClientException):
+    """
+    A Terra service responded with a 401 to a request made with a user's
+    credentials, because it rejected those credentials.
+    """
+
+
+class TerraAuthorizationError(TerraClientException):
+    """
+    A Terra service responded with a 403 to a request made with a user's
+    credentials, because it accepted those credentials but refused the user
+    access, or it found no resource accessible to the user.
+    """
 
 
 class TerraStatusException(TerraClientException):
@@ -278,7 +313,7 @@ class TerraStatusException(TerraClientException):
 
 class TerraNameConflictException(TerraClientException):
 
-    def __int__(self, url: furl, source_name: str, response_json: JSON):
+    def __init__(self, url: furl, source_name: str, response_json: JSON):
         super().__init__(f'More than one source named {source_name!r}',
                          str(url), response_json)
 
@@ -372,8 +407,11 @@ class SAMClient(TerraClient):
         else:
             raise TerraStatusException(endpoint, response)
 
-    def _insufficient_access(self, resource: str) -> Exception:
-        return self.credentials_provider.insufficient_access(resource)
+    def _unauthorized(self, resource: str) -> Exception:
+        return self.credentials_provider.unauthorized(resource)
+
+    def _forbidden(self, resource: str) -> Exception:
+        return self.credentials_provider.forbidden(resource)
 
 
 class TDRClient(SAMClient, DRSClient):
@@ -423,7 +461,7 @@ class TDRClient(SAMClient, DRSClient):
         response = self._check_response(endpoint, response)
         total = json_int(response['filteredTotal'])
         if total == 0:
-            raise self._insufficient_access(str(endpoint))
+            raise self._forbidden(str(endpoint))
         elif total == 1:
             return json_dict(one(json_list(response['items'])))
         else:
@@ -441,7 +479,7 @@ class TDRClient(SAMClient, DRSClient):
                 LIMIT 1
             ''')
         except Forbidden:
-            raise self._insufficient_access(resource)
+            raise self._forbidden(resource)
         else:
             log.info('TDR client is authorized to access tables in %s', resource)
 
@@ -587,10 +625,10 @@ class TDRClient(SAMClient, DRSClient):
                         ) -> MutableJSON:
         if response.status == 200:
             return json.loads(response.data)
-        # FIXME: Azul sometimes conflates 401 and 403
-        #        https://github.com/DataBiosphere/azul/issues/4463
-        elif response.status in (401, 403):
-            raise self._insufficient_access(str(endpoint))
+        elif response.status == 401:
+            raise self._unauthorized(str(endpoint))
+        elif response.status == 403:
+            raise self._forbidden(str(endpoint))
         else:
             raise TerraStatusException(endpoint, response)
 
@@ -678,7 +716,9 @@ class TDRClient(SAMClient, DRSClient):
         return cls(credentials_provider=UserCredentialsProvider(authentication))
 
     def drs_object(self, drs_url: furl) -> DRSObject:
-        return DRSObject(url=drs_url, http_client=self._http_client)
+        return TDRDRSObject(url=drs_url,
+                            http_client=self._http_client,
+                            tdr=self)
 
     def row_counts(self, source: TDRSourceRef) -> Mapping[str, int]:
         """
@@ -727,3 +767,22 @@ class TDRClient(SAMClient, DRSClient):
                 assert duos_id == json_str(consent_group['datasetIdentifier']), R(
                     'Mismatched identifiers', duos_id, consent_group)
                 return duos_id, body
+
+
+@attrs.frozen(kw_only=True)
+class TDRDRSObject(DRSObject):
+    """
+    A DRS object in TDR.
+    """
+    _tdr: TDRClient
+
+    def _raise_on_status(self,
+                         url: furl,
+                         response: urllib3.BaseHTTPResponse
+                         ) -> Never:
+        if response.status == 401:
+            # Because we send access tokens to TDR's DRS endpoints, we need to
+            # treat their 401 responses like those from TDR's other endpoints
+            raise self._tdr._unauthorized(str(url))
+        else:
+            super()._raise_on_status(url, response)

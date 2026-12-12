@@ -1,5 +1,9 @@
 from collections.abc import (
+    Callable,
     Mapping,
+)
+from copy import (
+    deepcopy,
 )
 from datetime import (
     datetime,
@@ -13,11 +17,12 @@ from time import (
 )
 from typing import (
     NotRequired,
-    Self,
     TYPE_CHECKING,
 )
+from uuid import (
+    uuid4,
+)
 
-import attrs
 from cryptography.exceptions import (
     InvalidSignature,
 )
@@ -50,10 +55,11 @@ from azul import (
     config,
 )
 from azul.auth import (
+    APITokenAuthentication,
     AccessTokenAuthentication,
-    PersonalAccessTokenAuthentication,
+    ExchangedAccessTokenAuthentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAccessTokenAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.deployment import (
     aws,
@@ -62,27 +68,22 @@ from azul.lib import (
     R,
     cached_property,
 )
+from azul.lib.attrs import (
+    devolve,
+)
 from azul.lib.json import (
     redact_json,
 )
-from azul.lib.objects import (
-    Sentinel,
-    absent,
-)
 from azul.lib.strings import (
     assert_redactable,
-    format_and_dedent as fd,
 )
 from azul.lib.time import (
     format_dcp2_datetime,
 )
 from azul.lib.types import (
-    FlatJSON,
     JSON,
     JSONTypedDict,
-    PrimitiveJSON,
     json_untyped_dict,
-    json_untyped_flat_dict,
 )
 from azul.oauth2 import (
     Authorization,
@@ -101,7 +102,7 @@ from azul.resources import (
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import (
         AttributeValueTypeDef,
-        UpdateItemInputTypeDef,
+        PutItemInputTypeDef,
     )
 
 log = logging.getLogger(__name__)
@@ -120,33 +121,111 @@ class AcceptedContract(ContractAcceptance):
     time: str
 
 
+class StoredAccessToken(JSONTypedDict):
+    #: An OAuth 2.0 access token this application obtained for the user
+    access_token: str
+    #: The Unix timestamp after which the access token expires
+    expiration: int
+
+
+class Session(JSONTypedDict):
+    """
+    The access tokens that descend from one authorization of this application by
+    a user, i.e., from one completion of the authorization code flow, or, for
+    the user's APIT session, those obtained in exchange for the user's APITs. A
+    token never crosses from one session to another. This prevents a thief from
+    using a stolen access token to perpetuate their access past the
+    reauthorization limit.
+
+    A client continues a session by presenting one of its access tokens to
+    :meth:`UserService.refresh`. The APIT session is started or continued by
+    :meth:`UserService.exchange_token`. A session ends when
+
+    - its last access token expires
+
+    - it exceeds the reauthorization limit, unless it is the APIT session,
+      which is merely suspended
+
+    - it is the APIT session and the user authorizes this application again
+
+    - it is the earliest started of :attr:`UserService.max_sessions` non-APIT
+      sessions when the user starts another one
+
+    - the user revokes their APITs
+
+    - the item representing the user expires
+
+    Except in the last case, the session's access tokens that haven't expired
+    are unregistered once the session ends, so that this application rejects
+    them from then on. A session that exceeds the reauthorization limit is
+    only dropped at the user's next authorization, so its access tokens remain
+    usable until then.
+    """
+    #: The Unix timestamp of the authorization that started the session. For
+    #: the APIT session, that of the user's most recent authorization.
+    authorization_time: int
+    #: The session's access tokens that haven't expired, oldest first
+    access_tokens: list[StoredAccessToken]
+
+
 class User(JSONTypedDict):
+    """
+    A user of this application, as represented by an item in the table named
+    by :attr:`UserService._user_table_name`. The item expires at the time given
+    by `expiration`.
+    """
+
     #: The issuer of the user's identity. Together with `sub`, it forms the key
     #: of the item representing the user, rather than an attribute of its own.
     iss: str
+
     #: The user's identity, unique within the issuer
     sub: str
-    #: The OAuth 2.0 access token issued by the authorization server
-    access_token: str
-    #: The OAuth 2.0 refresh token used to obtain new access tokens
+
+    #: The OAuth 2.0 refresh token used to obtain new access tokens. It stems
+    #: from the user's most recent authorization of this application and is
+    #: used for all of the user's sessions, not just the one started by that
+    #: authorization.
     refresh_token: str
+
     #: The user's email address from the ID token
     email: str
+
     #: Whether the email address has been verified by the identity provider
     email_verified: bool
-    #: The Unix timestamp after which the access token expires
-    access_token_expiration: int
+
     #: The Unix timestamp after which the refresh token expires
     expiration: int
+
     #: The Unix timestamp of the user's most recent authorization of this
     #: application
     authorization_time: int
-    #: APATs with a jti below this value are considered revoked
-    min_jti: NotRequired[int]
-    #: The jti to assign to the APAT requested next
-    max_jti: NotRequired[int]
+
+    #: The user's sessions, by ID. The APIT session is the one under
+    #: :attr:`UserService.apit_session_id`, the ID of every other session is a
+    #: random UUID. The item holds the sessions in a single attribute, as a JSON
+    #: string.
+    sessions: dict[str, Session]
+
+    #: APITs with a jti below this value are considered revoked
+    min_jti: int
+
+    #: The jti to assign to the APIT requested next
+    max_jti: int
+
+    #: The Unix timestamp at which the item representing the user was created.
+    #: Absent from items written before the introduction of this attribute.
+    creation_time: NotRequired[int]
+
     #: The contracts the user accepted, by name
-    accepted_contracts: NotRequired[dict[str, AcceptedContract]]
+    accepted_contracts: dict[str, AcceptedContract]
+
+    #: The version of the item the user was loaded from, 0 if that item was
+    #: written before the introduction of versions, or absent if the user
+    #: wasn't loaded from an item. Every write increments the item's version.
+    #: An item is only written if its version is still the one it had when it
+    #: was read, so that concurrent requests can't undo each other's changes.
+    version: NotRequired[int]
 
 
 def format_authorized_until(user: User) -> str:
@@ -160,73 +239,97 @@ def format_authorized_until(user: User) -> str:
 
 class UnknownUserException(Exception):
     """
-    The access token was issued to this application but the user hasn't invoked
-    the authorization code flow.
+    This application has no record of the user, for example because the user
+    never authorized this application or because the record expired.
     """
 
 
-class InvalidPersonalAccessTokenError(Exception):
+class ServiceAccountException(UnknownUserException):
     """
-    The token is a JWT but not a usable APAT. Subclasses represent the specific
+    The OAuth 2.0 access token belongs to a service account. A service account
+    can't invoke the authorization code flow, so it is never a user of this
+    application.
+    """
+
+
+class InvalidAPITokenError(Exception):
+    """
+    The token is a JWT but not a usable APIT. Subclasses represent the specific
     reasons.
     """
 
 
-class InauthenticPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class InauthenticAPITokenError(InvalidAPITokenError):
     """
-    The APAT is malformed or wasn't signed by this application.
-    """
-
-
-class ExpiredPersonalAccessTokenError(InvalidPersonalAccessTokenError):
-    """
-    The APAT has expired.
+    The APIT is malformed or wasn't signed by this application.
     """
 
 
-class OrphanedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class ExpiredAPITokenError(InvalidAPITokenError):
     """
-    The user the APAT was minted for is unknown, typically because the user's
-    stored information expired along with their refresh token.
-    """
-
-
-class RevokedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
-    """
-    The APAT's JWT ID is absent or outside the range of JWT IDs that are valid
-    for its user, typically because the user revoked the APAT.
+    The APIT has expired.
     """
 
 
-class SuspendedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class OrphanedAPITokenError(InvalidAPITokenError):
     """
-    The most recent authorization of this application by the user the APAT was
-    minted for is too long ago. The APAT becomes usable again once the user
+    The item for the APIT's owner in the user table no longer exists, typically
+    because it expired.
+    """
+
+
+class RevokedAPITokenError(InvalidAPITokenError):
+    """
+    The APIT's JWT ID is absent or outside the range of JWT IDs that are valid
+    for its user, typically because the user revoked the APIT.
+    """
+
+
+class SuspendedAPITokenError(InvalidAPITokenError):
+    """
+    The most recent authorization of this application by the user the APIT was
+    minted for is too long ago. The APIT becomes usable again once the user
     authorizes this application again.
     """
 
 
-class DeauthorizedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class DeauthorizedAPITokenError(InvalidAPITokenError):
     """
     The authorization server rejected the refresh token or the stored access
-    token of the user the APAT was minted for, typically because the user's
+    token of the user the APIT was minted for, typically because the user's
     authorization of this application was revoked or has expired.
     """
 
 
 class RejectedAccessTokenError(Exception):
     """
-    The authorization server accepted the access token but this application
-    doesn't, because it was issued to a party this application doesn't accept
-    tokens from, or because it is a user's access token that this application
-    didn't obtain.
+    The authorization server accepted the OAuth 2.0 access token but this
+    application doesn't, because it was issued to a party this application
+    doesn't accept tokens from, or because it is a user's access token that
+    this application didn't obtain.
     """
 
 
 class ReauthorizationLimitError(Exception):
     """
-    The user's most recent authorization of this application is too long ago
-    for their access token to be refreshed.
+    The authorization of this application that started the session of the
+    OAuth 2.0 access token is too long ago for the token to be refreshed or for
+    an APIT to be minted with it.
+    """
+
+
+class UnknownSessionError(Exception):
+    """
+    The OAuth 2.0 access token doesn't belong to any of its user's non-APIT
+    sessions. This can happen in the following rare or transitional
+    situations:
+
+    1) The token was obtained less than one hour before the introduction of
+       sessions is deployed. This is transitional.
+
+    2) The token makes it past verification in one request right after a second,
+       concurrent request ends the session, but before that second request
+       unregisters the token. This race is rare.
     """
 
 
@@ -238,7 +341,7 @@ class UserService:
     This class persists both, along with other information about the user. It
     verifies the access tokens presented to this application, including those
     of service accounts, obtains fresh access tokens for users, and mints,
-    exchanges and revokes their personal access tokens (APATs).
+    exchanges and revokes their API tokens (APITs).
     """
 
     #: The OAuth 2.0 scopes a user must grant when authorizing this
@@ -249,21 +352,22 @@ class UserService:
 
     #: The name of the DynamoDB table holding one item per user, keyed by the
     #: user's identity, a combination of the issuer and subject of the user's
-    #: ID token. The item holds the attributes of :class:`User`, including the
-    #: user's refresh token and most recent access token, and expires along
-    #: with the refresh token.
+    #: ID token.
     #:
     _user_table_name = config.dynamo_user_table_name
     user_key_attribute = 'identity'
     _user_key_separator = '#'
     user_ttl_attribute = 'expiration'
     assert user_ttl_attribute in User.__annotations__
+    _user_version_attribute = 'version'
+    _user_update_attempts = 3
 
     #: The name of the DynamoDB table serving as a registry of every access
     #: token this application obtained or accepted, along with the identity of
     #: the user or service account to which that token belongs. The registry
-    #: lets the application verify the tokens without a round trip to the
-    #: authorization server.
+    #: lets the application verify an access token and look up the user owning
+    #: it, both without a round trip to the authorization server. Note that
+    #: service accounts have access tokens but no user.
     #:
     _access_token_table_name = config.dynamo_access_token_table_name
     access_token_key_attribute = 'token_hash'
@@ -275,10 +379,10 @@ class UserService:
     #:
     _default_expiration = 180 * 24 * 60 * 60
 
-    #: The number of seconds after it is minted that an APAT expires. A revoked
-    #: or suspended APAT is unusable before then.
+    #: The number of seconds after it is minted that an APIT expires. A revoked
+    #: or suspended APIT is unusable before then.
     #:
-    _apat_expiration = 30 * 24 * 60 * 60
+    apit_expiration = 7 * 24 * 60 * 60
 
     #: A registered access token is verified again with the authorization
     #: server once this many seconds have passed since it was last verified
@@ -286,10 +390,20 @@ class UserService:
     #:
     reverification_interval = 5 * 60
 
-    #: An access token that expires within this many seconds can be exchanged
-    #: for a fresh one
+    #: An access token that expires within this many seconds can be refreshed
     #:
-    reauthorization_window = 15 * 60
+    refresh_window = 15 * 60
+
+    #: The maximum number of sessions a user can have, not counting the APIT
+    #: session. Authorizing this application once more evicts the session
+    #: that started earliest.
+    #:
+    max_sessions = 10
+
+    #: The ID of the session of the access tokens obtained in exchange for a
+    #: user's APITs. The user's APITs share that session.
+    #:
+    apit_session_id = 'apit'
 
     @cached_property
     def _oauth_client(self) -> OAuth2Client:
@@ -306,12 +420,12 @@ class UserService:
         return config.google_oauth2_client_id
 
     @cached_property
-    def _apat_public_key(self) -> EllipticCurvePublicKey:
+    def _apit_public_key(self) -> EllipticCurvePublicKey:
         try:
-            with open_resource('apat_public_key.json') as f:
+            with open_resource('apit_public_key.json') as f:
                 jwk = json.load(f)
         except NotInLambdaContextException:
-            response = aws.kms.get_public_key(KeyId=config.apat_kms_key.alias)
+            response = aws.kms.get_public_key(KeyId=config.apit_kms_key.alias)
             public_key = load_der_public_key(response['PublicKey'])
             assert isinstance(public_key, EllipticCurvePublicKey), type(public_key)
             return public_key
@@ -321,8 +435,8 @@ class UserService:
             return public_key
 
     @property
-    def apat_public_key_for_outsourcing(self) -> JSON:
-        return json.loads(ECAlgorithm.to_jwk(self._apat_public_key))
+    def apit_public_key_for_outsourcing(self) -> JSON:
+        return json.loads(ECAlgorithm.to_jwk(self._apit_public_key))
 
     @property
     def _dynamodb(self):
@@ -339,11 +453,13 @@ class UserService:
         """
         Use the given authorization by a user to request an access and a refresh
         token from the authorization server. Persist information about the user,
-        including both tokens, under the user's identity so that it can be
-        retrieved later. Return the response from the authorization server. The
+        including the refresh token, under the user's identity so that it can be
+        retrieved later. Start a new session for the user, holding the access
+        token. Return the response from the authorization server. The
         authorization must have been requested by the client, and that request
-        must have included the ``openid`` scope. The return value will contain
-        all three tokens: ID, refresh and access.
+        must have included the ``openid`` scope, ``access_type=offline`` and
+        ``prompt=consent``. The return value will contain all three tokens: ID,
+        refresh and access.
         """
         log.info("Authorizing app, using code %r", redact_json(authorization['code']))
         scopes = set(authorization['scope'].split())
@@ -356,7 +472,10 @@ class UserService:
             client_secret=self._client_secret,
             redirect_uri=redirect_uri
         )
-        assert 'id_token' in response, response
+        assert 'refresh_token' in response, R(
+            'Be sure to specify `access_type=offline` and `prompt=consent`, '
+            'when requesting the authorization code')
+        assert 'id_token' in response, redact_json(json_untyped_dict(response))
         # Signature verification is unnecessary per OIDC 3.1.3.7 since the
         # token was received directly from the token endpoint over TLS.
         options = jwt.types.Options(verify_signature=False)
@@ -365,25 +484,71 @@ class UserService:
         assert iss == self._google_issuer, R('Unexpected issuer', iss)
         now = self._now()
         expiration = response.get('refresh_token_expires_in', self._default_expiration)
-        user = User(
-            iss=iss,
-            sub=sub,
-            access_token=response['access_token'],
-            refresh_token=response['refresh_token'],
-            email=id_claims['email'],
-            email_verified=id_claims['email_verified'],
-            access_token_expiration=now + response['expires_in'],
-            expiration=now + expiration,
-            authorization_time=now
-        )
-        self._store_user(user)
+        session_id = str(uuid4())
+
+        def callback(user: User | None) -> User:
+            authorized_user = User(
+                iss=iss,
+                sub=sub,
+                refresh_token=response['refresh_token'],
+                email=id_claims['email'],
+                email_verified=id_claims['email_verified'],
+                expiration=now + expiration,
+                authorization_time=now,
+                sessions={} if user is None else user['sessions'],
+                min_jti=0 if user is None else user['min_jti'],
+                max_jti=0 if user is None else user['max_jti'],
+                accepted_contracts={} if user is None else user['accepted_contracts']
+            )
+            if user is None:
+                authorized_user['creation_time'] = now
+            elif 'creation_time' in user:
+                authorized_user['creation_time'] = user['creation_time']
+            access_token = StoredAccessToken(access_token=response['access_token'],
+                                             expiration=now + response['expires_in'])
+            self._start_session(authorized_user, session_id, access_token)
+            return authorized_user
+
+        user = self._upsert_user(self._encode_identity(iss, sub), callback)
+        log.info('Started session %r of user %r from %r', session_id, sub, iss)
+        [access_token] = user['sessions'][session_id]['access_tokens']
         at_auth = AccessTokenAuthentication(
-            token=user['access_token'],
+            token=access_token['access_token'],
             identity=self._identity(user),
-            expiration=user['access_token_expiration']
+            expiration=access_token['expiration'],
+            service_account=False
         )
         self._register_access_token(at_auth)
         return response
+
+    def _start_session(self,
+                       user: User,
+                       session_id: str,
+                       access_token: StoredAccessToken
+                       ) -> None:
+        """
+        Add a session of the given ID to the sessions of the given user, holding
+        the given access token, which the user just obtained by authorizing this
+        application. End the APIT session, drop the sessions that can't be
+        continued and, if necessary, evict the sessions that started earliest.
+        """
+        self._prune_sessions(user)
+        sessions = user['sessions']
+        authorization_time = user['authorization_time']
+        # The access tokens in the APIT session descend from an earlier
+        # authorization, which may have been revoked since. The next exchange of
+        # an APIT starts a new APIT session with the user's new refresh token.
+        sessions.pop(self.apit_session_id, None)
+        for id, session in list(sessions.items()):
+            # Sessions past the limit can't be continued
+            if self._is_past_limit(session):
+                del sessions[id]
+        ids = sorted(sessions, key=lambda id: sessions[id]['authorization_time'])
+        for id in ids[:max(0, len(ids) + 1 - self.max_sessions)]:
+            log.info('Evicting session %r of user %r from %r', id, user['sub'], user['iss'])
+            del sessions[id]
+        sessions[session_id] = Session(authorization_time=authorization_time,
+                                       access_tokens=[access_token])
 
     _google_issuer = 'https://accounts.google.com'
 
@@ -402,13 +567,13 @@ class UserService:
     def _identity(self, user: User) -> str:
         return self._encode_identity(user['iss'], user['sub'])
 
-    _apat_algorithm = 'ES256'
+    _apit_algorithm = 'ES256'
 
     @cached_property
     def _jwt(self) -> PyJWT:
         jwt = PyJWT()
-        jwt._jws.unregister_algorithm(self._apat_algorithm)
-        jwt._jws.register_algorithm(self._apat_algorithm, KMSSigningAlgorithm())
+        jwt._jws.unregister_algorithm(self._apit_algorithm)
+        jwt._jws.register_algorithm(self._apit_algorithm, KMSSigningAlgorithm())
         return jwt
 
     def verify_access_token(self,
@@ -471,10 +636,20 @@ class UserService:
                         at_auth = AccessTokenAuthentication(
                             token=uat_auth.token,
                             identity=self._token_identity(token_info),
-                            expiration=self._now() + int(token_info['expires_in'])
+                            expiration=self._now() + int(token_info['expires_in']),
+                            service_account=True
                         )
                         self._register_access_token(at_auth)
         return at_auth
+
+    def _reject_service_accounts(self, at_auth: AccessTokenAuthentication) -> None:
+        """
+        :raise ServiceAccountException: if the given access token belongs to a
+                                        service account
+        """
+        if at_auth.service_account:
+            log.warning('Rejected access token %s, it belongs to a service account', at_auth)
+            raise ServiceAccountException(*self._decode_identity(at_auth.identity()))
 
     def _is_user_token(self, token_info: TokenInfoResponse) -> bool:
         """
@@ -525,7 +700,10 @@ class UserService:
                 at_auth = AccessTokenAuthentication(
                     token=uat_auth.token,
                     identity=item['identity']['S'],
-                    expiration=expiration
+                    expiration=expiration,
+                    # Items registered before the introduction of this attribute
+                    # lack it. They are treated as user tokens until they expire.
+                    service_account='service_account' in item and item['service_account']['BOOL']
                 )
                 verification_time = int(item['verification_time']['N'])
                 if verification_time + self.reverification_interval <= self._now():
@@ -563,8 +741,19 @@ class UserService:
                 self.access_token_key_attribute: {'S': self._access_token_key(at_auth.token)},
                 'identity': {'S': at_auth.identity()},
                 self.access_token_ttl_attribute: {'N': str(at_auth.expiration)},
-                'verification_time': {'N': str(self._now())}
+                'verification_time': {'N': str(self._now())},
+                'service_account': {'BOOL': at_auth.service_account}
             }
+        )
+
+    def _unregister_access_token(self, access_token: str) -> None:
+        """
+        Unregister the given access token, so that this application rejects it
+        from now on, unless it belongs to a service account.
+        """
+        self._dynamodb.delete_item(
+            TableName=self._access_token_table_name,
+            Key={self.access_token_key_attribute: {'S': self._access_token_key(access_token)}}
         )
 
     def _token_info(self, access_token: str) -> TokenInfoResponse:
@@ -613,16 +802,20 @@ class UserService:
             require(False, 'Unexpected type of authorized party')
         return token_info
 
-    def get_user(self, uat_auth: UnverifiedAccessTokenAuthentication) -> User:
+    def get_user(self, at_auth: AccessTokenAuthentication) -> User:
         """
         Return the stored information about the user identified by the given
         access token.
         """
-        at_auth = self.verify_access_token(uat_auth)
-        return self._load_user(at_auth.identity())
+        self._reject_service_accounts(at_auth)
+        user = self._load_user(at_auth.identity())
+        if user is None:
+            raise UnknownUserException(*self._decode_identity(at_auth.identity()))
+        else:
+            return user
 
     def update_accepted_contracts(self,
-                                  uat_auth: UnverifiedAccessTokenAuthentication,
+                                  at_auth: AccessTokenAuthentication,
                                   accepted_contracts: Mapping[str, ContractAcceptance | None] | None
                                   ) -> User:
         """
@@ -630,7 +823,7 @@ class UserService:
         retracted the acceptance of, the given contracts, and return the updated
         information about that user.
 
-        :param uat_auth: The access token of the user
+        :param at_auth: The access token of the user
 
         :param accepted_contracts: Maps the name of each contract to the version
                                    the user accepted and its SHA-256 digest, or
@@ -639,48 +832,29 @@ class UserService:
                                    mapping are left alone. None retracts the
                                    acceptance of every contract.
         """
-        at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
+        self._reject_service_accounts(at_auth)
+        now = format_dcp2_datetime(datetime.now(timezone.utc))
+
+        def callback(user: User) -> None:
+            contracts = user['accepted_contracts']
+            if accepted_contracts is None:
+                contracts.clear()
+            else:
+                for name, acceptance in accepted_contracts.items():
+                    if acceptance is None:
+                        contracts.pop(name, None)
+                    else:
+                        contracts[name] = AcceptedContract(version=acceptance['version'],
+                                                           sha256=acceptance['sha256'],
+                                                           time=now)
+
+        user, result = self._update_user(at_auth.identity(), callback)
+        # These messages are the audit trail of the acceptance of contracts, so
+        # they are only logged once the update succeeded
         if accepted_contracts is None:
-            user = self._update_user(user,
-                                     'REMOVE accepted_contracts',
-                                     names={},
-                                     values={})
             log.info('User %r from %r retracted the acceptance of all contracts',
                      user['sub'], user['iss'])
-        elif accepted_contracts:
-            # An attribute nested in a map can't be set or removed unless the
-            # map exists
-            self._update_user(user,
-                              'SET accepted_contracts = if_not_exists(accepted_contracts, :empty)',
-                              names={},
-                              values={':empty': {'M': {}}})
-            now = format_dcp2_datetime(datetime.now(timezone.utc))
-            names: dict[str, str] = {}
-            values: dict[str, AttributeValueTypeDef] = {}
-            assignments, removals = [], []
-            for i, (name, acceptance) in enumerate(accepted_contracts.items()):
-                names[f'#c{i}'] = name
-                path = f'accepted_contracts.#c{i}'
-                if acceptance is None:
-                    removals.append(path)
-                else:
-                    assignments.append(f'{path} = :c{i}')
-                    values[f':c{i}'] = {
-                        'M': {
-                            'version': {'N': str(acceptance['version'])},
-                            'sha256': {'S': acceptance['sha256']},
-                            'time': {'S': now}
-                        }
-                    }
-            expression = ' '.join(
-                f'{action} {", ".join(paths)}'
-                for action, paths in [('SET', assignments), ('REMOVE', removals)]
-                if paths
-            )
-            user = self._update_user(user, expression, names=names, values=values)
-            # These messages are the audit trail of the acceptance of contracts,
-            # so they are only logged once the update succeeded
+        else:
             authorized_until = format_authorized_until(user)
             for name, acceptance in accepted_contracts.items():
                 if acceptance is None:
@@ -695,141 +869,205 @@ class UserService:
                              accepted['time'], authorized_until)
         return user
 
-    def _update_user(self,
-                     user: User,
-                     expression: str,
-                     *,
-                     names: Mapping[str, str],
-                     values: Mapping[str, AttributeValueTypeDef]
-                     ) -> User:
-        """
-        Apply the given update expression to the stored item representing the
-        given user, and return the updated user.
-        """
-        request: UpdateItemInputTypeDef = dict(
-            TableName=self._user_table_name,
-            Key={self.user_key_attribute: {'S': self._identity(user)}},
-            UpdateExpression=expression,
-            # Without the condition, the update would create a partial item for
-            # a user whose item expired after it was loaded
-            ConditionExpression='attribute_exists(#key)',
-            ExpressionAttributeNames={'#key': self.user_key_attribute, **names},
-            ReturnValues='ALL_NEW'
-        )
-        # DynamoDB rejects an empty mapping of values
-        if values:
-            request['ExpressionAttributeValues'] = values
-        try:
-            response = self._dynamodb.update_item(**request)
-        except self._dynamodb.exceptions.ConditionalCheckFailedException:
-            raise UnknownUserException(user['iss'], user['sub'])
-        else:
-            return self._user_from_item(response['Attributes'])
-
-    def mint_personal_access_token(self,
-                                   uat_auth: UnverifiedAccessTokenAuthentication
-                                   ) -> PersonalAccessTokenAuthentication:
+    def mint_api_token(self,
+                       at_auth: AccessTokenAuthentication
+                       ) -> APITokenAuthentication:
         """
         Given a valid access token for a user, issue a long-lived,
-        application-specific, personal access token (APAT) for the same user.
+        application-specific, API token (APIT) for the same user.
         The token must be kept confidential, not because it contains secrets,
         but because it can be used to authenticate a request to the application,
         thereby providing access to any operation the user is permitted to
-        perform. The APAT can be thought of as a proxy secret for the user's
+        perform. The APIT can be thought of as a proxy secret for the user's
         refresh token.
+
+        :raise UnknownSessionError: if the access token doesn't belong to one
+                                    of its user's sessions, other than the APIT
+                                    session
+
+        :raise ReauthorizationLimitError: if the authorization that started the
+                                          token's session is longer than
+                                          :attr:`Config.reauthorization_limit`
+                                          seconds ago
         """
-        log.info('Minting APAT for %s', uat_auth)
-        at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
-        jti = self._next_jti(user)
+        log.info('Minting APIT for %s', at_auth)
+        self._reject_service_accounts(at_auth)
+
+        def callback(user: User) -> int:
+            self._session(user, at_auth)
+            jti = user['max_jti']
+            user['max_jti'] = jti + 1
+            return jti
+
+        user, jti = self._update_user(at_auth.identity(), callback)
         now = self._now()
         payload = {
-            'sub': self._identity(user),
-            'exp': now + self._apat_expiration,
+            'sub': at_auth.identity(),
+            'exp': now + self.apit_expiration,
             'iat': now,
             'jti': str(jti)
         }
-        apat = self._jwt.encode(payload,
-                                key=config.apat_kms_key.alias,
-                                algorithm=self._apat_algorithm)
-        uapat_auth = UnverifiedPersonalAccessTokenAuthentication(token=apat)
-        apat_auth = self.verify_personal_access_token(uapat_auth)
-        log.info('Minted %s for %s', apat_auth, at_auth)
-        return apat_auth
+        apit = self._jwt.encode(payload,
+                                key=config.apit_kms_key.alias,
+                                algorithm=self._apit_algorithm)
+        uapit_auth = UnverifiedAPITokenAuthentication(token=apit)
+        apit_auth = self.verify_api_token(uapit_auth)
+        log.info('Minted %s for %s', apit_auth, at_auth)
+        return apit_auth
 
-    def verify_personal_access_token(self,
-                                     uapat_auth: UnverifiedPersonalAccessTokenAuthentication
-                                     ) -> PersonalAccessTokenAuthentication:
+    def verify_api_token(self,
+                         uapit_auth: UnverifiedAPITokenAuthentication
+                         ) -> APITokenAuthentication:
         """
-        Verify the signature and expiration of the given APAT. Determining
-        whether the APAT was revoked is not part of verification.
+        Verify the signature and expiration of the given APIT. Determining
+        whether the APIT was revoked is not part of verification.
 
-        :raise InvalidPersonalAccessTokenError: if the APAT is malformed, its
-                                                signature is invalid or it has
-                                                expired
+        :raise InvalidAPITokenError: if the APIT is malformed, its signature is
+                                     invalid or it has expired
         """
         try:
-            claims = self._jwt.decode(uapat_auth.token,
-                                      key=self._apat_public_key,
-                                      algorithms=[self._apat_algorithm])
+            claims = self._jwt.decode(uapit_auth.token,
+                                      key=self._apit_public_key,
+                                      algorithms=[self._apit_algorithm])
         except jwt.exceptions.ExpiredSignatureError as e:
-            log.warning('Expired APAT %s', uapat_auth, exc_info=e)
-            raise ExpiredPersonalAccessTokenError from e
+            log.warning('Expired APIT %s', uapit_auth, exc_info=e)
+            raise ExpiredAPITokenError from e
         except jwt.exceptions.PyJWTError as e:
-            log.warning('Invalid APAT %s', uapat_auth, exc_info=e)
-            raise InauthenticPersonalAccessTokenError from e
+            log.warning('Invalid APIT %s', uapit_auth, exc_info=e)
+            raise InauthenticAPITokenError from e
         else:
-            assert_redactable(uapat_auth.token)
-            return PersonalAccessTokenAuthentication(token=uapat_auth.token,
-                                                     identity=claims['sub'],
-                                                     jti=claims.get('jti'))
+            assert_redactable(uapit_auth.token)
+            return APITokenAuthentication(token=uapit_auth.token,
+                                          identity=claims['sub'],
+                                          jti=claims.get('jti'),
+                                          iat=claims['iat'])
 
     def exchange_token(self,
-                       uapat_auth: UnverifiedPersonalAccessTokenAuthentication
-                       ) -> AccessTokenAuthentication:
+                       uapit_auth: UnverifiedAPITokenAuthentication
+                       ) -> ExchangedAccessTokenAuthentication:
         """
-        Return an access token in exchange for a valid APAT. For an APAT to be
+        Return an access token in exchange for a valid APIT. For an APIT to be
         considered valid, it must be signed, it must not be expired, it must
-        not have been revoked, and the user owning the APAT must have logged in
+        not have been revoked, and the user owning the APIT must have logged in
         within the last :attr:`Config.reauthorization_limit` seconds.
 
-        :raise InvalidPersonalAccessTokenError: The APAT cannot be used to
-                                                obtain an access token, either
-                                                permanently or temporarily. See
-                                                the specific subclasses of
-                                                the exception for details.
+        The returned access token is not necessarily obtained fresh from the
+        authorization server; it may be a cached one. As such, it may have been
+        revoked, for example along with the user's authorization of this
+        application, up to :attr:`reverification_interval` seconds ago, without
+        this method noticing.
+
+        :raise InvalidAPITokenError: The APIT cannot be used to obtain an access
+                                     token, either permanently or temporarily.
+                                     See the specific subclasses of the
+                                     exception for details.
         """
-        log.info('Getting access token for APAT %s', uapat_auth)
-        apat_auth = self.verify_personal_access_token(uapat_auth)
+        log.info('Getting access token for APIT %s', uapit_auth)
+        apit_auth = self.verify_api_token(uapit_auth)
+
+        def callback(user: User) -> AccessTokenAuthentication:
+            at_auth = self._stored_access_token(user, apit_auth)
+            if at_auth is None:
+                at_auth = self._refreshed_access_token(user, apit_auth)
+            return at_auth
+
         try:
-            user = self._load_user(apat_auth.identity())
+            user, at_auth = self._update_user(apit_auth.identity(), callback)
         except UnknownUserException as e:
-            # The user's item expires along with their refresh token
-            log.warning('Unknown user of %s', apat_auth, exc_info=e)
-            raise OrphanedPersonalAccessTokenError from e
-        jti = apat_auth.jti
+            log.warning('Unknown user of %s', apit_auth, exc_info=e)
+            raise OrphanedAPITokenError from e
+        exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apit=apit_auth)
+        log.info('Exchanged %s for %s', exchanged_auth, apit_auth)
+        return exchanged_auth
+
+    def _refreshed_access_token(self,
+                                user: User,
+                                apit_auth: APITokenAuthentication
+                                ) -> AccessTokenAuthentication:
+        """
+        Obtain a fresh access token for the given user, in exchange for the
+        given APIT, register it and add it to the user's APIT session.
+
+        :raise DeauthorizedAPITokenError: if the authorization server rejects
+                                          the user's refresh token
+        """
+        try:
+            response = self._oauth_client.token_for_refresh(
+                refresh_token=user['refresh_token'],
+                client_id=self._client_id,
+                client_secret=self._client_secret
+            )
+        except InvalidRefreshTokenError as e:
+            log.warning('Unable to exchange %s for an access token. '
+                        "The user's refresh token is invalid or has been revoked",
+                        apit_auth, exc_info=e)
+            raise DeauthorizedAPITokenError from e
+        else:
+            at_auth = AccessTokenAuthentication(
+                token=response['access_token'],
+                identity=self._identity(user),
+                expiration=self._now() + response['expires_in'],
+                service_account=False
+            )
+            # Otherwise, a concurrent exchange could find the token in the
+            # session but not in the registry, and refresh needlessly. If this
+            # update is discarded, the token remains registered but joins no
+            # session, so it can't be used to continue one.
+            self._register_access_token(at_auth)
+            access_token = StoredAccessToken(access_token=at_auth.token,
+                                             expiration=at_auth.expiration)
+            user['sessions'][self.apit_session_id]['access_tokens'].append(access_token)
+            return at_auth
+
+    def _stored_access_token(self,
+                             user: User,
+                             apit_auth: APITokenAuthentication
+                             ) -> AccessTokenAuthentication | None:
+        """
+        Return the newest access token in the APIT session of the given user if
+        it can be exchanged for the given APIT, or None if a fresh one is
+        needed. Start the APIT session if necessary.
+
+        :raise InvalidAPITokenError: See :meth:`exchange_token`
+        """
+        # An APIT issued before the user's item was created was minted for an
+        # earlier item, one that expired. Without this check, it would become
+        # valid again as the user mints new APITs, since the jti range of the
+        # new item starts over at 0.
+        if apit_auth.iat < user.get('creation_time', 0):
+            log.warning('%s was minted before the user item was created at %d',
+                        apit_auth, user['creation_time'])
+            raise OrphanedAPITokenError
+        jti = apit_auth.jti
         if jti is None or not (user['min_jti'] <= int(jti) < user['max_jti']):
             log.warning('The jti of %s is out of range [%d, %d)',
-                        apat_auth, user['min_jti'], user['max_jti'])
-            raise RevokedPersonalAccessTokenError
-        if user['authorization_time'] + config.reauthorization_limit <= self._now():
+                        apit_auth, user['min_jti'], user['max_jti'])
+            raise RevokedAPITokenError
+        self._prune_sessions(user)
+        session = user['sessions'].setdefault(self.apit_session_id, Session(
+            authorization_time=user['authorization_time'],
+            access_tokens=[]
+        ))
+        if self._is_past_limit(session):
             log.warning('Unable to exchange %s for an access token. '
-                        'The user needs to log in again', apat_auth)
-            raise SuspendedPersonalAccessTokenError
+                        'The user needs to log in again', apit_auth)
+            raise SuspendedAPITokenError
         at_auth: AccessTokenAuthentication | None
+        access_tokens = session['access_tokens']
         # The access token must remain valid for the rest of the request. Only
-        # the REST API Lambda handles requests authenticated with an APAT.
-        if user['access_token_expiration'] < self._now() + 2 * config.api_gateway_lambda_timeout:
+        # the REST API Lambda handles requests authenticated with an APIT.
+        min_expiration = self._now() + 2 * config.api_gateway_lambda_timeout
+        if not access_tokens or access_tokens[-1]['expiration'] < min_expiration:
             at_auth = None
         else:
-            uat_auth = UnverifiedAccessTokenAuthentication(token=user['access_token'])
+            uat_auth = UnverifiedAccessTokenAuthentication(token=access_tokens[-1]['access_token'])
             try:
                 at_auth = self._registered_access_token(uat_auth)
             except InvalidAccessTokenError as e:
-                log.warning('Unable to exchange %s for an access token. '
-                            "The user's access token is no longer valid",
-                            apat_auth, exc_info=e)
-                raise DeauthorizedPersonalAccessTokenError from e
+                log.warning("Unable to exchange %s for an access token. "
+                            "The access token from the user's APIT session is no longer valid",
+                            apit_auth, exc_info=e)
+                raise DeauthorizedAPITokenError from e
             else:
                 if at_auth is None:
                     # A refresh confirms that the user's authorization of this
@@ -837,136 +1075,197 @@ class UserService:
                     log.warning('Stored %s is not registered, refreshing it', uat_auth)
                 else:
                     assert at_auth.identity() == self._identity(user)
-        if at_auth is None:
-            try:
-                response = self._oauth_client.token_for_refresh(
-                    refresh_token=user['refresh_token'],
-                    client_id=self._client_id,
-                    client_secret=self._client_secret
-                )
-            except InvalidRefreshTokenError as e:
-                log.warning('Unable to exchange %s for an access token. '
-                            "The user's refresh token is invalid or has been revoked",
-                            apat_auth, exc_info=e)
-                raise DeauthorizedPersonalAccessTokenError from e
-            else:
-                at_auth = AccessTokenAuthentication(
-                    token=response['access_token'],
-                    identity=self._identity(user),
-                    expiration=self._now() + response['expires_in']
-                )
-                self._update_access_token(user, at_auth.token, response['expires_in'])
-                self._register_access_token(at_auth)
-        log.info('Exchanged %s for %s', at_auth, apat_auth)
         return at_auth
 
-    def reauthorize(self,
-                    uat_auth: UnverifiedAccessTokenAuthentication
-                    ) -> TokenResponse:
+    def refresh(self,
+                at_auth: AccessTokenAuthentication
+                ) -> TokenResponse:
         """
         Return the given access token if it remains valid for longer than
-        :attr:`reauthorization_window`. Otherwise, return the user's stored
-        access token if that remains valid for longer than the window, or a
-        fresh access token for the user, obtained with the user's refresh token,
-        if it doesn't. The scopes of a returned access token other than a fresh
-        one are unknown, so they are reported as None.
+        :attr:`refresh_window`. Otherwise, return the newest access
+        token in the given token's session if that remains valid for longer than
+        the window, or a fresh access token for the user, obtained with the
+        user's refresh token, if it doesn't. The fresh token joins the session.
+        The scopes of a returned access token other than a fresh one are
+        unknown, so they are reported as None.
+
+        :raise UnknownSessionError: A fresh access token is needed but the
+                                    given token doesn't belong to one of its
+                                    user's sessions, other than the APIT
+                                    session
 
         :raise ReauthorizationLimitError: A fresh access token is needed but
-                                          the user last authorized this
-                                          application longer than
+                                          the authorization that started the
+                                          given token's session is longer than
                                           :attr:`Config.reauthorization_limit`
                                           seconds ago
 
         :raise InvalidRefreshTokenError: if the authorization server rejects
                                          the user's refresh token
         """
-        at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
+        self._reject_service_accounts(at_auth)
+
         expires_in = at_auth.expiration - self._now()
-        if expires_in > self.reauthorization_window:
-            log.info('No need to reauthorize %s, it is still fresh', at_auth)
-            # The registry lacks the token's scopes. Google always reports
-            # them, hence the type, but here they are unknown.
+        if expires_in > self.refresh_window:
+            log.info('No need to refresh %s, it is still fresh', at_auth)
+            # The registry lacks the token's scopes. Google always reports them,
+            # hence the type, but here they are unknown.
             response = TokenResponse(
                 access_token=at_auth.token,
                 expires_in=expires_in,
                 scope=None,  # type: ignore[typeddict-item]
                 token_type='Bearer'
             )
-        elif user['authorization_time'] + config.reauthorization_limit <= self._now():
-            log.warning('Cannot reauthorize %s, the user needs to log in again', at_auth)
+        else:
+            def callback(user: User) -> TokenResponse:
+                session = self._session(user, at_auth)
+                response = self._reused_access_token(session, at_auth)
+                if response is None:
+                    response = self._refreshed_session_token(user, session, at_auth)
+                return response
+
+            user, response = self._update_user(at_auth.identity(), callback)
+        return response
+
+    def _session(self, user: User, at_auth: AccessTokenAuthentication) -> Session:
+        """
+        Return the session of the given user that the given access token belongs
+        to, excluding the APIT session, after dropping expired access tokens and
+        sessions from the user.
+
+        :raise UnknownSessionError: if there is no such session
+
+        :raise ReauthorizationLimitError: if the authorization that started the
+                                          session is longer than
+                                          :attr:`Config.reauthorization_limit`
+                                          seconds ago
+        """
+        self._prune_sessions(user)
+        session = user['sessions'][self._session_id(user, at_auth)]
+        if self._is_past_limit(session):
+            log.warning('The session of %s is past the reauthorization limit, '
+                        'the user needs to log in again', at_auth)
             raise ReauthorizationLimitError
-        elif user['access_token_expiration'] - self._now() > self.reauthorization_window:
-            # Another request has already obtained a fresh access token
-            at_reauth = AccessTokenAuthentication(
-                token=user['access_token'],
-                identity=self._identity(user),
-                expiration=user['access_token_expiration']
-            )
-            assert at_reauth.identity() == at_auth.identity()
-            stored_expires_in = at_reauth.expiration - self._now()
-            log.info('No need to reauthorize %s, reusing stored %s', at_auth, at_reauth)
-            response = TokenResponse(
-                access_token=at_reauth.token,
-                expires_in=stored_expires_in,
+        else:
+            return session
+
+    def _reused_access_token(self,
+                             session: Session,
+                             at_auth: AccessTokenAuthentication
+                             ) -> TokenResponse | None:
+        """
+        Return the newest access token in the given session, in place of the
+        given one, if it remains valid for longer than :attr:`refresh_window`,
+        or None otherwise.
+        """
+        newest = session['access_tokens'][-1]
+        expires_in = newest['expiration'] - self._now()
+        if expires_in > self.refresh_window:
+            # Another request has already obtained a fresh access token in the
+            # same session
+            log.info('No need to refresh %s, reusing access token %r',
+                     at_auth, redact_json(newest['access_token']))
+            return TokenResponse(
+                access_token=newest['access_token'],
+                expires_in=expires_in,
                 scope=None,  # type: ignore[typeddict-item]
                 token_type='Bearer'
             )
         else:
-            response = self._oauth_client.token_for_refresh(
-                refresh_token=user['refresh_token'],
-                client_id=self._client_id,
-                client_secret=self._client_secret
-            )
-            at_reauth = AccessTokenAuthentication(
-                token=response['access_token'],
-                identity=self._identity(user),
-                expiration=self._now() + response['expires_in']
-            )
-            assert at_reauth.identity() == at_auth.identity()
-            log.info('Reauthorized %s as %s', at_auth, at_reauth)
-            self._update_access_token(user, at_reauth.token, response['expires_in'])
-            self._register_access_token(at_reauth)
+            return None
+
+    def _refreshed_session_token(self,
+                                 user: User,
+                                 session: Session,
+                                 at_auth: AccessTokenAuthentication
+                                 ) -> TokenResponse:
+        """
+        Obtain a fresh access token for the given user, in place of the given
+        one, register it and add it to the given session of the user.
+
+        :raise InvalidRefreshTokenError: if the authorization server rejects
+                                         the user's refresh token
+        """
+        response = self._oauth_client.token_for_refresh(
+            refresh_token=user['refresh_token'],
+            client_id=self._client_id,
+            client_secret=self._client_secret
+        )
+        fresh_at_auth = AccessTokenAuthentication(
+            token=response['access_token'],
+            identity=self._identity(user),
+            expiration=self._now() + response['expires_in'],
+            service_account=False
+        )
+        assert fresh_at_auth.identity() == at_auth.identity()
+        log.info('Refreshed %s as %s', at_auth, fresh_at_auth)
+        self._register_access_token(fresh_at_auth)
+        access_token = StoredAccessToken(access_token=fresh_at_auth.token,
+                                         expiration=fresh_at_auth.expiration)
+        session['access_tokens'].append(access_token)
         return response
 
-    def revoke_personal_access_tokens(self,
-                                      uat_auth: UnverifiedAccessTokenAuthentication
-                                      ) -> None:
+    def revoke_api_tokens(self,
+                          at_auth: AccessTokenAuthentication
+                          ) -> None:
         """
-        Revoke all APATs for the user identified by the given access token.
+        Revoke all APITs for the user identified by the given access token, and
+        end all of the user's sessions.
         """
-        log.info('Revoking all APATs for %s', uat_auth)
-        at_auth = self.verify_access_token(uat_auth)
-        user = self._load_user(at_auth.identity())
-        self._revoke_jti(user)
+        log.info('Revoking all APITs for %s', at_auth)
+        self._reject_service_accounts(at_auth)
 
-    def _store_user(self, user: User) -> None:
-        key = self._identity(user)
-        user = json_untyped_flat_dict(user)
-        log.debug('Storing user %r', redact_json(user))
-        self._dynamodb.update_item(
-            **DynamoDBItemUpdate(
-                table_name=self._user_table_name,
-                key={self.user_key_attribute: {'S': key}}
-            )
-            .set_from(user, 'access_token')
-            .set_from(user, 'access_token_expiration')
-            .set_from(user, 'refresh_token')
-            .set_from(user, 'email')
-            .set_from(user, 'email_verified')
-            .set_from(user, 'expiration', alias=True)
-            .set_from(user, 'authorization_time')
-            .set_from(user, 'min_jti', default=0)
-            .set_from(user, 'max_jti', default=0)
-            .to_update_item_input()
-        )
+        def callback(user: User) -> None:
+            user['min_jti'] = user['max_jti']
+            user['sessions'].clear()
 
-    def _load_user(self, identity: str) -> User:
+        user, result = self._update_user(at_auth.identity(), callback)
+        log.info('Set min_jti for user %r from %r to %r and ended all sessions',
+                 user['sub'], user['iss'], user['min_jti'])
+
+    def _is_past_limit(self, session: Session) -> bool:
+        return session['authorization_time'] + config.reauthorization_limit <= self._now()
+
+    def _prune_sessions(self, user: User) -> None:
+        """
+        Drop expired access tokens from the sessions of the given user, and
+        then the sessions that no longer have an access token.
+        """
+        now = self._now()
+        sessions = user['sessions']
+        for id, session in list(sessions.items()):
+            access_tokens = session['access_tokens']
+            access_tokens[:] = [t for t in access_tokens if t['expiration'] > now]
+            if not access_tokens:
+                del sessions[id]
+
+    def _session_id(self, user: User, at_auth: AccessTokenAuthentication) -> str:
+        """
+        The ID of the session of the given user that the given access token
+        belongs to, excluding the APIT session.
+
+        :raise UnknownSessionError: if there is no such session
+        """
+        sessions = user['sessions']
+        ids = [
+            id
+            for id, session in sessions.items()
+            if id != self.apit_session_id
+            if any(t['access_token'] == at_auth.token for t in session['access_tokens'])
+        ]
+        if ids:
+            assert len(ids) == 1, R('Access token belongs to more than one session', ids)
+            return ids[0]
+        else:
+            log.warning('%s belongs to none of the sessions %r', at_auth, list(sessions))
+            raise UnknownSessionError
+
+    def _load_user(self, identity: str) -> User | None:
         """
         Retrieve previously stored information about the user of the given
-        identity, as encoded by :meth:`_encode_identity`. A verified access
-        token carries the identity of its user, and so does the ``sub`` claim of
-        an APAT.
+        identity, as encoded by :meth:`_encode_identity`, or None if there is
+        none. A verified access token carries the identity of its user, and so
+        does the ``sub`` claim of an APIT.
         """
         iss, sub = self._decode_identity(identity)
         log.info('Retrieving user %r from %r', sub, iss)
@@ -977,27 +1276,188 @@ class UserService:
         item = response.get('Item')
         if item is None:
             log.warning('No user %r from %r', sub, iss)
-            raise UnknownUserException(iss, sub)
+            return None
         else:
             user = self._user_from_item(item)
             log.info('Retrieved user %r', redact_json(json_untyped_dict(user)))
             return user
 
+    def _upsert_user(self,
+                     identity: str,
+                     callback: Callable[[User | None], User]
+                     ) -> User:
+        """
+        Load the user of the given identity and pass a copy of it, or None if
+        there is no such user, to the given callable. The callable returns the
+        updated user, which may be the copy, modified in place. Unless the
+        updated user equals the loaded one, write it, and unregister the access
+        tokens of the sessions the write dropped. Return the user as stored
+        afterwards. If another request wrote the user after it was loaded, the
+        updated user is discarded and this method starts over by loading the
+        user again, up to :attr:`_user_update_attempts` times in total. Any
+        effect the callable has other than on the user it returns must therefore
+        be harmless when that user is discarded.
+        """
+        attempts = self._user_update_attempts
+        while True:
+            user = self._load_user(identity)
+            updated_user = callback(deepcopy(user))
+            if updated_user == user:
+                return updated_user
+            else:
+                # The update could have dropped or altered the version
+                version = None if user is None else user.get('version')
+                written_user = self._store_user(updated_user, version)
+                if written_user is None:
+                    attempts -= 1
+                    if attempts > 0:
+                        log.info('User %r from %r was written concurrently, '
+                                 'retrying, %d attempts left',
+                                 updated_user['sub'], updated_user['iss'], attempts)
+                    else:
+                        raise RuntimeError('Too many concurrent writes of user',
+                                           updated_user['iss'], updated_user['sub'])
+                else:
+                    if user is not None:
+                        self._unregister_dropped_access_tokens(user, written_user)
+                    return written_user
+
+    def _unregister_dropped_access_tokens(self, old_user: User, new_user: User) -> None:
+        """
+        Unregister the access tokens in the sessions of the given old user that
+        are absent from the sessions of the given new user, unless they expired.
+        """
+
+        def access_tokens(user: User) -> list[StoredAccessToken]:
+            return [
+                access_token
+                for session in user['sessions'].values()
+                for access_token in session['access_tokens']
+            ]
+
+        now = self._now()
+        kept = {access_token['access_token'] for access_token in access_tokens(new_user)}
+        dropped = [
+            access_token['access_token']
+            for access_token in access_tokens(old_user)
+            if access_token['expiration'] > now and access_token['access_token'] not in kept
+        ]
+        for access_token in dropped:
+            self._unregister_access_token(access_token)
+        if dropped:
+            log.info('Unregistered %d access token(s) of user %r from %r',
+                     len(dropped), new_user['sub'], new_user['iss'])
+
+    def _update_user[T](self,
+                        identity: str,
+                        update: Callable[[User], T]
+                        ) -> tuple[User, T]:
+        """
+        Like :meth:`_upsert_user`, but raise :class:`UnknownUserException`
+        instead of invoking the given callable if there is no such user. The
+        callable modifies the user passed to it in place and returns a result
+        that this method returns along with the user as stored afterwards.
+        """
+        result: T
+
+        def callback(user: User | None) -> User:
+            nonlocal result
+            if user is None:
+                raise UnknownUserException(*self._decode_identity(identity))
+            else:
+                result = update(user)
+                return user
+
+        return self._upsert_user(identity, callback), result
+
+    def _store_user(self, user: User, version: int | None) -> User | None:
+        """
+        Write the given user, unless the version of the item representing the
+        user is no longer the given one, or, if the given version is None, the
+        item exists. Return a copy of the given user with the version of the
+        written item, or None if the user wasn't written.
+        """
+        key_attribute, version_attribute = self.user_key_attribute, self._user_version_attribute
+        values: dict[str, AttributeValueTypeDef] = {}
+        if version is None:
+            condition = 'attribute_not_exists(#key)'
+            names = {'#key': key_attribute}
+        elif version == 0:
+            # Without the first part, the write would recreate the item of a
+            # user that expired after it was loaded
+            condition = 'attribute_exists(#key) AND attribute_not_exists(#version)'
+            names = {'#key': key_attribute, '#version': version_attribute}
+        else:
+            condition = '#version = :version'
+            names = {'#version': version_attribute}
+            values[':version'] = {'N': str(version)}
+        written_user = user.copy()
+        written_user['version'] = (version or 0) + 1
+        item = self._item_from_user(written_user)
+        item[self._user_version_attribute] = {'N': str(written_user['version'])}
+        request: PutItemInputTypeDef = dict(
+            TableName=self._user_table_name,
+            Item=item,
+            ConditionExpression=condition,
+            ExpressionAttributeNames=names
+        )
+        # DynamoDB rejects an empty mapping of values
+        if values:
+            request['ExpressionAttributeValues'] = values
+        try:
+            self._dynamodb.put_item(**request)
+        except self._dynamodb.exceptions.ConditionalCheckFailedException:
+            return None
+        else:
+            log.info('Wrote user %r', redact_json(json_untyped_dict(written_user)))
+            return written_user
+
+    def _item_from_user(self, user: User) -> dict[str, AttributeValueTypeDef]:
+        accepted_contracts: dict[str, AttributeValueTypeDef] = {
+            name: {
+                'M': {
+                    'version': {'N': str(contract['version'])},
+                    'sha256': {'S': contract['sha256']},
+                    'time': {'S': contract['time']}
+                }
+            }
+            for name, contract in user['accepted_contracts'].items()
+        }
+        item: dict[str, AttributeValueTypeDef] = {
+            self.user_key_attribute: {'S': self._identity(user)},
+            'refresh_token': {'S': user['refresh_token']},
+            'email': {'S': user['email']},
+            'email_verified': {'BOOL': user['email_verified']},
+            self.user_ttl_attribute: {'N': str(user['expiration'])},
+            'authorization_time': {'N': str(user['authorization_time'])},
+            'sessions': {'S': json.dumps(user['sessions'])},
+            'min_jti': {'N': str(user['min_jti'])},
+            'max_jti': {'N': str(user['max_jti'])},
+            'accepted_contracts': {'M': accepted_contracts}
+        }
+        if 'creation_time' in user:
+            item['creation_time'] = {'N': str(user['creation_time'])}
+        return item
+
     def _user_from_item(self, item: Mapping[str, AttributeValueTypeDef]) -> User:
         iss, sub = self._decode_identity(item[self.user_key_attribute]['S'])
         accepted_contracts = item.get('accepted_contracts', {'M': {}})['M']
-        return User(
+        # Items written before the introduction of sessions lack them, and
+        # instead hold the user's most recent access token, which is dropped
+        # when the item is next written
+        sessions = item.get('sessions', {'S': '{}'})['S']
+        user = User(
             iss=iss,
             sub=sub,
-            access_token=item['access_token']['S'],
             refresh_token=item['refresh_token']['S'],
             email=item['email']['S'],
             email_verified=item['email_verified']['BOOL'],
-            access_token_expiration=int(item['access_token_expiration']['N']),
             expiration=int(item[self.user_ttl_attribute]['N']),
             authorization_time=int(item.get('authorization_time', {'N': '0'})['N']),
+            sessions=json.loads(sessions),
             min_jti=int(item['min_jti']['N']),
             max_jti=int(item['max_jti']['N']),
+            version=int(item.get(self._user_version_attribute, {'N': '0'})['N']),
             accepted_contracts={
                 name: AcceptedContract(
                     version=int(contract['M']['version']['N']),
@@ -1007,139 +1467,9 @@ class UserService:
                 for name, contract in accepted_contracts.items()
             }
         )
-
-    def _next_jti(self, user: User) -> int:
-        response = self._dynamodb.update_item(
-            TableName=self._user_table_name,
-            Key={self.user_key_attribute: {'S': self._identity(user)}},
-            UpdateExpression=fd('''
-                SET max_jti = max_jti + :one
-            '''),
-            ExpressionAttributeValues={
-                ':one': {'N': '1'},
-            },
-            ReturnValues='UPDATED_OLD'
-        )
-        return int(response['Attributes']['max_jti']['N'])
-
-    def _update_access_token(self,
-                             user: User,
-                             access_token: str,
-                             expires_in: int
-                             ) -> None:
-        log.debug('Updating access token of user %r at %r to %r',
-                  user['sub'], user['iss'], redact_json(access_token))
-        self._dynamodb.update_item(
-            **DynamoDBItemUpdate(
-                table_name=self._user_table_name,
-                key={self.user_key_attribute: {'S': self._identity(user)}}
-            )
-            .set('access_token', {'S': access_token})
-            .set('access_token_expiration', {'N': str(self._now() + expires_in)})
-            .to_update_item_input()
-        )
-
-    def _revoke_jti(self, user: User) -> None:
-        response = self._dynamodb.update_item(
-            TableName=self._user_table_name,
-            Key={self.user_key_attribute: {'S': self._identity(user)}},
-            UpdateExpression=fd('''
-                SET min_jti = max_jti
-            '''),
-            ReturnValues='ALL_NEW'
-        )
-        min_jti = response['Attributes']['min_jti']['N']
-        log.info('Set min_jti for user %r from %r to %s',
-                 user['sub'], user['iss'], min_jti)
-
-
-@attrs.frozen(kw_only=True)
-class DynamoDBItemUpdate:
-    table_name: str
-    key: dict[str, dict[str, str]]
-    assignments: list[str] = attrs.field(init=False, factory=list)
-    attributes: dict[str, AttributeValueTypeDef] = attrs.field(init=False, factory=dict)
-    aliases: dict[str, str] = attrs.field(init=False, factory=dict)
-
-    def set(self,
-            attribute: str,
-            value: AttributeValueTypeDef | tuple[str, AttributeValueTypeDef],
-            *,
-            alias: bool = False
-            ) -> Self:
-        """
-        Instruct this item update to set the item's attribute of the given name
-        to the given value. If the value is a tuple, set the attribute to the
-        custom expression (the 1st tuple element). The custom expression, can
-        reference the given value (the 2n tuple element) using the attribute
-        name prefixed with a colon.
-
-        To set attributes whose name is reserved, pass alias=True.
-        """
-        if alias:
-            lhs = f'#{attribute}'
-            self.aliases[lhs] = attribute
-        else:
-            lhs = attribute
-        if isinstance(value, tuple):
-            rhs, value = value
-            self.assignments.append(f'{lhs} = {rhs}')
-        else:
-            self.assignments.append(f'{lhs} = :{attribute}')
-        self.attributes[f':{attribute}'] = value
-        return self
-
-    def set_from(self,
-                 mapping: FlatJSON,
-                 attribute: str,
-                 alias: bool = False,
-                 default: PrimitiveJSON | Sentinel = absent
-                 ) -> Self:
-        """
-        Instruct this item update to set the item's attribute of the given name
-        to the corresponding value from the given mapping, if present, or the
-        given default. Raise a KeyError if no default was given.
-
-        Note that the default is only used if the attribute is also absent from
-        the item. In other words, an existing attribute of an existing item will
-        only be overwritten with a value the mapping, never the default.
-        """
-        if absent.is_(default):
-            value = self._attribute_value(mapping[attribute])
-            self.set(attribute, value, alias=alias)
-        else:
-            try:
-                value = mapping[attribute]
-            except KeyError:
-                value = f'if_not_exists({attribute}, :{attribute})', self._attribute_value(default)
-            else:
-                value = self._attribute_value(value)
-            self.set(attribute, value, alias=alias)
-        return self
-
-    @staticmethod
-    def _attribute_value(value: PrimitiveJSON) -> AttributeValueTypeDef:
-        if isinstance(value, str):
-            return {'S': value}
-        elif isinstance(value, bool):
-            return {'BOOL': value}
-        elif isinstance(value, (int, float)):
-            return {'N': str(value)}
-        elif value is None:
-            return {'NULL': True}
-        else:
-            assert False, R('Unexpected type', type(value))
-
-    def to_update_item_input(self) -> UpdateItemInputTypeDef:
-        result: UpdateItemInputTypeDef = dict(
-            TableName=self.table_name,
-            Key=self.key,
-            UpdateExpression='SET ' + ', '.join(self.assignments),
-            ExpressionAttributeValues=self.attributes,
-        )
-        if self.aliases:
-            result['ExpressionAttributeNames'] = self.aliases
-        return result
+        if 'creation_time' in item:
+            user['creation_time'] = int(item['creation_time']['N'])
+        return user
 
 
 class KMSSigningAlgorithm(jwt.algorithms.Algorithm):

@@ -153,14 +153,14 @@ class TestBlueGreenMode(AzulUnitTestCase):
                 ):
                     # The cached properties of the global config would retain
                     # the key's alias between subtests
-                    apat_kms_key = Config().apat_kms_key
+                    apit_kms_key = Config().apit_kms_key
                     self.assertEqual(effective_stage, config.effective_stage)
                     self.assertEqual(config.qualified_resource_name('users', stage=effective_stage),
                                      config.dynamo_user_table_name)
                     self.assertEqual(config.qualified_resource_name('access_tokens', stage=effective_stage),
                                      config.dynamo_access_token_table_name)
                     self.assertEqual('alias/' + config.qualified_resource_name('apat', stage=effective_stage),
-                                     apat_kms_key.alias)
+                                     apit_kms_key.alias)
                     self.assertEqual(f'dcp/azul/{effective_stage}/service/google_oauth2_client_secret',
                                      config.oauth2_client_secret_path())
                     # The manifest key remains specific to the instance

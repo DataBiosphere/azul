@@ -541,14 +541,14 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
         """
         # Without a filter, the test takes so long that there's a real risk of
         # failure due to new snapshots being added mid-test.
-        snapshot_filters_by_deployment = {
-            'tempdev': 'anvil_',  # ~5 snapshots
-            'anvildev': 'anvil_',  # ~5 snapshots
-            'dev': 'hca_dev_5',  # ~10 snapshots
-            'anvilprod': 'anvil_page_',  # ~13 snapshots
-            'prod': '_dcp37'  # ~13 snapshots
+        snapshot_filters = {
+            ('jade.datarepo-dev.broadinstitute.org', 'anvil'): 'anvil_',  # ~5 snapshots
+            ('jade.datarepo-dev.broadinstitute.org', 'hca'): 'hca_dev_5',  # ~10 snapshots
+            ('data.terra.bio', 'anvil'): 'anvil_page_',  # ~13 snapshots
+            ('data.terra.bio', 'hca'): '_dcp37'  # ~13 snapshots
         }
-        filter = snapshot_filters_by_deployment[config.main_deployment_stage]
+        atlas = 'anvil' if config.is_anvil_enabled() else 'hca'
+        filter = snapshot_filters[not_none(config.tdr_service_url.netloc), atlas]
         for page_size in 1, 2:
             with self.subTest(page_size=page_size):
                 with mock.patch.object(TDRClient, 'page_size', page_size):
@@ -1694,14 +1694,11 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
         self.assertEqual(file_url.path.segments[0], 'repository')
         file_url.path.segments.insert(0, 'fetch')
         response = self._get_url_unchecked(GET, file_url)
-        if response.status == 401:
-            msg = json.loads(response.data)['Message']
-            prefix = 'Unexpected response from '
-            self.assertEqual(prefix, msg[:len(prefix)])
-            self.assertNotIn(str(config.tdr_service_url), msg)
-            return None
-        elif response.status == 403:
-            self._assert_requester_pays_denial(response)
+        if response.status == 403:
+            # Files hosted outside of Terra can't be downloaded
+            code = json.loads(response.data)['Code']
+            if code != 'ExternalDRSAuthenticationRequiredError':
+                self._assert_requester_pays_denial(response)
             return None
         else:
             self.assertEqual(200, response.status)
@@ -2013,7 +2010,10 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
         self.assertEqual(public_source_ids, list_source_ids())
         invalid_client = BearerTokenHttpClient(self._plain_http, 'ya29.invalid')
         with self._unregistered_service_account_credentials:
-            self.assertEqual(401, self._get_url_unchecked(GET, url).status)
+            response = self._get_url_unchecked(GET, url)
+            self.assertEqual(403, response.status)
+            code = json.loads(response.data)['Code']
+            self.assertEqual('RepositoryRefusedAccessError', code)
         with self._authorization_context(invalid_client):
             self.assertEqual(401, self._get_url_unchecked(GET, url).status)
 
@@ -2576,9 +2576,8 @@ class IndexingIntegrationTest(SourceSelectingIntegrationTest):
             elif identities is not None and self._user_identity not in identities:
                 self.assertEqual(403, response.status)
                 self.assertEqual({
-                    'Code': 'ForbiddenError',
-                    'Message': 'This instance does not offer registered '
-                               'access to the requesting user'
+                    'Code': 'ExcludedIdentityError',
+                    'Message': 'The user is not eligible for registered access.'
                 }, json.loads(response.data))
             else:
                 self.assertEqual(contract, plugin.registered_access_contract)

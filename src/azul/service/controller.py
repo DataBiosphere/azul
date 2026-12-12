@@ -2,12 +2,12 @@ from typing import (
     Any,
     Callable,
     Mapping,
+    Sequence,
 )
 
 from chalice.app import (
     BadRequestError as BRE,
     NotFoundError,
-    UnauthorizedError,
 )
 from furl import (
     furl,
@@ -19,8 +19,28 @@ from azul import (
 )
 from azul.auth import (
     Authentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAccessTokenAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
+)
+from azul.chalice import (
+    APITokensNotSupportedError,
+    AuthenticationError,
+    Controller,
+    DeauthorizedBearerAPITokenError,
+    DocumentedError,
+    ExpiredBearerAPITokenError,
+    InvalidBearerAPITokenError,
+    InvalidBearerAccessTokenError,
+    InvalidBearerRequestError,
+    InvalidBearerTokenSyntaxError,
+    MalformedAuthorizationHeaderError,
+    OrphanedBearerAPITokenError,
+    RejectedBearerAccessTokenError,
+    RepositoryRejectedBearerAccessTokenError,
+    RepositoryRejectedExchangedAccessTokenError,
+    RevokedBearerAPITokenError,
+    SuspendedBearerAPITokenError,
+    UnsupportedAuthorizationSchemeError,
 )
 from azul.filters import (
     Filters,
@@ -38,6 +58,9 @@ from azul.lib.strings import (
     format_and_dedent as fd,
     pluralize,
 )
+from azul.lib.types import (
+    JSON,
+)
 from azul.oauth2 import (
     InvalidAccessTokenError,
 )
@@ -49,28 +72,141 @@ from azul.service.source_controller import (
     SourceController,
 )
 from azul.service.user_service import (
-    InvalidPersonalAccessTokenError,
+    DeauthorizedAPITokenError,
+    ExpiredAPITokenError,
+    InauthenticAPITokenError,
+    OrphanedAPITokenError,
     RejectedAccessTokenError,
-    SuspendedPersonalAccessTokenError,
+    RevokedAPITokenError,
+    SuspendedAPITokenError,
     UserService,
 )
 
 
-class ServiceController(SourceController):
+def _cases_description(cases: Sequence[str]) -> str:
+    """
+    The description of a response that occurs in the given cases.
+    """
+    match cases:
+        case [case]:
+            return case
+        case cases:
+            return '\n\n'.join([
+                'One of the following applies:',
+                *('- ' + case for case in cases)
+            ])
+
+
+class ErrorResponseController(Controller):
+    """
+    A controller mixin for documenting the various causes of an error response
+    from an endpoint
+    """
+
+    def _case_description(self, case: type[DocumentedError]) -> str:
+        return ' '.join(case.spec_description(self).split())
+
+
+class BadRequestResponseController(ErrorResponseController):
+    """
+    A controller mixin for documenting the various causes of a 400 response from
+    an endpoint.
+    """
+
+    def _bad_request_response(self,
+                              *cases: type[InvalidBearerRequestError] | str
+                              ) -> JSON:
+        """
+        The OpenAPI specification of a 400 response that occurs if the request
+        has malformed parameters, or in the given cases, which are either an
+        exception class or the description of a case.
+        """
+        descriptions = [
+            'The request has malformed parameters.',
+            *(
+                case if isinstance(case, str) else self._case_description(case)
+                for case in cases
+            )
+        ]
+        note = 'The request must not be retried without modification.'
+        return {
+            'description': _cases_description(descriptions) + '\n\n' + note,
+            'headers': InvalidBearerRequestError.headers_spec()
+        }
+
+
+class UnauthorizedResponseController(ErrorResponseController):
+    """
+    A controller mixin for documenting the various causes of a 401 response from
+    an endpoint.
+    """
+
+    @property
+    def _reauthorization_limit_hours(self) -> str:
+        return f'{config.reauthorization_limit / 3600:g}'
+
+    def _unauthorized_response(self,
+                               *cases: type[AuthenticationError],
+                               **conditional_cases: Sequence[type[AuthenticationError]]
+                               ) -> JSON:
+        """
+        The OpenAPI specification of a 401 response that occurs in the given
+        cases, and in the given conditional cases, which only apply if the
+        condition they are keyed by holds.
+        """
+
+        def conditional(condition: str, case: type[AuthenticationError]) -> str:
+            description = self._case_description(case)
+            condition = ' '.join(condition.split())
+            return condition + ', and ' + description[0].lower() + description[1:]
+
+        descriptions = [
+            *map(self._case_description, cases),
+            *(
+                conditional(condition, case)
+                for condition, condition_cases in conditional_cases.items()
+                for case in condition_cases
+            )
+        ]
+        return {
+            'description': _cases_description(descriptions),
+            'headers': AuthenticationError.headers_spec()
+        }
+
+
+class ForbiddenResponseController(ErrorResponseController):
+    """
+    A controller mixin for documenting the various causes of a 403 response from
+    an endpoint.
+    """
+
+    def _forbidden_response(self, *cases: type[DocumentedError]) -> JSON:
+        """
+        The OpenAPI specification of a 403 response that occurs in the given
+        cases
+        """
+        descriptions = list(map(self._case_description, cases))
+        return {'description': _cases_description(descriptions)}
+
+
+class ServiceController(SourceController,
+                        BadRequestResponseController,
+                        UnauthorizedResponseController,
+                        ForbiddenResponseController):
     _file_fqid_parameters_spec = [
         params.path(
             'file_uuid',
             str,
-            description='The UUID of the file to be returned.'),
+            description='The UUID of the file to be returned.'
+        ),
         params.query(
             'version',
             schema.optional(str),
             description=fd('''
-                The version of the file to be returned. File versions are opaque
-                strings with only one documented property: they can be
-                lexicographically compared with each other in order to determine
-                which version is more recent. If this parameter is omitted then the
-                most recent version of the file is returned.
+                The version of the file to be returned. File versions are opaque strings with
+                only one documented property: they can be lexicographically compared with each
+                other in order to determine which version is more recent. If this parameter is
+                omitted then the most recent version of the file is returned.
             ''')
         )
     ]
@@ -136,21 +272,89 @@ class ServiceController(SourceController):
                 raise NotFoundError(f'Catalog name {catalog!r} does not exist. '
                                     f'Must be one of {set(config.catalogs)}.')
 
+    @property
+    def _token_unauthorized_cases(self) -> list[type[AuthenticationError]]:
+        """
+        The cases in which an endpoint responds with a 401 because the
+        `Authorization` header is malformed, or because :meth:`_authentication`
+        rejects the token in that header.
+        """
+        if self.accepts_api_token:
+            apit_cases: list[type[AuthenticationError]] = [
+                InvalidBearerAPITokenError,
+                ExpiredBearerAPITokenError,
+                OrphanedBearerAPITokenError,
+                RevokedBearerAPITokenError,
+                SuspendedBearerAPITokenError,
+                DeauthorizedBearerAPITokenError
+            ]
+        else:
+            apit_cases = []
+        return [
+            UnsupportedAuthorizationSchemeError,
+            InvalidBearerTokenSyntaxError,
+            InvalidBearerAccessTokenError,
+            RejectedBearerAccessTokenError,
+            *apit_cases
+        ]
+
+    @property
+    def _repository_unauthorized_cases(self) -> list[type[AuthenticationError]]:
+        """
+        The cases in which an endpoint responds with a 401 because the
+        repository rejected an access token.
+        """
+        if self.accepts_api_token:
+            return [
+                RepositoryRejectedBearerAccessTokenError,
+                RepositoryRejectedExchangedAccessTokenError
+            ]
+        else:
+            return [RepositoryRejectedBearerAccessTokenError]
+
+    @property
+    def _token_bad_request_cases(self) -> list[type[InvalidBearerRequestError]]:
+        """
+        The cases in which an endpoint responds with a 400 because the
+        `Authorization` header is malformed, or because :meth:`_authentication`
+        doesn't accept the kind of token in that header.
+        """
+        if self.accepts_api_token:
+            return [MalformedAuthorizationHeaderError]
+        else:
+            return [
+                MalformedAuthorizationHeaderError,
+                APITokensNotSupportedError
+            ]
+
+    @property
+    def _token_bad_request_response(self) -> JSON:
+        return self._bad_request_response(*self._token_bad_request_cases)
+
     def _authentication(self) -> Authentication | None:
         authentication = super()._authentication()
-        if isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication):
+        if isinstance(authentication, UnverifiedAPITokenAuthentication):
             try:
                 authentication = self._user_service.exchange_token(authentication)
-            except SuspendedPersonalAccessTokenError:
-                raise UnauthorizedError('The user authorized this application too '
-                                        'long ago. Authorize this application again.')
-            except InvalidPersonalAccessTokenError:
-                raise UnauthorizedError('Invalid personal access token')
+            except InauthenticAPITokenError as e:
+                raise InvalidBearerAPITokenError(cause=e)
+            except ExpiredAPITokenError as e:
+                raise ExpiredBearerAPITokenError(cause=e)
+            except OrphanedAPITokenError as e:
+                raise OrphanedBearerAPITokenError(cause=e)
+            except RevokedAPITokenError as e:
+                raise RevokedBearerAPITokenError(cause=e)
+            except SuspendedAPITokenError as e:
+                raise SuspendedBearerAPITokenError(cause=e)
+            except DeauthorizedAPITokenError as e:
+                raise DeauthorizedBearerAPITokenError(cause=e)
         elif isinstance(authentication, UnverifiedAccessTokenAuthentication):
             try:
                 authentication = self._user_service.verify_access_token(authentication)
-            except (InvalidAccessTokenError, RejectedAccessTokenError):
-                raise UnauthorizedError('Invalid access token')
+            except InvalidAccessTokenError as e:
+                raise InvalidBearerAccessTokenError(cause=e)
+            except RejectedAccessTokenError as e:
+                raise RejectedBearerAccessTokenError(cause=e)
         else:
             assert authentication is None, type(authentication)
         return authentication
@@ -213,7 +417,11 @@ def validate_params(query_params: Mapping[str, str],
         ...
     chalice.app.BadRequestError: Unknown query parameter `foo`
 
-    >>> validate_params({'order': 'asc', 'foo': 'bar'}, order=str, allow_extra_params=True)
+    >>> validate_params(
+    ...     {'order': 'asc', 'foo': 'bar'},
+    ...     order=str,
+    ...     allow_extra_params=True
+    ... )
 
     >>> validate_params({}, foo=str)
 

@@ -279,7 +279,10 @@ class Config:
                            spec='HMAC_256')
 
     @cached_property
-    def apat_kms_key(self) -> KMSKey:
+    def apit_kms_key(self) -> KMSKey:
+        # We used to refer to API tokens as personal access tokens (APATs). To
+        # avoid migration hassles, we'll keep using the old name for the KMS key
+        # and its alias.
         return self.KMSKey(config=self,
                            name='apat',
                            usage='SIGN_VERIFY',
@@ -288,7 +291,7 @@ class Config:
 
     @cached_property
     def kms_keys(self) -> tuple[KMSKey, ...]:
-        return self.manifest_kms_key, self.apat_kms_key
+        return self.manifest_kms_key, self.apit_kms_key
 
     audit_log_retention_days = 365
 

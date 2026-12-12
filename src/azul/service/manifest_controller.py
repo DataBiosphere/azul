@@ -1,6 +1,9 @@
 from collections.abc import (
     Mapping,
 )
+from contextlib import (
+    suppress,
+)
 import logging
 from typing import (
     Any,
@@ -29,13 +32,18 @@ from azul.auth import (
 )
 from azul.chalice import (
     GoneError,
+    RepositoryRefusedAccessError,
 )
 from azul.filters import (
     Filters,
+    InaccessibleSourceError,
 )
 from azul.lib import (
     cached_property,
     mutable_furl,
+)
+from azul.lib.functions import (
+    iif,
 )
 from azul.lib.strings import (
     format_and_dedent as fd,
@@ -84,9 +92,12 @@ from azul.service.manifest_service import (
     SignedManifestKey,
 )
 from azul.service.query_controller import (
+    InaccessibleSourceFilterError,
     QueryController,
 )
 from azul.service.user_service import (
+    ReauthorizationLimitError,
+    UnknownSessionError,
     UnknownUserException,
     UserService,
 )
@@ -173,19 +184,32 @@ class ManifestController(QueryController):
 
     def _route(self, *, fetch: bool, initiate: bool):
         path = self._manifest_path(fetch=fetch, token=None if initiate else '{token}')
-        unauthorized_response = {
+        note = ('' if initiate else fd('''
+            The access token may expire while the manifest is being prepared.
+        ''')) + fd('''
+            If the access token has expired, obtain a new one and repeat the
+            request with it.
+        ''')
+        unauthorized_response = self._unauthorized_response(
+            *self._token_unauthorized_cases,
+            # Only the initiating request lists the sources the user can
+            # access, which requires the repository to accept the token
+            *iif(initiate, self._repository_unauthorized_cases)
+        )
+        description = json_str(unauthorized_response['description'])
+        error_responses: JSON = {
+            '400': self._token_bad_request_response,
             '401': {
-                'description': fd('''
-                    The `Authorization` header is malformed, or the access token
-                    it contains is invalid or has expired.
-                ''') + ('' if initiate else fd('''
-                    The access token may expire while the manifest is being
-                    prepared.
-                ''')) + fd('''
-                    If the access token has expired, obtain a new one and repeat
-                    the request with it.
-                ''')
-            }
+                **unauthorized_response,
+                'description': description + '\n\n' + ' '.join(note.split())
+            },
+            # Only the initiating request applies the filters
+            **iif(initiate, {
+                '403': self._forbidden_response(
+                    RepositoryRefusedAccessError,
+                    InaccessibleSourceFilterError
+                )
+            })
         }
         return self.app.route(
             # The path parameter could be a token *or* an object key, but we don't
@@ -349,7 +373,7 @@ class ManifestController(QueryController):
                             }
                         }
                     },
-                    **unauthorized_response,
+                    **error_responses,
                     **({} if initiate else {
                         '410': {
                             'description': fd('''
@@ -412,7 +436,7 @@ class ManifestController(QueryController):
                             )
                         ),
                     },
-                    **unauthorized_response
+                    **error_responses
                 }
 
             }
@@ -510,6 +534,8 @@ class ManifestController(QueryController):
                                                                  catalog=catalog,
                                                                  filters=filters,
                                                                  base_url=self.app.base_url)
+                except InaccessibleSourceError as e:
+                    raise InaccessibleSourceFilterError(e)
                 except CachedManifestNotFound as e:
                     # A cache miss, but the exception tells us the cache key
                     manifest, manifest_key = None, e.manifest_key
@@ -615,12 +641,14 @@ class ManifestController(QueryController):
                 url = furl(self._service.get_manifest_url(manifest))
             if manifest.format is ManifestFormat.curl:
                 if isinstance(authentication, AccessTokenAuthentication):
-                    try:
-                        authentication = self._user_service.mint_personal_access_token(authentication)
-                    except UnknownUserException:
-                        # Fall back to access token auth, but this will render the
-                        # command line useless when the access token expires.
-                        pass
+                    # Fall back to access token auth, but this will render the
+                    # command line useless when the access token expires.
+                    with suppress(
+                        UnknownUserException,
+                        UnknownSessionError,
+                        ReauthorizationLimitError
+                    ):
+                        authentication = self._user_service.mint_api_token(authentication)
             body = {
                 'Status': 302,
                 'Location': str(url),

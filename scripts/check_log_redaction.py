@@ -1,5 +1,5 @@
 """
-Search CloudWatch logs for unredacted secrets (APATs, OAuth 2.0 access tokens,
+Search CloudWatch logs for unredacted secrets (APITs, OAuth 2.0 access tokens,
 refresh tokens, authorization codes and OAuth 2.0 client secrets, as well as
 the signatures of signed GCS and S3 URLs) in the currently selected deployment.
 """
@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 # `azul.lib.strings`.
 #
 secret_types = {
-    'APAT': r"['\x22= ]ey[IJ][A-Za-z0-9_-]+\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]+",
+    'APIT': r"['\x22= ]ey[IJ][A-Za-z0-9_-]+\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]+",
     'access_token': r'ya29\.(?:[A-Za-z0-9_-]+\.)*[A-Za-z0-9_-]{40,}',
     'refresh_token': r"['\x22= ]1\/\/[A-Za-z0-9_-]{20,}",
     'auth_code': r"['\x22= ]4\/[A-Za-z0-9_-]{60,}",

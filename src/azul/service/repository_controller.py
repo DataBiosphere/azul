@@ -11,11 +11,9 @@ from typing import (
 import attr
 from chalice.app import (
     BadRequestError,
-    ForbiddenError,
     NotFoundError,
     Response,
     TooManyRequestsError,
-    UnauthorizedError,
 )
 from more_itertools import (
     one,
@@ -29,11 +27,14 @@ from azul.auth import (
     Authentication,
 )
 from azul.chalice import (
+    AuthorizationError,
+    RepositoryRefusedAccessError,
+    RepositoryRejectedAccessTokenError,
     TemporaryRedirectError,
 )
 from azul.drs import (
     DRSRequesterPaysRequired,
-    DRSStatusException,
+    DRSUnauthorizedError,
 )
 from azul.http import (
     LimitedTimeoutException,
@@ -53,6 +54,7 @@ from azul.lib.strings import (
     format_and_dedent as fd,
 )
 from azul.lib.types import (
+    JSON,
     MutableJSON,
     json_int,
 )
@@ -62,6 +64,7 @@ from azul.openapi import (
     schema,
 )
 from azul.plugins import (
+    RepositoryAuthenticationError,
     RepositoryPlugin,
 )
 from azul.service.controller import (
@@ -75,8 +78,29 @@ from azul.service.index_service import (
 log = logging.getLogger(__name__)
 
 
+class RequesterPaysRequiredError(AuthorizationError):
+    """
+    No mirrored copy of the file is available, so it needs to be downloaded
+    from the repository, but the repository requires the requester to pay,
+    which Azul can't currently facilitate.
+    """
+
+    def __init__(self, msg: str):
+        super().__init__(msg)
+
+
+class ExternalDRSAuthenticationRequiredError(AuthorizationError):
+    """
+    The file is hosted by a DRS server different from the repository.
+    Downloading it requires authentication that Azul can't provide.
+    """
+
+    def __init__(self):
+        super().__init__('Download requires authentication with an external DRS server')
+
+
 class RepositoryController(ServiceController):
-    accepts_personal_access_token = True
+    accepts_api_token = True
 
     @cached_property
     def _repository_service(self) -> RepositoryService:
@@ -123,6 +147,25 @@ class RepositoryController(ServiceController):
             ]
         }
 
+    @property
+    def _repository_unauthorized_response(self) -> JSON:
+        return self._unauthorized_response(
+            *self._token_unauthorized_cases,
+            *self._repository_unauthorized_cases
+        )
+
+    @property
+    def _repository_sources_forbidden_response(self) -> JSON:
+        return self._forbidden_response(RepositoryRefusedAccessError)
+
+    @property
+    def _repository_files_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            RepositoryRefusedAccessError,
+            RequesterPaysRequiredError,
+            ExternalDRSAuthenticationRequiredError
+        )
+
     def handlers(self) -> dict[str, Any]:
         @self.app.route(
             path=self._file_path(fetch=False, file_uuid='{file_uuid}'),
@@ -160,7 +203,10 @@ class RepositoryController(ServiceController):
                                 the `Location` header.
                             '''))
                         }
-                    }
+                    },
+                    '400': self._token_bad_request_response,
+                    '401': self._repository_unauthorized_response,
+                    '403': self._repository_files_forbidden_response
                 }
             }
         )
@@ -198,7 +244,10 @@ class RepositoryController(ServiceController):
                                 Location=str
                             )
                         )
-                    }
+                    },
+                    '400': self._token_bad_request_response,
+                    '401': self._repository_unauthorized_response,
+                    '403': self._repository_files_forbidden_response
                 }
             }
         )
@@ -228,7 +277,10 @@ class RepositoryController(ServiceController):
                                 )
                             ))
                         )
-                    }
+                    },
+                    '400': self._token_bad_request_response,
+                    '401': self._repository_unauthorized_response,
+                    '403': self._repository_sources_forbidden_response
                 }
             }
         )
@@ -332,15 +384,15 @@ class RepositoryController(ServiceController):
                 raise TemporaryRedirectError(*e.args)
             except TooManyRequestsException as e:
                 raise TooManyRequestsError(*e.args)
-            except DRSStatusException as e:
-                msg, status, data = e.args
-                if status == UnauthorizedError.STATUS_CODE:
-                    raise UnauthorizedError(msg)
-                else:
-                    raise
+            except RepositoryAuthenticationError as e:
+                raise RepositoryRejectedAccessTokenError.for_authentication(authentication, cause=e)
+            except DRSUnauthorizedError:
+                # Only a DRS server outside the repository responds with this,
+                # since Azul sends no credentials to such a server
+                raise ExternalDRSAuthenticationRequiredError
             except DRSRequesterPaysRequired as e:
                 msg, status, data = e.args
-                raise ForbiddenError(msg)
+                raise RequesterPaysRequiredError(msg)
 
         if location is not None:
             log_data = {

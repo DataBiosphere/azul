@@ -20,10 +20,14 @@ from more_itertools import (
 )
 
 from azul.chalice import (
+    AuthorizationError,
     cache_per_catalog,
 )
 from azul.field_type import (
     Mode,
+)
+from azul.filters import (
+    InaccessibleSourceError,
 )
 from azul.lib.collections import (
     OrderedSet,
@@ -51,6 +55,17 @@ from azul.service.query_service import (
 )
 
 log = logging.getLogger(__name__)
+
+
+class InaccessibleSourceFilterError(AuthorizationError):
+    """
+    The filters name a source that the user is not authorized to access, and
+    the entity type is not one of those exempted from access enforcement, like
+    `projects` or `datasets`.
+    """
+
+    def __init__(self, cause: InaccessibleSourceError):
+        super().__init__(*cause.args)
 
 
 class QueryController(ServiceController, metaclass=ABCMeta):

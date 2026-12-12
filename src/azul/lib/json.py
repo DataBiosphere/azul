@@ -322,8 +322,7 @@ def json_head(n: int, o: AnyJSON) -> tuple[str, bool]:
         buf.write(chunk)
         if buf.tell() > n:
             return buf.getvalue()[:n], False
-    else:
-        return buf.getvalue(), True
+    return buf.getvalue(), True
 
 
 def json_hash(o: AnyJSON, hash=None):
@@ -446,10 +445,10 @@ class StaticRegisteredPolymorphicSerializable(PolymorphicSerializable):
         assert issubclass(subcls, cls)
         return subcls
 
-    def __init_subclass__(subcls):
+    def __init_subclass__(cls):
         super().__init_subclass__()
         try:
-            other_cls = subcls._registry[subcls.__name__]
+            other_cls = cls._registry[cls.__name__]
         except KeyError:
             pass
         else:
@@ -461,9 +460,9 @@ class StaticRegisteredPolymorphicSerializable(PolymorphicSerializable):
             # reference the same containing module, so we assume that two
             # classes of the same name from the same module indicate that attrs
             # is involved and does not constitute a collision.
-            assert other_cls.__module__ == subcls.__module__, R(
-                'Class name collision', subcls, other_cls)
-        subcls._registry[subcls.__name__] = subcls
+            assert other_cls.__module__ == cls.__module__, R(
+                'Class name collision', cls, other_cls)
+        cls._registry[cls.__name__] = cls
 
 
 class DynamicPolymorphicSerializable(PolymorphicSerializable):

@@ -16,9 +16,7 @@ from typing import (
 import attr
 from chalice.app import (
     BadRequestError,
-    ForbiddenError,
     NotFoundError,
-    UnauthorizedError,
 )
 from furl import (
     furl,
@@ -31,11 +29,18 @@ from azul.auth import (
     AccessTokenAuthentication,
     Authentication,
 )
+from azul.chalice import (
+    AuthorizationError,
+    Controller,
+    MissingBearerTokenError,
+    RepositoryRefusedAccessError,
+)
 from azul.deployment import (
     aws,
 )
 from azul.filters import (
     Filters,
+    InaccessibleSourceError,
 )
 from azul.indexer.document import (
     EntityType,
@@ -87,6 +92,7 @@ from azul.service.index_service import (
     SummaryResponseStage,
 )
 from azul.service.query_controller import (
+    InaccessibleSourceFilterError,
     QueryController,
 )
 from azul.service.query_service import (
@@ -99,6 +105,46 @@ from azul.service.user_service import (
 )
 
 log = logging.getLogger(__name__)
+
+
+class UnauthenticatedRegisteredAccessError(MissingBearerTokenError):
+    """
+    Registered access was requested without an OAuth 2.0 access token.
+    """
+
+    def __init__(self):
+        super().__init__('Registered access requires authentication')
+
+
+class ExcludedIdentityError(AuthorizationError):
+    """
+    The user is not eligible for registered access.
+    """
+
+    def __init__(self):
+        super().__init__('The user is not eligible for registered access.')
+
+
+class UnacceptedContractError(AuthorizationError):
+    """
+    Registered access was requested by a user who has yet to accept the
+    current version of the contract for it.
+    """
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        # Replace the generic language in the docstring with a link to the
+        # actual contract.
+        assert isinstance(controller, IndexController)
+        url = controller.registered_access_contract_url
+        description = ' '.join(super().spec_description(controller).split())
+        head, tail = description.split('the contract for it')
+        return f'{head}the [corresponding contract]({url}){tail}'
+
+    def __init__(self, name: str):
+        super().__init__(
+            f'Registered access requires the acceptance of the current version of contract {name!r}'
+        )
 
 
 class IndexController(QueryController):
@@ -162,6 +208,9 @@ class IndexController(QueryController):
                     '''),
                     **responses.json_content(self._hit_schema)
                 },
+                '400': self._token_bad_request_response,
+                '401': self._index_unauthorized_response,
+                '403': self._index_forbidden_response,
                 '404': {
                     'description': fd('''
                         No entity of the given type has the given UUID, in the
@@ -171,6 +220,43 @@ class IndexController(QueryController):
                 }
             }
         }
+
+    @property
+    def _index_unauthorized_response(self) -> JSON:
+        return self._unauthorized_response(
+            *self._token_unauthorized_cases,
+            *self._repository_unauthorized_cases
+        )
+
+    @property
+    def _summary_unauthorized_response(self) -> JSON:
+        return self._unauthorized_response(
+            UnauthenticatedRegisteredAccessError,
+            *self._token_unauthorized_cases,
+            *self._repository_unauthorized_cases
+        )
+
+    @property
+    def _index_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            RepositoryRefusedAccessError
+        )
+
+    @property
+    def _search_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            RepositoryRefusedAccessError,
+            InaccessibleSourceFilterError
+        )
+
+    @property
+    def _summary_forbidden_response(self) -> JSON:
+        return self._forbidden_response(
+            ExcludedIdentityError,
+            UnacceptedContractError,
+            RepositoryRefusedAccessError,
+            InaccessibleSourceFilterError
+        )
 
     def _search_entities_spec(self, *, post: bool):
         id_spec_link = '#operations-Index-get_index__entity_type___entity_id_'
@@ -215,7 +301,10 @@ class IndexController(QueryController):
                             hits=schema.array(self._hit_schema)
                         )
                     )
-                }
+                },
+                '400': self._token_bad_request_response,
+                '401': self._index_unauthorized_response,
+                '403': self._search_forbidden_response
             }
         }
 
@@ -282,7 +371,18 @@ class IndexController(QueryController):
                         operational, or to check the validity of query parameters
                         for the [GET method]({search_spec_link}).
                     ''')
-                }
+                },
+                '400': self._token_bad_request_response,
+                '401': (
+                    self._summary_unauthorized_response
+                    if for_summary else
+                    self._index_unauthorized_response
+                ),
+                '403': (
+                    self._summary_forbidden_response
+                    if for_summary else
+                    self._search_forbidden_response
+                )
             }
         }
 
@@ -310,7 +410,7 @@ class IndexController(QueryController):
                         accepted the current version of the
                         [corresponding contract][1].
 
-                        [1]: {self._registered_access_contract_url}
+                        [1]: {self.registered_access_contract_url}
                     ''')
                 )
             ]
@@ -319,24 +419,13 @@ class IndexController(QueryController):
     @property
     def _summary_error_responses(self) -> JSON:
         return {
-            '401': {
-                'description': fd('''
-                    Registered access was requested without authentication.
-                ''')
-            },
-            '403': {
-                'description': fd(f'''
-                    Registered access was requested by a user who has yet to
-                    accept the current version of the
-                    [corresponding contract][1].
-
-                    [1]: {self._registered_access_contract_url}
-                ''')
-            }
+            '400': self._token_bad_request_response,
+            '401': self._summary_unauthorized_response,
+            '403': self._summary_forbidden_response
         }
 
     @property
-    def _registered_access_contract_url(self) -> str:
+    def registered_access_contract_url(self) -> str:
         name = self._metadata_plugin.registered_access_contract
         if name is None:
             return '#operations-tag-Contracts'
@@ -483,6 +572,8 @@ class IndexController(QueryController):
                                             pagination=pagination)
         except BadArgumentException as e:
             raise BadRequestError(e)
+        except InaccessibleSourceError as e:
+            raise InaccessibleSourceFilterError(e)
         return response
 
     def summary(self):
@@ -505,6 +596,8 @@ class IndexController(QueryController):
                                              registered_access=registered_access)
         except BadArgumentException as e:
             raise BadRequestError(e)
+        except InaccessibleSourceError as e:
+            raise InaccessibleSourceFilterError(e)
         return '' if request.method == 'HEAD' else response
 
     def _parse_flag(self, value: str) -> bool:
@@ -528,13 +621,11 @@ class IndexController(QueryController):
         else:
             name = self._metadata_plugin.registered_access_contract
             if name is None:
-                raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer '
-                                      f'registered access')
+                raise BadRequestError(f'Catalog {self.app.catalog!r} does not offer registered access')
             elif authentication is None:
-                raise UnauthorizedError('Registered access requires authentication')
+                raise UnauthenticatedRegisteredAccessError
             elif identities is not None and authentication.identity() not in identities:
-                raise ForbiddenError('This instance does not offer registered '
-                                     'access to the requesting user')
+                raise ExcludedIdentityError
             else:
                 assert isinstance(authentication, AccessTokenAuthentication), type(authentication)
                 try:
@@ -542,11 +633,10 @@ class IndexController(QueryController):
                 except UnknownUserException:
                     accepted = None
                 else:
-                    accepted = user.get('accepted_contracts', {}).get(name)
+                    accepted = user['accepted_contracts'].get(name)
                 contract = self._contract_service.contract(name)
                 if accepted is None or accepted['version'] != contract.current:
-                    raise ForbiddenError(f'Registered access requires the acceptance of '
-                                         f'the current version of contract {name!r}')
+                    raise UnacceptedContractError(name)
 
     @cached_property
     def _contract_service(self) -> ContractService:

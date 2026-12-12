@@ -713,6 +713,19 @@ class MetadataPlugin[BUNDLE: Bundle](Plugin[BUNDLE]):
         raise NotImplementedError
 
 
+class RepositoryAuthenticationError(Exception):
+    """
+    The plugin supports the given authentication but the repository rejected it
+    anyway.
+    """
+
+
+class RepositoryAuthorizationError(Exception):
+    """
+    The repository accepted the given authentication but refused access.
+    """
+
+
 # Without slots=False, attrs creates a copy of the class as opposed to
 # augmenting the original. A weak reference to the original remains present in
 # the __subclasses__ attribute of the superclass until a GC run is performed.
@@ -785,11 +798,17 @@ class RepositoryPlugin[BUNDLE: Bundle = Bundle[SourcedBundleFQID],
         the provided authentication.
 
         Retrieving this information may require a round-trip to the underlying
-        repository. Implementations should raise PermissionError if the provided
-        authentication is insufficient to access the repository.
+        repository.
 
         The returned set may include sources that the plugin is not configured
         to read metadata from.
+
+        :raise RepositoryAuthenticationError: if the repository rejects the
+                                              provided authentication
+
+        :raise RepositoryAuthorizationError: if the repository accepts the
+                                             provided authentication but
+                                             refuses access
         """
         raise NotImplementedError
 
@@ -802,11 +821,17 @@ class RepositoryPlugin[BUNDLE: Bundle = Bundle[SourcedBundleFQID],
         if it can be implemented more efficiently than :py:meth:`list_sources`.
 
         Retrieving this information may require a round-trip to the underlying
-        repository. Implementations should raise PermissionError if the provided
-        authentication is insufficient to access the repository.
+        repository.
 
         The returned set may include the IDs of sources that the plugin is
         not configured to read metadata from.
+
+        :raise RepositoryAuthenticationError: if the repository rejects the
+                                              provided authentication
+
+        :raise RepositoryAuthorizationError: if the repository accepts the
+                                             provided authentication but
+                                             refuses access
         """
         return {source.id for source in self.list_sources(authentication)}
 

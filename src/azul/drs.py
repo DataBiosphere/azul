@@ -18,6 +18,7 @@ import re
 import time
 from typing import (
     ClassVar,
+    Never,
     Self,
 )
 import urllib.parse
@@ -357,6 +358,9 @@ class IdentifiersDotOrgClient(_BaseClient):
 
 @attr.s(auto_attribs=True, kw_only=True, frozen=True)
 class DRSObject:
+    """
+    A data object on a DRS server, requested with the given HTTP client.
+    """
     _http_client: HttpClient
     _url: furl
 
@@ -438,7 +442,7 @@ class DRSObject:
                 wait_time = int(response.headers['retry-after'])
                 time.sleep(wait_time)
             else:
-                raise DRSStatusException(url, response)
+                self._raise_on_status(url, response)
 
     def _get_access(self,
                     access_id: str,
@@ -468,10 +472,23 @@ class DRSObject:
             elif response.status == 400 and b'requires an x-user-project' in response.data:
                 raise DRSRequesterPaysRequired(url, response)
             else:
-                raise DRSStatusException(url, response)
+                self._raise_on_status(url, response)
 
     def _request(self, url: furl, **kwargs) -> urllib3.BaseHTTPResponse:
         return self._http_client.request('GET', str(url), **kwargs, redirect=False)
+
+    def _raise_on_status(self,
+                         url: furl,
+                         response: urllib3.BaseHTTPResponse
+                         ) -> Never:
+        """
+        Raise an exception for an unexpected response to a request for the
+        given URL.
+        """
+        if response.status == 401:
+            raise DRSUnauthorizedError(url, response)
+        else:
+            raise DRSStatusException(url, response)
 
 
 class DRSStatusException(Exception):
@@ -479,6 +496,12 @@ class DRSStatusException(Exception):
     def __init__(self, url: furl, response: urllib3.BaseHTTPResponse) -> None:
         super().__init__(f'Unexpected response from {url}',
                          response.status, response.data)
+
+
+class DRSUnauthorizedError(DRSStatusException):
+    """
+    The DRS server responded with a 401.
+    """
 
 
 class DRSRequesterPaysRequired(Exception):

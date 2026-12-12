@@ -1,5 +1,6 @@
 from abc import (
     ABCMeta,
+    abstractmethod,
 )
 from collections.abc import (
     Iterable,
@@ -36,8 +37,11 @@ import attrs
 from chalice.app import (
     BadRequestError,
     Chalice,
+    ChaliceError,
+    ChaliceUnhandledError,
     ChaliceViewError,
     EventSourceHandler,
+    ForbiddenError,
     HeadersType,
     MultiDict,
     NotFoundError,
@@ -54,8 +58,11 @@ from azul import (
     config,
 )
 from azul.auth import (
+    Authentication,
+    ExchangedAccessTokenAuthentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
+    rfc6749_nqschar,
 )
 from azul.csp import (
     CSP,
@@ -82,7 +89,8 @@ from azul.lib.json import (
     copy_json,
 )
 from azul.lib.strings import (
-    format_and_dedent,
+    double_quote,
+    format_and_dedent as fd,
     join_words as jw,
     redact,
 )
@@ -133,6 +141,489 @@ class ServiceUnavailableError(ChaliceViewError):
     STATUS_CODE = 503
 
 
+class DocumentedError(ChaliceError):
+    """
+    An error response documented in the OpenAPI specification.
+    """
+
+    def __new__(cls, *args, **kwargs):
+        # Only the leaves in the class hierarchy should be instantiated,
+        # ensuring that we have distinct class for every error case
+        assert not cls.__subclasses__(), R(
+            'Class has subclasses and cannot be instantiated', cls)
+        return super().__new__(cls, *args, **kwargs)
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        """
+        A description of this type of error in the OpenAPI specification of a
+        error response from the given controller, in Markdown. The default is
+        the docstring of the class.
+        """
+        return not_none(cls.__doc__)
+
+
+class AuthenticationError(ChaliceUnhandledError,
+                          DocumentedError,
+                          metaclass=ABCMeta):
+    """
+    The request was expected to carry an Authorization header with a `Bearer`
+    token authenticating the client, but at least one of those expectations
+    wasn't met.
+
+    This exception is meant to be rendered as a status 400 or 401 response
+    carrying a challenge for the `Bearer` scheme, as specified by RFC 6750,
+    section 3, in the header named by :attr:`challenge_header`.
+
+    In order to set a response status, subclasses must also inherit the
+    ChaliceViewError subclass for that status.
+    """
+    # This class inherits ChaliceUnhandledError so that middleware can add the
+    # header. If a view function raises a ChaliceViewError, Chalice renders it
+    # without headers. A ChaliceUnhandledError, on the other hand, propagates to
+    # the middleware, which can render it any way it likes.
+
+    #: Provided by the ChaliceViewError subclass
+    #:
+    STATUS_CODE: int
+
+    @property
+    @abstractmethod
+    def error(self) -> str | None:
+        """
+        The error code from RFC 6750, section 3.1, or None if the request
+        lacked any authentication information, in which case the challenge
+        carries no attributes
+        """
+        raise NotImplementedError
+
+    def __init__(self, msg: str, *, cause: Exception | None = None):
+        """
+        :param msg: The message in the body of the response
+
+        :param cause: The cause of this exception. It's used to populate the
+                      `error_description` attribute of the challenge. If None,
+                      this exception is used to populate that attribute.
+        """
+        super().__init__(msg)
+        self.cause = cause
+
+    #: The name of the response header that carries a challenge for the
+    #: `Bearer` scheme. We can't use the standard `WWW-Authenticate` header from
+    #: RFC 6750 because API Gateway would rename that to
+    #: `X-Amzn-Remapped-WWW-Authenticate`.
+    #:
+    challenge_header: ClassVar[str] = 'Azul-WWW-Authenticate'
+
+    @classmethod
+    def headers_spec(cls) -> JSON:
+        """
+        The OpenAPI specification of the header, for the `headers` property of
+        a response that can be caused by this exception
+        """
+        description = fd(
+            '''
+            A challenge as specified by [RFC 6750, section 3][1].
+
+            {attributes}
+
+            RFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon
+            API Gateway, through which this application is served, renames that header in
+            every response (see the table of headers in [Amazon API Gateway important
+            notes][2]). This application therefore carries the challenge in this header
+            instead.
+
+            [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
+            [2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html
+            ''',
+            attributes=cls._challenge_attributes_spec()
+        )
+        return {
+            cls.challenge_header: responses.header(str, description=description)
+        }
+
+    @classmethod
+    def _challenge_attributes_spec(cls) -> str:
+        """
+        The part of the challenge header's description in the OpenAPI
+        specification that describes the attributes of the challenge
+        """
+        return fd(
+            '''
+            If the request carried a bearer token, and this application or the authorization
+            server rejected it, the `error` attribute of the challenge is `invalid_token`,
+            and its `error_description` attribute explains why, for example:
+
+            `Bearer error="invalid_token", error_description="ExpiredAPITokenError"`
+
+            If the request didn't carry a bearer token, the challenge has no attributes:
+            `Bearer`.
+            '''
+        ).strip()
+
+    @property
+    def _error_description(self) -> str:
+        if self.cause is None:
+            return str(self)
+        else:
+            name, message = type(self.cause).__name__, str(self.cause)
+            return name if message == '' else f'{name}: {message}'
+
+    def challenge(self) -> str:
+        if self.error is None:
+            return 'Bearer'
+        else:
+            attributes = {
+                'error': self.error,
+                'error_description': self._error_description
+            }
+            return 'Bearer ' + ', '.join(
+                name + '=' + double_quote(rfc6749_nqschar(value))
+                for name, value in attributes.items()
+            )
+
+    def to_response(self) -> Response:
+        body = {'Code': type(self).__name__, 'Message': str(self)}
+        headers: HeadersType = {self.challenge_header: self.challenge()}
+        return Response(body, status_code=self.STATUS_CODE, headers=headers)
+
+
+class MissingBearerTokenError(UnauthorizedError, AuthenticationError):
+    """
+    The request lacked an Authorization header, or the header used a scheme
+    other than `Bearer`. Meant to be rendered as a response with status 401 and
+    a plain Bearer challenge header.
+    """
+    error = None
+
+
+class MissingAuthorizationHeaderError(MissingBearerTokenError):
+    """
+    The request carried no Authorization header.
+    """
+
+    def __init__(self):
+        super().__init__('Missing Authorization header')
+
+
+class UnsupportedAuthorizationSchemeError(MissingBearerTokenError):
+    """
+    The `Authorization` header uses a scheme other than `Bearer`.
+    """
+
+    def __init__(self):
+        super().__init__('Unsupported authorization scheme')
+
+
+class InvalidBearerTokenError(UnauthorizedError, AuthenticationError):
+    """
+    This application or the authorization server rejected the bearer token in
+    the request. Meant to be rendered as a response with status 401 and a
+    Bearer challenge header with the error code `invalid_token`.
+    """
+    error = 'invalid_token'
+
+
+class InvalidBearerTokenSyntaxError(InvalidBearerTokenError):
+    """
+    The token in the `Authorization` header is syntactically invalid.
+    """
+
+    def __init__(self):
+        super().__init__('Invalid token syntax')
+
+
+class RepositoryRejectedAccessTokenError(InvalidBearerTokenError):
+    """
+    The repository rejected an OAuth 2.0 access token.
+
+    This class is intended as a mixin for exception classes representing the
+    case in which a token became unusable for the above reason.
+
+    Its exception message suggests that reauthorizing this application
+    remedies every known cause, but only tentatively, since the repository
+    might reject the user's access tokens for another, unrelated cause.
+    """
+
+    def __init__(self, *, cause: Exception | None = None):
+        super().__init__(
+            'Authentication rejected by repository. '
+            'This may be fixed after the user authorizes this application again.',
+            cause=cause
+        )
+
+    @classmethod
+    def for_authentication(cls,
+                           authentication: Authentication | None,
+                           *,
+                           cause: Exception
+                           ) -> RepositoryRejectedAccessTokenError:
+        """
+        An instance of the subclass that fits the given authentication best.
+        """
+        if isinstance(authentication, ExchangedAccessTokenAuthentication):
+            return RepositoryRejectedExchangedAccessTokenError(cause=cause)
+        else:
+            return RepositoryRejectedBearerAccessTokenError(cause=cause)
+
+
+class ReauthorizationRequiredError(InvalidBearerTokenError):
+    """
+    The bearer token in the request can't be accepted until the user authorizes
+    this application again.
+
+    This class is intended as a mixin for exception classes representing the
+    case in which a token became unusable for the above reason.
+    """
+
+    def __init__(self, msg: str, *, cause: Exception):
+        super().__init__(
+            msg + '. The user must authorize this application again.',
+            cause=cause
+        )
+
+
+class LapsedAuthorizationError(ReauthorizationRequiredError):
+    """
+    The user authorized this application too long ago for the bearer token in
+    the request to be accepted.
+
+    This class is intended as a mixin for exception classes representing the
+    case in which a token became unusable for the above reason.
+
+    The docstrings of subclasses may refer to the reauthorization limit, in
+    hours, with the replacement field `{hours}`.
+    """
+
+    @classmethod
+    def spec_description(cls, controller: Controller) -> str:
+        hours = f'{config.reauthorization_limit / 3600:g}'
+        return super().spec_description(controller).format(hours=hours)
+
+
+class UnusableBearerAccessTokenError(InvalidBearerTokenError):
+    """
+    This application or the authorization server rejected the OAuth 2.0 access
+    token in the request.
+    """
+
+
+class InvalidBearerAccessTokenError(UnusableBearerAccessTokenError):
+    """
+    The authorization server rejected the OAuth 2.0 access token, for example
+    because it expired or was revoked.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token rejected by authorization server', cause=cause)
+
+
+class RejectedBearerAccessTokenError(UnusableBearerAccessTokenError):
+    """
+    The authorization server accepted the OAuth 2.0 access token in the request
+    but this application doesn't.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token rejected by this application', cause=cause)
+
+
+class OrphanedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                     ReauthorizationRequiredError):
+    """
+    This application has no record of the user's authorization of this
+    application, for example because it expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Application has no record of the user', cause=cause)
+
+
+class UnassociatedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                         ReauthorizationRequiredError):
+    """
+    This application no longer associates the OAuth 2.0 access token with an
+    authorization of this application by the user.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Access token not associated with an authorization', cause=cause)
+
+
+class DeauthorizedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                         ReauthorizationRequiredError):
+    """
+    The user's authorization of this application was revoked or has expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization was revoked or has expired', cause=cause)
+
+
+class LapsedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                   LapsedAuthorizationError):
+    """
+    The OAuth 2.0 access token was obtained, directly or with a refresh, from
+    an authorization of this application that the user granted more than
+    {hours} hours ago.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization lapsed', cause=cause)
+
+
+class RepositoryRejectedBearerAccessTokenError(UnusableBearerAccessTokenError,
+                                               RepositoryRejectedAccessTokenError):
+    """
+    The repository rejected the OAuth 2.0 access token in the request, for
+    example because it was revoked.
+    """
+
+
+class UnusableBearerAPITokenError(InvalidBearerTokenError):
+    """
+    This application rejected the API token in the request.
+    """
+
+
+class InvalidBearerAPITokenError(UnusableBearerAPITokenError):
+    """
+    The API token in the request is malformed or wasn't signed by this
+    application.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('API token is not valid', cause=cause)
+
+
+class ExpiredBearerAPITokenError(UnusableBearerAPITokenError):
+    """
+    The API token has expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('API token has expired', cause=cause)
+
+
+class OrphanedBearerAPITokenError(UnusableBearerAPITokenError):
+    """
+    This application has no record of the authorization of this application
+    by the user the API token was issued to, for example because it expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__("Application has no record of the token's owner", cause=cause)
+
+
+class RevokedBearerAPITokenError(UnusableBearerAPITokenError):
+    """
+    The API token was revoked.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('API token has been revoked', cause=cause)
+
+
+class DeauthorizedBearerAPITokenError(UnusableBearerAPITokenError,
+                                      ReauthorizationRequiredError):
+    """
+    The authorization of this application by the user the API token was
+    issued to was revoked or has expired.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('Authorization was revoked or has expired', cause=cause)
+
+
+class SuspendedBearerAPITokenError(UnusableBearerAPITokenError,
+                                   LapsedAuthorizationError):
+    """
+    The user the API token was issued to last authorized this application
+    more than {hours} hours ago. The token becomes usable again once the user
+    authorizes this application again.
+    """
+
+    def __init__(self, *, cause: Exception):
+        super().__init__('API token is suspended', cause=cause)
+
+
+class RepositoryRejectedExchangedAccessTokenError(UnusableBearerAPITokenError,
+                                                  RepositoryRejectedAccessTokenError):
+    """
+    The repository rejected the OAuth 2.0 access token that this application
+    obtained in exchange for the API token in the request, for example
+    because the user's authorization of this application was revoked.
+    """
+
+
+class InvalidBearerRequestError(BadRequestError, AuthenticationError):
+    """
+    The `Authorization` header in the request is malformed or carries a kind
+    of bearer token that the endpoint doesn't accept. Meant to be rendered as
+    a response with status 400 and a Bearer challenge header with the error
+    code `invalid_request`.
+    """
+    error = 'invalid_request'
+
+    @classmethod
+    def _challenge_attributes_spec(cls) -> str:
+        return fd(
+            '''
+            The `{header}` response header is present only if the `Authorization` request
+            header caused the error. The challenge's `error` attribute is `invalid_request`,
+            and its `error_description` attribute explains why, for example:
+
+            `Bearer error="invalid_request", error_description="Malformed Authorization header"`
+            ''',
+            header=cls.challenge_header
+        ).strip()
+
+
+class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
+    """
+    The `Authorization` header of the request is malformed.
+    """
+
+    def __init__(self):
+        super().__init__('Malformed Authorization header')
+
+
+class APITokensNotSupportedError(InvalidBearerRequestError):
+    """
+    An API token was provided, but the endpoint does not accept those.
+    """
+
+    def __init__(self):
+        super().__init__('API tokens not supported by this endpoint')
+
+
+class AuthorizationError(ForbiddenError, DocumentedError):
+    """
+    Valid credentials were provided but the requested resource is not
+    accessible. Meant to be rendered as a 403 response.
+    """
+
+
+class ServiceAccountAccessTokensNotSupportedError(AuthorizationError):
+    """
+    A valid OAuth 2.0 access token of a service account was provided, but the
+    endpoint does not accept those.
+    """
+
+    def __init__(self):
+        super().__init__('Service account access tokens not supported by this endpoint')
+
+
+class RepositoryRefusedAccessError(AuthorizationError):
+    """
+    The repository refused the user access, for example because the user
+    is not registered with Terra.
+    """
+
+    def __init__(self):
+        super().__init__('Access forbidden by repository')
+
+
 class LambdaMetric(Enum):
     """
     For the full list of supported metrics in the `AWS/Lambda` namespace, see:
@@ -160,6 +651,7 @@ class AzulChaliceApp(Chalice):
         self.app_module_path = app_module_path
         self.loaded_dynamically = module_loaded_dynamically(globals)
         self.non_interactive_routes: set[tuple[str, str]] = set()
+        self._routes_rejecting_authorization: set[tuple[str, str]] = set()
         assert 'paths' not in spec, R('The top-level spec must not define paths')
         self._specs: JSON = self._add_contact_to_spec(spec)
         self._paths: MutableJSON = {}
@@ -170,7 +662,14 @@ class AzulChaliceApp(Chalice):
         self.register_middleware(self._standard_headers_middleware, 'http')
         self.register_middleware(self._retry_after, 'http')
         self.register_middleware(self._api_gateway_context_middleware, 'http')
+        # Chalice nests the middleware in the order of registration. Registered
+        # before the authentication middleware, this one sees the responses
+        # that the latter renders.
+        self.register_middleware(self._default_challenge_middleware, 'http')
         self.register_middleware(self._authentication_middleware, 'http')
+        # Registered last, this one is the innermost, so that all others see
+        # the response it renders instead of the exception.
+        self.register_middleware(self._bearer_challenge_middleware, 'http')
 
     def _add_contact_to_spec(self, spec: JSON) -> MutableJSON:
         spec = copy_json(spec)
@@ -228,9 +727,41 @@ class AzulChaliceApp(Chalice):
         self._log_response(response)
         return response
 
+    def _bearer_challenge_middleware(self, event, get_response):
+        try:
+            return get_response(event)
+        except AuthenticationError as e:
+            return e.to_response()
+
+    def _default_challenge_middleware(self, event, get_response):
+        """
+        Add the default challenge to a 401 response that lacks one, since RFC
+        9110, section 15.5.2 requires every 401 response to carry one.
+        """
+        response = get_response(event)
+        if response.status_code == 401:
+            challenge = self._default_challenge()
+            if challenge is not None:
+                headers = response.headers
+                if AuthenticationError.challenge_header not in headers:
+                    # The body identifies the code that raised the error
+                    log.warning('Adding default challenge %r to 401 response with body %r',
+                                challenge, response.body)
+                    headers[AuthenticationError.challenge_header] = challenge
+        return response
+
+    def _default_challenge(self) -> str | None:
+        """
+        The challenge for a 401 response that lacks one, or None to leave such
+        a response unchanged. See :attr:`AuthenticationError.challenge_header`.
+        """
+        return None
+
     def _authentication_middleware(self, event, get_response):
         try:
             self.__authenticate()
+        except AuthenticationError as e:
+            response = e.to_response()
         except ChaliceViewError as e:
             response = Response(body={'Code': type(e).__name__, 'Message': str(e)},
                                 status_code=e.STATUS_CODE)
@@ -381,6 +912,14 @@ class AzulChaliceApp(Chalice):
                      reason for the default is so that the signature of the
                      override is compatible with that of the overridden method,
                      a mypy requirement.
+
+                     If the Operation Object declares an empty list of
+                     security requirements (`'security': []`), the route
+                     rejects every request that has an `Authorization` header
+                     with a 400, without parsing that header. Note that this
+                     is stricter than what that declaration means in OpenAPI,
+                     namely that the route requires no credentials. Don't
+                     declare it for a route that merely ignores credentials.
         """
         assert spec is not None, R("Argument 'spec' is required")
         if enabled:
@@ -393,6 +932,9 @@ class AzulChaliceApp(Chalice):
                 assert bool(methods), R('Must list methods with interactive=False')
                 self.non_interactive_routes.update((path, method) for method in methods)
             spec = deep_dict_merge(self.default_specs(), spec, override=True)
+            if spec.get('security') == []:
+                assert bool(methods), R("Must list methods with 'security': []")
+                self._routes_rejecting_authorization.update((path, method) for method in methods)
             chalice_decorator = super().route(path, methods=methods, **kwargs)
 
             def decorator(view_func):
@@ -529,7 +1071,13 @@ class AzulChaliceApp(Chalice):
         return None
 
     def __authenticate(self):
-        auth = self._authenticate()
+        request = not_none(self.current_request)
+        if (request.path, request.method) not in self._routes_rejecting_authorization:
+            auth = self._authenticate()
+        elif 'Authorization' in request.headers:
+            raise BadRequestError('This endpoint does not accept an Authorization header')
+        else:
+            auth = None
         attribute_name = 'authentication'
         setattr(self.current_request, attribute_name, auth)
         if auth is None:
@@ -895,7 +1443,7 @@ class AzulChaliceApp(Chalice):
             cors=True,
             spec={
                 'summary': 'Return OpenAPI specifications for this REST API',
-                'description': format_and_dedent('''
+                'description': fd('''
                                 This endpoint returns the [OpenAPI specifications]'
                                 (https://github.com/OAI/OpenAPI-Specification) for this REST
                                 API. These are the specifications used to generate the page
@@ -959,7 +1507,7 @@ class AzulChaliceApp(Chalice):
                 'tags': ['Auxiliary'],
                 'responses': {
                     '200': {
-                        'description': format_and_dedent('''
+                        'description': fd('''
                             Deployment endpoint is reachable. The
                             `deployment_stage` property names the deployment
                             that answered the request. The `blue_green_mode`
@@ -1002,7 +1550,7 @@ class AzulChaliceApp(Chalice):
                 'tags': ['Auxiliary'],
                 'responses': {
                     '200': {
-                        'description': format_and_dedent('''
+                        'description': fd('''
                             The robots.txt resource according to
                             [RFC9309](https://datatracker.ietf.org/doc/html/rfc9309)
                         '''),
@@ -1025,11 +1573,11 @@ class AzulChaliceApp(Chalice):
         return locals()
 
     def default_specs(self):
-        retry_after = format_and_dedent('''
+        retry_after = fd('''
             Clients should wait the number of seconds specified in the
             Retry-After response header and then retry the request.
         ''')
-        do_not_retry = format_and_dedent('''
+        do_not_retry = fd('''
             It is unlikely that a retry will be successful until the problem is
             resolved by an operator.
         ''')
@@ -1067,10 +1615,10 @@ class AzulChaliceApp(Chalice):
 class Controller:
     app: AzulChaliceApp
 
-    #: Whether the endpoints handled by this controller accept a personal
-    #: access token (APAT) as the credentials of the requesting user.
+    #: Whether the endpoints handled by this controller accept an API token
+    #: (APIT) as the credentials of the requesting user.
     #:
-    accepts_personal_access_token: ClassVar[bool] = False
+    accepts_api_token: ClassVar[bool] = False
 
     @property
     def lambda_context(self) -> LambdaContext:
@@ -1085,11 +1633,10 @@ class Controller:
         if authentication is not None:
             assert isinstance(authentication, UnverifiedAuthentication)
             if (
-                isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication)
-                and not self.accepts_personal_access_token
+                isinstance(authentication, UnverifiedAPITokenAuthentication)
+                and not self.accepts_api_token
             ):
-                raise UnauthorizedError('This endpoint does not support a '
-                                        'personal access token (APAT)')
+                raise APITokensNotSupportedError
         return authentication
 
     def _query_params(self, request: Request) -> MultiDict:

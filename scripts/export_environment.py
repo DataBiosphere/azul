@@ -11,6 +11,9 @@ from collections.abc import (
     KeysView,
     Mapping,
 )
+from contextlib import (
+    suppress,
+)
 from functools import (
     cache,
 )
@@ -119,10 +122,8 @@ def load_env(deployment: str | None = None,
 
     extra_env: dict[str, str] = {}
     for path in extra_files:
-        try:
+        with suppress(FileNotFoundError):
             extra_env.update(load_env_file(path))
-        except FileNotFoundError:
-            pass
 
     if deployment is None:
         deployment = os.environ.get(azul_current_deployment)
