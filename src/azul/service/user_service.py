@@ -174,39 +174,52 @@ class User(JSONTypedDict):
     by :attr:`UserService._user_table_name`. The item expires at the time given
     by `expiration`.
     """
+
     #: The issuer of the user's identity. Together with `sub`, it forms the key
     #: of the item representing the user, rather than an attribute of its own.
     iss: str
+
     #: The user's identity, unique within the issuer
     sub: str
+
     #: The OAuth 2.0 refresh token used to obtain new access tokens. It stems
     #: from the user's most recent authorization of this application and is
     #: used for all of the user's sessions, not just the one started by that
     #: authorization.
     refresh_token: str
+
     #: The user's email address from the ID token
     email: str
+
     #: Whether the email address has been verified by the identity provider
     email_verified: bool
+
     #: The Unix timestamp after which the refresh token expires
     expiration: int
+
     #: The Unix timestamp of the user's most recent authorization of this
     #: application
     authorization_time: int
+
     #: The user's sessions, by ID. The APAT session is the one under
     #: :attr:`UserService.apat_session_id`, the ID of every other session is a
     #: random UUID. The item holds the sessions in a single attribute, as a JSON
     #: string.
     sessions: dict[str, Session]
+
     #: APATs with a jti below this value are considered revoked
     min_jti: int
+
     #: The jti to assign to the APAT requested next
     max_jti: int
+
     #: The Unix timestamp at which the item representing the user was created.
     #: Absent from items written before the introduction of this attribute.
     creation_time: NotRequired[int]
+
     #: The contracts the user accepted, by name
     accepted_contracts: dict[str, AcceptedContract]
+
     #: The version of the item the user was loaded from, 0 if that item was
     #: written before the introduction of versions, or absent if the user
     #: wasn't loaded from an item. Every write increments the item's version.
