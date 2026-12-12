@@ -4,19 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: A revoked authorization yields misleading errors for APATs
-
-When Google rejects the user's stored refresh token, or the access tokens in the
-APAT session, most likely because the user's authorization was revoked,
-requests authenticated with the user's APATs got responses that misrepresented
-the cause and didn't name the remedy. `exchange_token` checks a cached access
-token with Google again only after `reverification_interval`
-(`src/azul/service/user_service.py:375`), so a revocation can go unnoticed for
-up to five minutes. Filed as #8500. This branch implements all five parts of the
-fix proposed there. The reproduction in the issue hasn't been repeated against
-this branch.
-
-
 ## H: API Gateway renames the `WWW-Authenticate` header
 
 Observed on 2026-12-11 against `hannes.local` at bec31d8e0: a 401 response from
