@@ -4,17 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: Revoked APATs can become valid again
-
-Inferred from the code, not tested. A user item that expires and is recreated by
-a new login starts over with `min_jti = max_jti = 0`
-(`src/azul/service/user_service.py:483`). Once the user has minted n new APATs,
-every unexpired older APAT with a jti below n passes the check in
-`exchange_token` (`src/azul/service/user_service.py:1017`), revoked ones
-included. Possible fixes: jtis that are never reused, or checking `iat` against
-a stored value. Not filed.
-
-
 ## H: A revoked authorization yields misleading errors for APATs
 
 When Google rejects the user's stored refresh token, or the access tokens in the
