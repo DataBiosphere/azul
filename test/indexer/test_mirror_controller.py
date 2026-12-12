@@ -1,4 +1,7 @@
 import hashlib
+from io import (
+    BytesIO,
+)
 import json
 import time
 from typing import (
@@ -18,6 +21,7 @@ import jsonschema
 from more_itertools import (
     one,
 )
+import urllib3
 
 from app_test_case import (
     LocalAppTestCase,
@@ -35,6 +39,9 @@ from azul.deployment import (
 )
 from azul.http import (
     http_client,
+)
+from azul.indexer import (
+    mirror_service,
 )
 from azul.indexer.mirror_controller import (
     MirrorController,
@@ -205,6 +212,9 @@ class TestMirrorController(DCP2TestCase,
                         with self.subTest('mirror_file (update existing info)'):
                             self._test_content_type_update(file, file_message)
 
+                        with self.subTest('mirror_file (check existing file object)'):
+                            self._test_existing_file_object(file, file_message)
+
                         self._s3.delete_object(Bucket=self._bucket_name(file),
                                                Key=self._service._info_object_key(file))
 
@@ -281,7 +291,8 @@ class TestMirrorController(DCP2TestCase,
     def _test_mirror_file(self, file, file_message, file_contents):
         event = self._mirror_event(file_message)
         with self._patch_download(return_value=file_contents):
-            self._mirror_controller.mirror(event)
+            with self.assertNoLogs(mirror_service.log, level='WARNING'):
+                self._mirror_controller.mirror(event)
         self._validate_file_contents(file, file_contents)
         content_types = self._get_content_types_from_info_object(file)
         self.assertEqual([file.content_type], content_types)
@@ -301,6 +312,34 @@ class TestMirrorController(DCP2TestCase,
                 self._mirror_controller.mirror(event)
         self.assertTrue(R.caused(e.exception))
         self.assertEqual(e.exception.args[0].args[0], 'File object is already present')
+
+    def _test_existing_file_object(self, file, file_message):
+        def mirror(message):
+            self._mirror_controller.mirror(self._mirror_event(message))
+
+        with self.assertNoLogs(mirror_service.log, level='WARNING'):
+            mirror(file_message)
+
+        wrong_size = attrs.evolve(file, size=file.size + 1)
+        with self.assertLogs(mirror_service.log, level='WARNING') as logs:
+            mirror({**file_message, 'file': wrong_size.to_json()})
+        object_key = self._service._file_object_key(file)
+        expected = [
+            f'Size of file object {object_key!r} ({file.size}) differs '
+            f'from that in the metadata of {wrong_size!r}'
+        ]
+        self.assertEqual(expected, [r.getMessage() for r in logs.records])
+
+        self._s3.delete_object(Bucket=self._bucket_name(file), Key=object_key)
+        try:
+            with self.assertLogs(mirror_service.log, level='WARNING') as logs:
+                mirror(file_message)
+            expected = [f'File object {object_key!r} not found for {file!r}']
+            self.assertEqual(expected, [r.getMessage() for r in logs.records])
+        finally:
+            self._s3.put_object(Bucket=self._bucket_name(file),
+                                Key=object_key,
+                                Body=self._file_contents)
 
     def _test_content_type_update(self, file, file_message):
         for content_type in [
@@ -416,8 +455,54 @@ class TestMirrorController(DCP2TestCase,
                     message = one(self._read_mirror_queue())
                     event = self._mirror_event(message)
                     self.assertEqual(action, json.loads(one(event).body)['action'])
-                    self._mirror_controller.mirror(event)
+                    with self.assertNoLogs(mirror_service.log, level='WARNING'):
+                        self._mirror_controller.mirror(event)
         self._validate_file_contents(big_file, big_contents)
+
+    def test_download_size_mismatch(self):
+        file, contents = self._file, self._file_contents
+        first_part = FilePart(index=0, offset=0, size=10)
+        second_part = first_part.next(file)
+
+        def content_range(part: FilePart, total: int | str) -> JSON:
+            return {'Content-Range': f'bytes {part.offset}-{part.offset + part.size - 1}/{total}'}
+
+        too_big = file.size + 1
+        for part, headers, warning_size in [
+            (None, {'Content-Length': str(file.size)}, None),
+            (None, {'Content-Length': str(too_big)}, too_big),
+            (None, {}, None),
+            (first_part, content_range(first_part, file.size), None),
+            (first_part, content_range(first_part, too_big), too_big),
+            (first_part, content_range(first_part, '*'), None),
+            # Only the first part's response is checked
+            (second_part, content_range(second_part, too_big), None)
+        ]:
+            with self.subTest(part=part, headers=headers):
+                if part is None:
+                    status, body = 200, contents
+                else:
+                    status, body = 206, contents[part.offset:part.offset + part.size]
+                response = urllib3.HTTPResponse(status=status,
+                                                headers=headers,
+                                                body=BytesIO(body),
+                                                preload_content=False)
+                service = self._service
+                with (
+                    patch.object(MirrorWorkerService, '_repository_url', return_value='https://fake-domain.lan/foo'),
+                    patch.object(service._http_client, 'request', return_value=response)
+                ):
+                    if warning_size is None:
+                        with self.assertNoLogs(mirror_service.log, level='WARNING'):
+                            service._download(file, part)
+                    else:
+                        with self.assertLogs(mirror_service.log, level='WARNING') as logs:
+                            service._download(file, part)
+                        expected = [
+                            f'Size of file in repository ({warning_size}) differs '
+                            f'from that in the metadata of {file!r}'
+                        ]
+                        self.assertEqual(expected, [r.getMessage() for r in logs.records])
 
     def test_multi_part_upload_abort_on_race(self):
         self._create_mock_queues(config.mirror_queue_names)
@@ -445,7 +530,11 @@ class TestMirrorController(DCP2TestCase,
                 self._mirror_controller.mirror(event)
 
                 # Simulate another worker completing the upload by creating the
-                # info object before MirrorPartAction is processed
+                # file object and the info object before MirrorPartAction is
+                # processed
+                self._s3.put_object(Bucket=self._bucket_name(big_file),
+                                    Key=self._service._file_object_key(big_file),
+                                    Body=big_contents)
                 self._service._create_info(big_file)
 
                 # Process MirrorPartAction, which should detect the info object
@@ -454,7 +543,8 @@ class TestMirrorController(DCP2TestCase,
                 event = self._mirror_event(message)
                 self.assertEqual('MirrorPartAction',
                                  json.loads(one(event).body)['action'])
-                self._mirror_controller.mirror(event)
+                with self.assertNoLogs(mirror_service.log, level='WARNING'):
+                    self._mirror_controller.mirror(event)
 
         # No further messages should have been queued
         self.assertEqual([], self._read_mirror_queue())
