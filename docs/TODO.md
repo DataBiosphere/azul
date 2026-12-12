@@ -4,39 +4,6 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
-## H: API Gateway renames the `WWW-Authenticate` header
-
-Observed on 2026-12-11 against `hannes.local` at bec31d8e0: a 401 response from
-the service carried its challenge in a header named
-`x-amzn-remapped-www-authenticate`, and had no `WWW-Authenticate` header. The
-Lambda sets `WWW-Authenticate` (`AuthenticationError.to_response`,
-`src/azul/chalice.py:254`, and `_default_challenge_middleware`,
-`src/azul/chalice.py:719`), and the OpenAPI spec documents the header under that
-name (`AuthenticationError.headers_spec`, `src/azul/chalice.py:215`, and
-`InvalidBearerRequestError.headers_spec`, `src/azul/chalice.py:539`). A client
-that follows RFC 6750 therefore won't find the challenge. The unit tests can't
-notice, because they don't go through API Gateway. The challenges were
-introduced on this branch. Not filed.
-
-This is documented AWS behavior: for REST APIs, the table in "Amazon API Gateway
-important notes"
-(https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html)
-marks `WWW-Authenticate` as remapped to `X-Amzn-Remapped-WWW-Authenticate` in
-responses from every integration type, Lambda proxy included, with no
-exceptions. AWS gives no reason. The removal of header remapping announced on
-2023-06-14 concerned a different feature, client-controlled remapping of request
-headers. Neither an HTTP API, which Chalice can't generate and which lacks
-private endpoints, nor a CloudFront distribution of our own is a viable way
-around it.
-
-Fix: carry the challenge in a custom header named `Azul-WWW-Authenticate`
-instead, in both places that set it. In the spec, document the header under
-that name, explain that the standard `WWW-Authenticate` header can't be used
-because API Gateway renames it, and tell clients to use the custom header
-instead. `src/azul/terra.py` reads `WWW-Authenticate` from responses of other
-services and is unaffected.
-
-
 ## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
