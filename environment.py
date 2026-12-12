@@ -898,10 +898,10 @@ def env() -> Mapping[str, str | None]:
 
         # The time interval, measured in seconds after a user logs in, during
         # which a user agent may refresh the access tokens that descend from
-        # that login, or use them to obtain personal access tokens (APATs), both
+        # that login, or use them to obtain API tokens (APITs), both
         # via the `/user/token` endpoint. An access token descends from a login
         # if the login yielded it, or if it was obtained by refreshing an access
-        # token that descends from the login. The user's APATs can be used
+        # token that descends from the login. The user's APITs can be used
         # during the same time interval after the user last logged in. Login is
         # done via the Swagger UI's "Authorize" button or the `/user/authorize`
         # endpoint. Once the specified time interval has passed, the user must
@@ -1100,7 +1100,7 @@ def env() -> Mapping[str, str | None]:
         # intervention. If the unattended flag is set, service account
         # credentials will be used for the tests that would otherwise have used
         # an access token for the current user. The downside of unattended mode
-        # is therefore that no APAT functionality will be covered by the IT.
+        # is therefore that no APIT functionality will be covered by the IT.
         #
         'azul_it_flags': None,
 

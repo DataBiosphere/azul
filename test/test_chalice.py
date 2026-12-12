@@ -1,7 +1,7 @@
 from azul.chalice import (
     ReauthorizationRequiredError,
+    UnusableBearerAPITokenError,
     UnusableBearerAccessTokenError,
-    UnusableBearerPersonalAccessTokenError,
 )
 from azul.logging import (
     configure_test_logging,
@@ -26,7 +26,7 @@ class TestBearerTokenErrors(AzulUnitTestCase):
         """
         groups = [
             UnusableBearerAccessTokenError,
-            UnusableBearerPersonalAccessTokenError,
+            UnusableBearerAPITokenError,
             ReauthorizationRequiredError
         ]
 

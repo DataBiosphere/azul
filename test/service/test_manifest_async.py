@@ -873,7 +873,7 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                                                                load_user,
                                                                registered_access_token):
         """
-        Minting a personal access token for the command lines of a finished
+        Minting an API token for the command lines of a finished
         cURL manifest should rely on the verification of the access token in
         the same request, instead of verifying the token a second time.
         """
@@ -914,26 +914,26 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                     self.assertEqual(302, response.status_code)
                 registered_access_token.assert_called_once()
                 token_info.assert_not_called()
-                # The user is looked up while minting the personal access token
+                # The user is looked up while minting the API token
                 load_user.assert_called_once()
                 registered_access_token.reset_mock()
                 load_user.reset_mock()
 
-    @mock.patch.object(UserService, 'mint_personal_access_token')
+    @mock.patch.object(UserService, 'mint_api_token')
     @mock.patch.object(UserService, '_registered_access_token')
     @mock.patch.object(ManifestService, 'sign_manifest_key')
     @mock.patch.object(ManifestService, 'get_manifest_url')
     @mock.patch.object(ManifestService, 'get_cached_manifest_with_key')
     @mock.patch.object(AsyncManifestService, 'inspect_generation')
-    def test_finished_curl_manifest_without_personal_access_token(self,
-                                                                  inspect_generation,
-                                                                  get_cached_manifest_with_key,
-                                                                  get_manifest_url,
-                                                                  sign_manifest_key,
-                                                                  registered_access_token,
-                                                                  mint_personal_access_token):
+    def test_finished_curl_manifest_without_api_token(self,
+                                                      inspect_generation,
+                                                      get_cached_manifest_with_key,
+                                                      get_manifest_url,
+                                                      sign_manifest_key,
+                                                      registered_access_token,
+                                                      mint_api_token):
         """
-        If no personal access token can be minted for the command lines of a
+        If no API token can be minted for the command lines of a
         finished cURL manifest, the command lines should use the access token
         the manifest was requested with.
         """
@@ -959,7 +959,7 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
             signature=b'123'
         )
         for exception in UnknownUserException, UnknownSessionError, ReauthorizationLimitError:
-            mint_personal_access_token.side_effect = exception
+            mint_api_token.side_effect = exception
             with self.subTest(exception=exception.__name__):
                 url = self.base_url.set(path=['fetch', 'manifest', 'files', self.token])
                 response = requests.get(str(url),
@@ -968,8 +968,8 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                 self.assertEqual(200, response.status_code)
                 body = response.json()
                 self.assertEqual(302, body['Status'])
-                mint_personal_access_token.assert_called_once()
-                mint_personal_access_token.reset_mock()
+                mint_api_token.assert_called_once()
+                mint_api_token.reset_mock()
                 for command_line in body['CommandLine'].values():
                     self.assertIn(f'Authorization: Bearer {access_token}', command_line)
 

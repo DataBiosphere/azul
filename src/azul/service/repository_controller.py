@@ -100,7 +100,7 @@ class ExternalDRSAuthenticationRequiredError(AuthorizationError):
 
 
 class RepositoryController(ServiceController):
-    accepts_personal_access_token = True
+    accepts_api_token = True
 
     @cached_property
     def _repository_service(self) -> RepositoryService:

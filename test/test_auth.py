@@ -1,9 +1,9 @@
 from azul.auth import (
+    APITokenAuthentication,
     AccessTokenAuthentication,
     ExchangedAccessTokenAuthentication,
-    PersonalAccessTokenAuthentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAccessTokenAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.lib.attrs import (
     devolve,
@@ -25,8 +25,8 @@ class TestAuthenticationStr(AzulUnitTestCase):
     access_token = 'ya29.' + 'x' * 20
     redacted_access_token = 'ya29.xREDACTEDx'
 
-    apat = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
-    redacted_apat = 'eyJhbGciOiJIUzI1NiJ9.eREDACTED.cREDACTED'
+    apit = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl'
+    redacted_apit = 'eyJhbGciOiJIUzI1NiJ9.eREDACTED.cREDACTED'
 
     def _at_auth(self) -> AccessTokenAuthentication:
         return AccessTokenAuthentication(token=self.access_token,
@@ -34,16 +34,16 @@ class TestAuthenticationStr(AzulUnitTestCase):
                                          expiration=42,
                                          service_account=False)
 
-    def _apat_auth(self) -> PersonalAccessTokenAuthentication:
-        return PersonalAccessTokenAuthentication(token=self.apat,
-                                                 identity='123',
-                                                 jti='7',
-                                                 iat=41)
+    def _apit_auth(self) -> APITokenAuthentication:
+        return APITokenAuthentication(token=self.apit,
+                                      identity='123',
+                                      jti='7',
+                                      iat=41)
 
     def test_unverified(self):
         for cls, token, redacted_token in [
             (UnverifiedAccessTokenAuthentication, self.access_token, self.redacted_access_token),
-            (UnverifiedPersonalAccessTokenAuthentication, self.apat, self.redacted_apat)
+            (UnverifiedAPITokenAuthentication, self.apit, self.redacted_apit)
         ]:
             with self.subTest(cls=cls.__name__):
                 auth = cls(token)
@@ -62,29 +62,29 @@ class TestAuthenticationStr(AzulUnitTestCase):
             str(self._at_auth())
         )
 
-    def test_personal_access_token(self):
+    def test_api_token(self):
         self.assertEqual(
-            f'PersonalAccessTokenAuthentication('
-            f'token={self.redacted_apat!r}, '
+            f'APITokenAuthentication('
+            f'token={self.redacted_apit!r}, '
             f'identity={"123"!r}, '
             f'jti={"7"!r}, '
             f'iat=41)',
-            str(self._apat_auth())
+            str(self._apit_auth())
         )
 
     def test_exchanged_access_token(self):
         # A nested authentication is redacted, too
         auth = devolve(ExchangedAccessTokenAuthentication,
                        self._at_auth(),
-                       apat=self._apat_auth())
+                       apit=self._apit_auth())
         self.assertEqual(
             f'ExchangedAccessTokenAuthentication('
             f'token={self.redacted_access_token!r}, '
             f'identity={"123"!r}, '
             f'expiration=42, '
             f'service_account=False, '
-            f'apat={self._apat_auth()})',
+            f'apit={self._apit_auth()})',
             str(auth)
         )
         self.assertNotIn(self.access_token, str(auth))
-        self.assertNotIn(self.apat, str(auth))
+        self.assertNotIn(self.apit, str(auth))

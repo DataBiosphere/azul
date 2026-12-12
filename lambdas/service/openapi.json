@@ -1131,7 +1131,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -3043,7 +3043,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -4956,7 +4956,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -6847,7 +6847,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -6936,7 +6936,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -8669,7 +8669,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -10380,7 +10380,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -12105,7 +12105,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -12202,7 +12202,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -13942,7 +13942,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     }
@@ -14008,7 +14008,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14134,7 +14134,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14270,7 +14270,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14514,7 +14514,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14583,7 +14583,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14690,7 +14690,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },
@@ -14795,7 +14795,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredPersonalAccessTokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
+                                "description": "\nA challenge as specified by [RFC 6750, section 3][1]. If the\nrequest carried a bearer token, and this application or the\nauthorization server rejected it, the `error` attribute of the\nchallenge is `invalid_token`, and its `error_description`\nattribute explains why, for example:\n\n`Bearer error=\"invalid_token\", error_description=\"ExpiredAPITokenError\"`\n\nIf the request didn't carry a bearer token, the challenge has no\nattributes: `Bearer`.\n\n[1]: https://www.rfc-editor.org/rfc/rfc6750#section-3\n"
                             }
                         }
                     },

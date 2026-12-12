@@ -19,27 +19,27 @@ from azul import (
 )
 from azul.auth import (
     Authentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAccessTokenAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.chalice import (
+    APITokensNotSupportedError,
     AuthenticationError,
     Controller,
-    DeauthorizedBearerPersonalAccessTokenError,
+    DeauthorizedBearerAPITokenError,
     DocumentedError,
-    ExpiredBearerPersonalAccessTokenError,
+    ExpiredBearerAPITokenError,
+    InvalidBearerAPITokenError,
     InvalidBearerAccessTokenError,
-    InvalidBearerPersonalAccessTokenError,
     InvalidBearerRequestError,
     InvalidBearerTokenSyntaxError,
     MalformedAuthorizationHeaderError,
-    OrphanedBearerPersonalAccessTokenError,
-    PersonalAccessTokensNotSupportedError,
+    OrphanedBearerAPITokenError,
     RejectedBearerAccessTokenError,
     RepositoryRejectedBearerAccessTokenError,
     RepositoryRejectedExchangedAccessTokenError,
-    RevokedBearerPersonalAccessTokenError,
-    SuspendedBearerPersonalAccessTokenError,
+    RevokedBearerAPITokenError,
+    SuspendedBearerAPITokenError,
     UnsupportedAuthorizationSchemeError,
 )
 from azul.filters import (
@@ -72,13 +72,13 @@ from azul.service.source_controller import (
     SourceController,
 )
 from azul.service.user_service import (
-    DeauthorizedPersonalAccessTokenError,
-    ExpiredPersonalAccessTokenError,
-    InauthenticPersonalAccessTokenError,
-    OrphanedPersonalAccessTokenError,
+    DeauthorizedAPITokenError,
+    ExpiredAPITokenError,
+    InauthenticAPITokenError,
+    OrphanedAPITokenError,
     RejectedAccessTokenError,
-    RevokedPersonalAccessTokenError,
-    SuspendedPersonalAccessTokenError,
+    RevokedAPITokenError,
+    SuspendedAPITokenError,
     UserService,
 )
 
@@ -279,23 +279,23 @@ class ServiceController(SourceController,
         `Authorization` header is malformed, or because :meth:`_authentication`
         rejects the token in that header.
         """
-        if self.accepts_personal_access_token:
-            apat_cases: list[type[AuthenticationError]] = [
-                InvalidBearerPersonalAccessTokenError,
-                ExpiredBearerPersonalAccessTokenError,
-                OrphanedBearerPersonalAccessTokenError,
-                RevokedBearerPersonalAccessTokenError,
-                SuspendedBearerPersonalAccessTokenError,
-                DeauthorizedBearerPersonalAccessTokenError
+        if self.accepts_api_token:
+            apit_cases: list[type[AuthenticationError]] = [
+                InvalidBearerAPITokenError,
+                ExpiredBearerAPITokenError,
+                OrphanedBearerAPITokenError,
+                RevokedBearerAPITokenError,
+                SuspendedBearerAPITokenError,
+                DeauthorizedBearerAPITokenError
             ]
         else:
-            apat_cases = []
+            apit_cases = []
         return [
             UnsupportedAuthorizationSchemeError,
             InvalidBearerTokenSyntaxError,
             InvalidBearerAccessTokenError,
             RejectedBearerAccessTokenError,
-            *apat_cases
+            *apit_cases
         ]
 
     @property
@@ -304,7 +304,7 @@ class ServiceController(SourceController,
         The cases in which an endpoint responds with a 401 because the
         repository rejected an access token.
         """
-        if self.accepts_personal_access_token:
+        if self.accepts_api_token:
             return [
                 RepositoryRejectedBearerAccessTokenError,
                 RepositoryRejectedExchangedAccessTokenError
@@ -319,12 +319,12 @@ class ServiceController(SourceController,
         `Authorization` header is malformed, or because :meth:`_authentication`
         doesn't accept the kind of token in that header.
         """
-        if self.accepts_personal_access_token:
+        if self.accepts_api_token:
             return [MalformedAuthorizationHeaderError]
         else:
             return [
                 MalformedAuthorizationHeaderError,
-                PersonalAccessTokensNotSupportedError
+                APITokensNotSupportedError
             ]
 
     @property
@@ -333,21 +333,21 @@ class ServiceController(SourceController,
 
     def _authentication(self) -> Authentication | None:
         authentication = super()._authentication()
-        if isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication):
+        if isinstance(authentication, UnverifiedAPITokenAuthentication):
             try:
                 authentication = self._user_service.exchange_token(authentication)
-            except InauthenticPersonalAccessTokenError as e:
-                raise InvalidBearerPersonalAccessTokenError(cause=e)
-            except ExpiredPersonalAccessTokenError as e:
-                raise ExpiredBearerPersonalAccessTokenError(cause=e)
-            except OrphanedPersonalAccessTokenError as e:
-                raise OrphanedBearerPersonalAccessTokenError(cause=e)
-            except RevokedPersonalAccessTokenError as e:
-                raise RevokedBearerPersonalAccessTokenError(cause=e)
-            except SuspendedPersonalAccessTokenError as e:
-                raise SuspendedBearerPersonalAccessTokenError(cause=e)
-            except DeauthorizedPersonalAccessTokenError as e:
-                raise DeauthorizedBearerPersonalAccessTokenError(cause=e)
+            except InauthenticAPITokenError as e:
+                raise InvalidBearerAPITokenError(cause=e)
+            except ExpiredAPITokenError as e:
+                raise ExpiredBearerAPITokenError(cause=e)
+            except OrphanedAPITokenError as e:
+                raise OrphanedBearerAPITokenError(cause=e)
+            except RevokedAPITokenError as e:
+                raise RevokedBearerAPITokenError(cause=e)
+            except SuspendedAPITokenError as e:
+                raise SuspendedBearerAPITokenError(cause=e)
+            except DeauthorizedAPITokenError as e:
+                raise DeauthorizedBearerAPITokenError(cause=e)
         elif isinstance(authentication, UnverifiedAccessTokenAuthentication):
             try:
                 authentication = self._user_service.verify_access_token(authentication)

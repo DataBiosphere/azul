@@ -60,8 +60,8 @@ from azul import (
 from azul.auth import (
     Authentication,
     ExchangedAccessTokenAuthentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
     rfc6749_nqschar,
 )
 from azul.csp import (
@@ -219,7 +219,7 @@ class AuthenticationError(ChaliceUnhandledError,
             challenge is `invalid_token`, and its `error_description`
             attribute explains why, for example:
 
-            `Bearer error="invalid_token", error_description="ExpiredPersonalAccessTokenError"`
+            `Bearer error="invalid_token", error_description="ExpiredAPITokenError"`
 
             If the request didn't carry a bearer token, the challenge has no
             attributes: `Bearer`.
@@ -447,13 +447,13 @@ class RepositoryRejectedBearerAccessTokenError(UnusableBearerAccessTokenError,
     """
 
 
-class UnusableBearerPersonalAccessTokenError(InvalidBearerTokenError):
+class UnusableBearerAPITokenError(InvalidBearerTokenError):
     """
     This application rejected the personal access token in the request.
     """
 
 
-class InvalidBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
+class InvalidBearerAPITokenError(UnusableBearerAPITokenError):
     """
     The personal access token in the request is malformed or wasn't signed by
     this application.
@@ -463,7 +463,7 @@ class InvalidBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenErr
         super().__init__('Personal access token is not valid', cause=cause)
 
 
-class ExpiredBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
+class ExpiredBearerAPITokenError(UnusableBearerAPITokenError):
     """
     The personal access token has expired.
     """
@@ -472,7 +472,7 @@ class ExpiredBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenErr
         super().__init__('Personal access token has expired', cause=cause)
 
 
-class OrphanedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
+class OrphanedBearerAPITokenError(UnusableBearerAPITokenError):
     """
     This application has no record of the authorization of this application
     by the user the personal access token was issued to, for example
@@ -483,7 +483,7 @@ class OrphanedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenEr
         super().__init__("Application has no record of the token's owner", cause=cause)
 
 
-class RevokedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError):
+class RevokedBearerAPITokenError(UnusableBearerAPITokenError):
     """
     The personal access token was revoked.
     """
@@ -492,8 +492,8 @@ class RevokedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenErr
         super().__init__('Personal access token has been revoked', cause=cause)
 
 
-class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError,
-                                                 ReauthorizationRequiredError):
+class DeauthorizedBearerAPITokenError(UnusableBearerAPITokenError,
+                                      ReauthorizationRequiredError):
     """
     The authorization of this application by the user the personal access
     token was issued to was revoked or has expired.
@@ -503,8 +503,8 @@ class DeauthorizedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTok
         super().__init__('Authorization was revoked or has expired', cause=cause)
 
 
-class SuspendedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenError,
-                                              LapsedAuthorizationError):
+class SuspendedBearerAPITokenError(UnusableBearerAPITokenError,
+                                   LapsedAuthorizationError):
     """
     The user the personal access token was issued to last authorized this
     application more than {hours} hours ago. The token becomes usable again
@@ -515,7 +515,7 @@ class SuspendedBearerPersonalAccessTokenError(UnusableBearerPersonalAccessTokenE
         super().__init__('Personal access token is suspended', cause=cause)
 
 
-class RepositoryRejectedExchangedAccessTokenError(UnusableBearerPersonalAccessTokenError,
+class RepositoryRejectedExchangedAccessTokenError(UnusableBearerAPITokenError,
                                                   RepositoryRejectedAccessTokenError):
     """
     The repository rejected the OAuth 2.0 access token that this application
@@ -558,7 +558,7 @@ class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
         super().__init__('Malformed Authorization header')
 
 
-class PersonalAccessTokensNotSupportedError(InvalidBearerRequestError):
+class APITokensNotSupportedError(InvalidBearerRequestError):
     """
     A personal access token was provided, but the endpoint does not accept
     those.
@@ -1586,10 +1586,10 @@ class AzulChaliceApp(Chalice):
 class Controller:
     app: AzulChaliceApp
 
-    #: Whether the endpoints handled by this controller accept a personal
-    #: access token (APAT) as the credentials of the requesting user.
+    #: Whether the endpoints handled by this controller accept an API token
+    #: (APIT) as the credentials of the requesting user.
     #:
-    accepts_personal_access_token: ClassVar[bool] = False
+    accepts_api_token: ClassVar[bool] = False
 
     @property
     def lambda_context(self) -> LambdaContext:
@@ -1604,10 +1604,10 @@ class Controller:
         if authentication is not None:
             assert isinstance(authentication, UnverifiedAuthentication)
             if (
-                isinstance(authentication, UnverifiedPersonalAccessTokenAuthentication)
-                and not self.accepts_personal_access_token
+                isinstance(authentication, UnverifiedAPITokenAuthentication)
+                and not self.accepts_api_token
             ):
-                raise PersonalAccessTokensNotSupportedError
+                raise APITokensNotSupportedError
         return authentication
 
     def _query_params(self, request: Request) -> MultiDict:

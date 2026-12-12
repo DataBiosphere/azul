@@ -55,11 +55,11 @@ from azul import (
     config,
 )
 from azul.auth import (
+    APITokenAuthentication,
     AccessTokenAuthentication,
     ExchangedAccessTokenAuthentication,
-    PersonalAccessTokenAuthentication,
+    UnverifiedAPITokenAuthentication,
     UnverifiedAccessTokenAuthentication,
-    UnverifiedPersonalAccessTokenAuthentication,
 )
 from azul.deployment import (
     aws,
@@ -132,26 +132,26 @@ class Session(JSONTypedDict):
     """
     The access tokens that descend from one authorization of this application by
     a user, i.e., from one completion of the authorization code flow, or, for
-    the user's APAT session, those obtained in exchange for the user's APATs. A
+    the user's APIT session, those obtained in exchange for the user's APITs. A
     token never crosses from one session to another. This prevents a thief from
     using a stolen access token to perpetuate their access past the
     reauthorization limit.
 
     A client continues a session by presenting one of its access tokens to
-    :meth:`UserService.refresh`. The APAT session is started or continued by
+    :meth:`UserService.refresh`. The APIT session is started or continued by
     :meth:`UserService.exchange_token`. A session ends when
 
     - its last access token expires
 
-    - it exceeds the reauthorization limit, unless it is the APAT session,
+    - it exceeds the reauthorization limit, unless it is the APIT session,
       which is merely suspended
 
-    - it is the APAT session and the user authorizes this application again
+    - it is the APIT session and the user authorizes this application again
 
-    - it is the earliest started of :attr:`UserService.max_sessions` non-APAT
+    - it is the earliest started of :attr:`UserService.max_sessions` non-APIT
       sessions when the user starts another one
 
-    - the user revokes their APATs
+    - the user revokes their APITs
 
     - the item representing the user expires
 
@@ -162,7 +162,7 @@ class Session(JSONTypedDict):
     usable until then.
     """
     #: The Unix timestamp of the authorization that started the session. For
-    #: the APAT session, that of the user's most recent authorization.
+    #: the APIT session, that of the user's most recent authorization.
     authorization_time: int
     #: The session's access tokens that haven't expired, oldest first
     access_tokens: list[StoredAccessToken]
@@ -201,16 +201,16 @@ class User(JSONTypedDict):
     #: application
     authorization_time: int
 
-    #: The user's sessions, by ID. The APAT session is the one under
-    #: :attr:`UserService.apat_session_id`, the ID of every other session is a
+    #: The user's sessions, by ID. The APIT session is the one under
+    #: :attr:`UserService.apit_session_id`, the ID of every other session is a
     #: random UUID. The item holds the sessions in a single attribute, as a JSON
     #: string.
     sessions: dict[str, Session]
 
-    #: APATs with a jti below this value are considered revoked
+    #: APITs with a jti below this value are considered revoked
     min_jti: int
 
-    #: The jti to assign to the APAT requested next
+    #: The jti to assign to the APIT requested next
     max_jti: int
 
     #: The Unix timestamp at which the item representing the user was created.
@@ -252,51 +252,51 @@ class ServiceAccountException(UnknownUserException):
     """
 
 
-class InvalidPersonalAccessTokenError(Exception):
+class InvalidAPITokenError(Exception):
     """
-    The token is a JWT but not a usable APAT. Subclasses represent the specific
+    The token is a JWT but not a usable APIT. Subclasses represent the specific
     reasons.
     """
 
 
-class InauthenticPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class InauthenticAPITokenError(InvalidAPITokenError):
     """
-    The APAT is malformed or wasn't signed by this application.
-    """
-
-
-class ExpiredPersonalAccessTokenError(InvalidPersonalAccessTokenError):
-    """
-    The APAT has expired.
+    The APIT is malformed or wasn't signed by this application.
     """
 
 
-class OrphanedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class ExpiredAPITokenError(InvalidAPITokenError):
     """
-    The item for the APAT's owner in the user table no longer exists, typically
+    The APIT has expired.
+    """
+
+
+class OrphanedAPITokenError(InvalidAPITokenError):
+    """
+    The item for the APIT's owner in the user table no longer exists, typically
     because it expired.
     """
 
 
-class RevokedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class RevokedAPITokenError(InvalidAPITokenError):
     """
-    The APAT's JWT ID is absent or outside the range of JWT IDs that are valid
-    for its user, typically because the user revoked the APAT.
+    The APIT's JWT ID is absent or outside the range of JWT IDs that are valid
+    for its user, typically because the user revoked the APIT.
     """
 
 
-class SuspendedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class SuspendedAPITokenError(InvalidAPITokenError):
     """
-    The most recent authorization of this application by the user the APAT was
-    minted for is too long ago. The APAT becomes usable again once the user
+    The most recent authorization of this application by the user the APIT was
+    minted for is too long ago. The APIT becomes usable again once the user
     authorizes this application again.
     """
 
 
-class DeauthorizedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
+class DeauthorizedAPITokenError(InvalidAPITokenError):
     """
     The authorization server rejected the refresh token or the stored access
-    token of the user the APAT was minted for, typically because the user's
+    token of the user the APIT was minted for, typically because the user's
     authorization of this application was revoked or has expired.
     """
 
@@ -314,13 +314,13 @@ class ReauthorizationLimitError(Exception):
     """
     The authorization of this application that started the session of the
     OAuth 2.0 access token is too long ago for the token to be refreshed or for
-    an APAT to be minted with it.
+    an APIT to be minted with it.
     """
 
 
 class UnknownSessionError(Exception):
     """
-    The OAuth 2.0 access token doesn't belong to any of its user's non-APAT
+    The OAuth 2.0 access token doesn't belong to any of its user's non-APIT
     sessions. This can happen in the following rare or transitional
     situations:
 
@@ -341,7 +341,7 @@ class UserService:
     This class persists both, along with other information about the user. It
     verifies the access tokens presented to this application, including those
     of service accounts, obtains fresh access tokens for users, and mints,
-    exchanges and revokes their personal access tokens (APATs).
+    exchanges and revokes their API tokens (APITs).
     """
 
     #: The OAuth 2.0 scopes a user must grant when authorizing this
@@ -379,10 +379,10 @@ class UserService:
     #:
     _default_expiration = 180 * 24 * 60 * 60
 
-    #: The number of seconds after it is minted that an APAT expires. A revoked
-    #: or suspended APAT is unusable before then.
+    #: The number of seconds after it is minted that an APIT expires. A revoked
+    #: or suspended APIT is unusable before then.
     #:
-    apat_expiration = 7 * 24 * 60 * 60
+    apit_expiration = 7 * 24 * 60 * 60
 
     #: A registered access token is verified again with the authorization
     #: server once this many seconds have passed since it was last verified
@@ -394,16 +394,16 @@ class UserService:
     #:
     refresh_window = 15 * 60
 
-    #: The maximum number of sessions a user can have, not counting the APAT
+    #: The maximum number of sessions a user can have, not counting the APIT
     #: session. Authorizing this application once more evicts the session
     #: that started earliest.
     #:
     max_sessions = 10
 
     #: The ID of the session of the access tokens obtained in exchange for a
-    #: user's APATs. The user's APATs share that session.
+    #: user's APITs. The user's APITs share that session.
     #:
-    apat_session_id = 'apat'
+    apit_session_id = 'apit'
 
     @cached_property
     def _oauth_client(self) -> OAuth2Client:
@@ -420,12 +420,12 @@ class UserService:
         return config.google_oauth2_client_id
 
     @cached_property
-    def _apat_public_key(self) -> EllipticCurvePublicKey:
+    def _apit_public_key(self) -> EllipticCurvePublicKey:
         try:
-            with open_resource('apat_public_key.json') as f:
+            with open_resource('apit_public_key.json') as f:
                 jwk = json.load(f)
         except NotInLambdaContextException:
-            response = aws.kms.get_public_key(KeyId=config.apat_kms_key.alias)
+            response = aws.kms.get_public_key(KeyId=config.apit_kms_key.alias)
             public_key = load_der_public_key(response['PublicKey'])
             assert isinstance(public_key, EllipticCurvePublicKey), type(public_key)
             return public_key
@@ -435,8 +435,8 @@ class UserService:
             return public_key
 
     @property
-    def apat_public_key_for_outsourcing(self) -> JSON:
-        return json.loads(ECAlgorithm.to_jwk(self._apat_public_key))
+    def apit_public_key_for_outsourcing(self) -> JSON:
+        return json.loads(ECAlgorithm.to_jwk(self._apit_public_key))
 
     @property
     def _dynamodb(self):
@@ -529,16 +529,16 @@ class UserService:
         """
         Add a session of the given ID to the sessions of the given user, holding
         the given access token, which the user just obtained by authorizing this
-        application. End the APAT session, drop the sessions that can't be
+        application. End the APIT session, drop the sessions that can't be
         continued and, if necessary, evict the sessions that started earliest.
         """
         self._prune_sessions(user)
         sessions = user['sessions']
         authorization_time = user['authorization_time']
-        # The access tokens in the APAT session descend from an earlier
+        # The access tokens in the APIT session descend from an earlier
         # authorization, which may have been revoked since. The next exchange of
-        # an APAT starts a new APAT session with the user's new refresh token.
-        sessions.pop(self.apat_session_id, None)
+        # an APIT starts a new APIT session with the user's new refresh token.
+        sessions.pop(self.apit_session_id, None)
         for id, session in list(sessions.items()):
             # Sessions past the limit can't be continued
             if self._is_past_limit(session):
@@ -567,13 +567,13 @@ class UserService:
     def _identity(self, user: User) -> str:
         return self._encode_identity(user['iss'], user['sub'])
 
-    _apat_algorithm = 'ES256'
+    _apit_algorithm = 'ES256'
 
     @cached_property
     def _jwt(self) -> PyJWT:
         jwt = PyJWT()
-        jwt._jws.unregister_algorithm(self._apat_algorithm)
-        jwt._jws.register_algorithm(self._apat_algorithm, KMSSigningAlgorithm())
+        jwt._jws.unregister_algorithm(self._apit_algorithm)
+        jwt._jws.register_algorithm(self._apit_algorithm, KMSSigningAlgorithm())
         return jwt
 
     def verify_access_token(self,
@@ -869,20 +869,20 @@ class UserService:
                              accepted['time'], authorized_until)
         return user
 
-    def mint_personal_access_token(self,
-                                   at_auth: AccessTokenAuthentication
-                                   ) -> PersonalAccessTokenAuthentication:
+    def mint_api_token(self,
+                       at_auth: AccessTokenAuthentication
+                       ) -> APITokenAuthentication:
         """
         Given a valid access token for a user, issue a long-lived,
-        application-specific, personal access token (APAT) for the same user.
+        application-specific, API token (APIT) for the same user.
         The token must be kept confidential, not because it contains secrets,
         but because it can be used to authenticate a request to the application,
         thereby providing access to any operation the user is permitted to
-        perform. The APAT can be thought of as a proxy secret for the user's
+        perform. The APIT can be thought of as a proxy secret for the user's
         refresh token.
 
         :raise UnknownSessionError: if the access token doesn't belong to one
-                                    of its user's sessions, other than the APAT
+                                    of its user's sessions, other than the APIT
                                     session
 
         :raise ReauthorizationLimitError: if the authorization that started the
@@ -890,7 +890,7 @@ class UserService:
                                           :attr:`Config.reauthorization_limit`
                                           seconds ago
         """
-        log.info('Minting APAT for %s', at_auth)
+        log.info('Minting APIT for %s', at_auth)
         self._reject_service_accounts(at_auth)
 
         def callback(user: User) -> int:
@@ -903,53 +903,52 @@ class UserService:
         now = self._now()
         payload = {
             'sub': at_auth.identity(),
-            'exp': now + self.apat_expiration,
+            'exp': now + self.apit_expiration,
             'iat': now,
             'jti': str(jti)
         }
-        apat = self._jwt.encode(payload,
-                                key=config.apat_kms_key.alias,
-                                algorithm=self._apat_algorithm)
-        uapat_auth = UnverifiedPersonalAccessTokenAuthentication(token=apat)
-        apat_auth = self.verify_personal_access_token(uapat_auth)
-        log.info('Minted %s for %s', apat_auth, at_auth)
-        return apat_auth
+        apit = self._jwt.encode(payload,
+                                key=config.apit_kms_key.alias,
+                                algorithm=self._apit_algorithm)
+        uapit_auth = UnverifiedAPITokenAuthentication(token=apit)
+        apit_auth = self.verify_api_token(uapit_auth)
+        log.info('Minted %s for %s', apit_auth, at_auth)
+        return apit_auth
 
-    def verify_personal_access_token(self,
-                                     uapat_auth: UnverifiedPersonalAccessTokenAuthentication
-                                     ) -> PersonalAccessTokenAuthentication:
+    def verify_api_token(self,
+                         uapit_auth: UnverifiedAPITokenAuthentication
+                         ) -> APITokenAuthentication:
         """
-        Verify the signature and expiration of the given APAT. Determining
-        whether the APAT was revoked is not part of verification.
+        Verify the signature and expiration of the given APIT. Determining
+        whether the APIT was revoked is not part of verification.
 
-        :raise InvalidPersonalAccessTokenError: if the APAT is malformed, its
-                                                signature is invalid or it has
-                                                expired
+        :raise InvalidAPITokenError: if the APIT is malformed, its signature is
+                                     invalid or it has expired
         """
         try:
-            claims = self._jwt.decode(uapat_auth.token,
-                                      key=self._apat_public_key,
-                                      algorithms=[self._apat_algorithm])
+            claims = self._jwt.decode(uapit_auth.token,
+                                      key=self._apit_public_key,
+                                      algorithms=[self._apit_algorithm])
         except jwt.exceptions.ExpiredSignatureError as e:
-            log.warning('Expired APAT %s', uapat_auth, exc_info=e)
-            raise ExpiredPersonalAccessTokenError from e
+            log.warning('Expired APIT %s', uapit_auth, exc_info=e)
+            raise ExpiredAPITokenError from e
         except jwt.exceptions.PyJWTError as e:
-            log.warning('Invalid APAT %s', uapat_auth, exc_info=e)
-            raise InauthenticPersonalAccessTokenError from e
+            log.warning('Invalid APIT %s', uapit_auth, exc_info=e)
+            raise InauthenticAPITokenError from e
         else:
-            assert_redactable(uapat_auth.token)
-            return PersonalAccessTokenAuthentication(token=uapat_auth.token,
-                                                     identity=claims['sub'],
-                                                     jti=claims.get('jti'),
-                                                     iat=claims['iat'])
+            assert_redactable(uapit_auth.token)
+            return APITokenAuthentication(token=uapit_auth.token,
+                                          identity=claims['sub'],
+                                          jti=claims.get('jti'),
+                                          iat=claims['iat'])
 
     def exchange_token(self,
-                       uapat_auth: UnverifiedPersonalAccessTokenAuthentication
+                       uapit_auth: UnverifiedAPITokenAuthentication
                        ) -> ExchangedAccessTokenAuthentication:
         """
-        Return an access token in exchange for a valid APAT. For an APAT to be
+        Return an access token in exchange for a valid APIT. For an APIT to be
         considered valid, it must be signed, it must not be expired, it must
-        not have been revoked, and the user owning the APAT must have logged in
+        not have been revoked, and the user owning the APIT must have logged in
         within the last :attr:`Config.reauthorization_limit` seconds.
 
         The returned access token is not necessarily obtained fresh from the
@@ -958,41 +957,39 @@ class UserService:
         application, up to :attr:`reverification_interval` seconds ago, without
         this method noticing.
 
-        :raise InvalidPersonalAccessTokenError: The APAT cannot be used to
-                                                obtain an access token, either
-                                                permanently or temporarily. See
-                                                the specific subclasses of
-                                                the exception for details.
+        :raise InvalidAPITokenError: The APIT cannot be used to obtain an access
+                                     token, either permanently or temporarily.
+                                     See the specific subclasses of the
+                                     exception for details.
         """
-        log.info('Getting access token for APAT %s', uapat_auth)
-        apat_auth = self.verify_personal_access_token(uapat_auth)
+        log.info('Getting access token for APIT %s', uapit_auth)
+        apit_auth = self.verify_api_token(uapit_auth)
 
         def callback(user: User) -> AccessTokenAuthentication:
-            at_auth = self._stored_access_token(user, apat_auth)
+            at_auth = self._stored_access_token(user, apit_auth)
             if at_auth is None:
-                at_auth = self._refreshed_access_token(user, apat_auth)
+                at_auth = self._refreshed_access_token(user, apit_auth)
             return at_auth
 
         try:
-            user, at_auth = self._update_user(apat_auth.identity(), callback)
+            user, at_auth = self._update_user(apit_auth.identity(), callback)
         except UnknownUserException as e:
-            log.warning('Unknown user of %s', apat_auth, exc_info=e)
-            raise OrphanedPersonalAccessTokenError from e
-        exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apat=apat_auth)
-        log.info('Exchanged %s for %s', exchanged_auth, apat_auth)
+            log.warning('Unknown user of %s', apit_auth, exc_info=e)
+            raise OrphanedAPITokenError from e
+        exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apit=apit_auth)
+        log.info('Exchanged %s for %s', exchanged_auth, apit_auth)
         return exchanged_auth
 
     def _refreshed_access_token(self,
                                 user: User,
-                                apat_auth: PersonalAccessTokenAuthentication
+                                apit_auth: APITokenAuthentication
                                 ) -> AccessTokenAuthentication:
         """
         Obtain a fresh access token for the given user, in exchange for the
-        given APAT, register it and add it to the user's APAT session.
+        given APIT, register it and add it to the user's APIT session.
 
-        :raise DeauthorizedPersonalAccessTokenError: if the authorization server
-                                                     rejects the user's refresh
-                                                     token
+        :raise DeauthorizedAPITokenError: if the authorization server rejects
+                                          the user's refresh token
         """
         try:
             response = self._oauth_client.token_for_refresh(
@@ -1003,8 +1000,8 @@ class UserService:
         except InvalidRefreshTokenError as e:
             log.warning('Unable to exchange %s for an access token. '
                         "The user's refresh token is invalid or has been revoked",
-                        apat_auth, exc_info=e)
-            raise DeauthorizedPersonalAccessTokenError from e
+                        apit_auth, exc_info=e)
+            raise DeauthorizedAPITokenError from e
         else:
             at_auth = AccessTokenAuthentication(
                 token=response['access_token'],
@@ -1019,46 +1016,46 @@ class UserService:
             self._register_access_token(at_auth)
             access_token = StoredAccessToken(access_token=at_auth.token,
                                              expiration=at_auth.expiration)
-            user['sessions'][self.apat_session_id]['access_tokens'].append(access_token)
+            user['sessions'][self.apit_session_id]['access_tokens'].append(access_token)
             return at_auth
 
     def _stored_access_token(self,
                              user: User,
-                             apat_auth: PersonalAccessTokenAuthentication
+                             apit_auth: APITokenAuthentication
                              ) -> AccessTokenAuthentication | None:
         """
-        Return the newest access token in the APAT session of the given user if
-        it can be exchanged for the given APAT, or None if a fresh one is
-        needed. Start the APAT session if necessary.
+        Return the newest access token in the APIT session of the given user if
+        it can be exchanged for the given APIT, or None if a fresh one is
+        needed. Start the APIT session if necessary.
 
-        :raise InvalidPersonalAccessTokenError: See :meth:`exchange_token`
+        :raise InvalidAPITokenError: See :meth:`exchange_token`
         """
-        # An APAT issued before the user's item was created was minted for an
+        # An APIT issued before the user's item was created was minted for an
         # earlier item, one that expired. Without this check, it would become
-        # valid again as the user mints new APATs, since the jti range of the
+        # valid again as the user mints new APITs, since the jti range of the
         # new item starts over at 0.
-        if apat_auth.iat < user.get('creation_time', 0):
+        if apit_auth.iat < user.get('creation_time', 0):
             log.warning('%s was minted before the user item was created at %d',
-                        apat_auth, user['creation_time'])
-            raise OrphanedPersonalAccessTokenError
-        jti = apat_auth.jti
+                        apit_auth, user['creation_time'])
+            raise OrphanedAPITokenError
+        jti = apit_auth.jti
         if jti is None or not (user['min_jti'] <= int(jti) < user['max_jti']):
             log.warning('The jti of %s is out of range [%d, %d)',
-                        apat_auth, user['min_jti'], user['max_jti'])
-            raise RevokedPersonalAccessTokenError
+                        apit_auth, user['min_jti'], user['max_jti'])
+            raise RevokedAPITokenError
         self._prune_sessions(user)
-        session = user['sessions'].setdefault(self.apat_session_id, Session(
+        session = user['sessions'].setdefault(self.apit_session_id, Session(
             authorization_time=user['authorization_time'],
             access_tokens=[]
         ))
         if self._is_past_limit(session):
             log.warning('Unable to exchange %s for an access token. '
-                        'The user needs to log in again', apat_auth)
-            raise SuspendedPersonalAccessTokenError
+                        'The user needs to log in again', apit_auth)
+            raise SuspendedAPITokenError
         at_auth: AccessTokenAuthentication | None
         access_tokens = session['access_tokens']
         # The access token must remain valid for the rest of the request. Only
-        # the REST API Lambda handles requests authenticated with an APAT.
+        # the REST API Lambda handles requests authenticated with an APIT.
         min_expiration = self._now() + 2 * config.api_gateway_lambda_timeout
         if not access_tokens or access_tokens[-1]['expiration'] < min_expiration:
             at_auth = None
@@ -1068,9 +1065,9 @@ class UserService:
                 at_auth = self._registered_access_token(uat_auth)
             except InvalidAccessTokenError as e:
                 log.warning("Unable to exchange %s for an access token. "
-                            "The access token from the user's APAT session is no longer valid",
-                            apat_auth, exc_info=e)
-                raise DeauthorizedPersonalAccessTokenError from e
+                            "The access token from the user's APIT session is no longer valid",
+                            apit_auth, exc_info=e)
+                raise DeauthorizedAPITokenError from e
             else:
                 if at_auth is None:
                     # A refresh confirms that the user's authorization of this
@@ -1094,7 +1091,7 @@ class UserService:
 
         :raise UnknownSessionError: A fresh access token is needed but the
                                     given token doesn't belong to one of its
-                                    user's sessions, other than the APAT
+                                    user's sessions, other than the APIT
                                     session
 
         :raise ReauthorizationLimitError: A fresh access token is needed but
@@ -1133,7 +1130,7 @@ class UserService:
     def _session(self, user: User, at_auth: AccessTokenAuthentication) -> Session:
         """
         Return the session of the given user that the given access token belongs
-        to, excluding the APAT session, after dropping expired access tokens and
+        to, excluding the APIT session, after dropping expired access tokens and
         sessions from the user.
 
         :raise UnknownSessionError: if there is no such session
@@ -1208,14 +1205,14 @@ class UserService:
         session['access_tokens'].append(access_token)
         return response
 
-    def revoke_personal_access_tokens(self,
-                                      at_auth: AccessTokenAuthentication
-                                      ) -> None:
+    def revoke_api_tokens(self,
+                          at_auth: AccessTokenAuthentication
+                          ) -> None:
         """
-        Revoke all APATs for the user identified by the given access token, and
+        Revoke all APITs for the user identified by the given access token, and
         end all of the user's sessions.
         """
-        log.info('Revoking all APATs for %s', at_auth)
+        log.info('Revoking all APITs for %s', at_auth)
         self._reject_service_accounts(at_auth)
 
         def callback(user: User) -> None:
@@ -1245,7 +1242,7 @@ class UserService:
     def _session_id(self, user: User, at_auth: AccessTokenAuthentication) -> str:
         """
         The ID of the session of the given user that the given access token
-        belongs to, excluding the APAT session.
+        belongs to, excluding the APIT session.
 
         :raise UnknownSessionError: if there is no such session
         """
@@ -1253,7 +1250,7 @@ class UserService:
         ids = [
             id
             for id, session in sessions.items()
-            if id != self.apat_session_id
+            if id != self.apit_session_id
             if any(t['access_token'] == at_auth.token for t in session['access_tokens'])
         ]
         if ids:
@@ -1268,7 +1265,7 @@ class UserService:
         Retrieve previously stored information about the user of the given
         identity, as encoded by :meth:`_encode_identity`, or None if there is
         none. A verified access token carries the identity of its user, and so
-        does the ``sub`` claim of an APAT.
+        does the ``sub`` claim of an APIT.
         """
         iss, sub = self._decode_identity(identity)
         log.info('Retrieving user %r from %r', sub, iss)

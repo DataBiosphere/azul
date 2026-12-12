@@ -71,7 +71,7 @@ class UnverifiedBearerTokenAuthentication(UnverifiedAuthentication,
                                            neither kind of bearer token
         """
         if looks_like_redactable_jwt(token):
-            return UnverifiedPersonalAccessTokenAuthentication(token)
+            return UnverifiedAPITokenAuthentication(token)
         elif looks_like_access_token(token):
             return UnverifiedAccessTokenAuthentication(token)
         else:
@@ -110,7 +110,7 @@ class UnverifiedAccessTokenAuthentication(UnverifiedBearerTokenAuthentication):
     pass
 
 
-class UnverifiedPersonalAccessTokenAuthentication(UnverifiedBearerTokenAuthentication):
+class UnverifiedAPITokenAuthentication(UnverifiedBearerTokenAuthentication):
     pass
 
 
@@ -143,17 +143,17 @@ class AccessTokenAuthentication(Authentication, UnverifiedAccessTokenAuthenticat
 
 
 @attr.s(auto_attribs=True, frozen=True, kw_only=True)
-class PersonalAccessTokenAuthentication(Authentication, UnverifiedPersonalAccessTokenAuthentication):
+class APITokenAuthentication(Authentication, UnverifiedAPITokenAuthentication):
     """
-    A verified APAT, along with the identity of the user it was minted for, its
+    A verified APIT, along with the identity of the user it was minted for, its
     JWT ID and the time it was issued.
     """
     _identity: str
 
-    #: The APAT's `jti` claim, if present
+    #: The APIT's `jti` claim, if present
     jti: str | None
 
-    #: The APAT's `iat` claim, the Unix timestamp at which it was minted
+    #: The APIT's `iat` claim, the Unix timestamp at which it was minted
     iat: int
 
     def identity(self) -> str:
@@ -164,10 +164,10 @@ class PersonalAccessTokenAuthentication(Authentication, UnverifiedPersonalAccess
 class ExchangedAccessTokenAuthentication(AccessTokenAuthentication):
     """
     A verified access token that this application obtained in exchange for a
-    verified APAT.
+    verified APIT.
     """
-    #: The APAT the access token was obtained in exchange for
-    apat: PersonalAccessTokenAuthentication
+    #: The APIT the access token was obtained in exchange for
+    apit: APITokenAuthentication
 
 
 @attr.s(auto_attribs=True, frozen=True)

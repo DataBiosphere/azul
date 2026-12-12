@@ -26,6 +26,7 @@ from azul.auth import (
     AccessTokenAuthentication,
 )
 from azul.chalice import (
+    APITokensNotSupportedError,
     DeauthorizedBearerAccessTokenError,
     InvalidBearerAccessTokenError,
     InvalidBearerTokenSyntaxError,
@@ -33,7 +34,6 @@ from azul.chalice import (
     MalformedAuthorizationHeaderError,
     MissingAuthorizationHeaderError,
     OrphanedBearerAccessTokenError,
-    PersonalAccessTokensNotSupportedError,
     RejectedBearerAccessTokenError,
     ServiceAccountAccessTokensNotSupportedError,
     UnassociatedBearerAccessTokenError,
@@ -111,7 +111,7 @@ class TokenType(StrEnum):
     """
     The values of the `type` parameter of the `/user/token` endpoint
     """
-    #: A personal access token (APAT)
+    #: An API token (APIT)
     api_token = auto()
 
     #: A fresh OAuth 2.0 access token
@@ -297,7 +297,7 @@ class UserController(ServiceController):
                             union(
                                 object(token=describe(str, fd(
                                     'The personal access token. It expires {days} days after it is minted.',
-                                    days=UserService.apat_expiration // (24 * 60 * 60)
+                                    days=UserService.apit_expiration // (24 * 60 * 60)
                                 ))),
                                 object(
                                     access_token=describe(str, 'An access token for the user'),
@@ -589,8 +589,8 @@ class UserController(ServiceController):
         with self._rejecting_unusable_token(), self._rejecting_unusable_session():
             match token_type:
                 case TokenType.api_token:
-                    apat_auth = self._user_service.mint_personal_access_token(at_auth)
-                    return {'token': apat_auth.token}
+                    apit_auth = self._user_service.mint_api_token(at_auth)
+                    return {'token': apit_auth.token}
                 case TokenType.access_token:
                     response = self._user_service.refresh(at_auth)
                     return self._token_response(response)
@@ -598,7 +598,7 @@ class UserController(ServiceController):
     def _revoke(self) -> Response:
         at_auth = self._access_token_auth()
         with self._rejecting_unusable_token():
-            self._user_service.revoke_personal_access_tokens(at_auth)
+            self._user_service.revoke_api_tokens(at_auth)
         return Response(status_code=204, body='')
 
     @property
@@ -651,7 +651,7 @@ class UserController(ServiceController):
         return self._bad_request_response(
             *cases,
             MalformedAuthorizationHeaderError,
-            PersonalAccessTokensNotSupportedError
+            APITokensNotSupportedError
         )
 
     @property

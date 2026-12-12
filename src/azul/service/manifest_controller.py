@@ -648,7 +648,7 @@ class ManifestController(QueryController):
                         UnknownSessionError,
                         ReauthorizationLimitError
                     ):
-                        authentication = self._user_service.mint_personal_access_token(authentication)
+                        authentication = self._user_service.mint_api_token(authentication)
             body = {
                 'Status': 302,
                 'Location': str(url),

@@ -1,0 +1,1 @@
+../../../../resources/apit_public_key.json.template.py

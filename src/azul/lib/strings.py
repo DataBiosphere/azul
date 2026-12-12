@@ -502,7 +502,7 @@ _url_signature_params = [
 # do so on its own.
 #
 _secret_re = re.compile('|'.join([
-    # JSON Web Token (JWT), like Google ID tokens and the APATs we mint
+    # JSON Web Token (JWT), like Google ID tokens and the APITs we mint
     rf'(?i:bearer )?ey[IJ]{_base64url}+\.({_base64url}+)\.({_base64url}+)',
     # Google OAuth2 access token. For service account tokens, we observed
     # multiple base64 segments separated by dot. User tokens only had one.
