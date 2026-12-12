@@ -1074,6 +1074,25 @@ tf_config = lambda: {  # noqa: E731
                         'role': '${aws_iam_role.%s.id}' % app.name
                     },
                 },
+                # IAM is eventually consistent. When creating a function with a
+                # VPC configuration, Lambda calls ec2:CreateNetworkInterface
+                # with the function's role, which fails, tripping the
+                # api_unauthorized alarm, if the role's policy hasn't propagated
+                # yet. The Lambda functions depend on this resource so that
+                # they are created or updated only after the policy has had a
+                # chance to propagate. The trigger repeats the wait whenever the
+                # policy changes.
+                #
+                # https://github.com/DataBiosphere/azul/issues/5238
+                #
+                'time_sleep': {
+                    f'{app.name}_role_policy': {
+                        'create_duration': '30s',
+                        'triggers': {
+                            'policy': '${aws_iam_role_policy.%s.policy}' % app.name
+                        }
+                    }
+                },
                 'aws_wafv2_web_acl_association': {
                     app.name: {
                         'resource_arn': '${aws_api_gateway_stage.%s.arn}' % app.name,
