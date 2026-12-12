@@ -43,6 +43,9 @@ from azul import (
 from azul.auth import (
     AccessTokenAuthentication,
 )
+from azul.chalice import (
+    AuthenticationError,
+)
 from azul.filters import (
     Filters,
     FiltersJSON,
@@ -853,7 +856,7 @@ class TestManifestController(DCP1TestCase, LocalAppTestCase):
                     'Bearer error="invalid_token", '
                     f'error_description="InvalidAccessTokenError: {message}"'
                 )
-                self.assertEqual(expected_challenge, response.headers['WWW-Authenticate'])
+                self.assertEqual(expected_challenge, response.headers[AuthenticationError.challenge_header])
                 token_info.assert_called_once_with(access_token)
                 token_info.reset_mock()
 

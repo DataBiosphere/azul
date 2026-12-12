@@ -32,6 +32,9 @@ from azul import (
 from azul.auth import (
     AccessTokenAuthentication,
 )
+from azul.chalice import (
+    AuthenticationError,
+)
 from azul.deployment import (
     aws,
 )
@@ -293,7 +296,7 @@ class TestRepositoryFilesWithTDR(DCP2TestCase, RepositoryFilesTestCase):
                     self.assertEqual('Authentication rejected by repository. '
                                      'This may be fixed after the user authorizes this application again.',
                                      body['Message'])
-                    challenge = response.headers['WWW-Authenticate']
+                    challenge = response.headers[AuthenticationError.challenge_header]
                     prefix = ('Bearer error="invalid_token", '
                               'error_description="RepositoryAuthenticationError: ')
                     self.assertTrue(challenge.startswith(prefix), challenge)

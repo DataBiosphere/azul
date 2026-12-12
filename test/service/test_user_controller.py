@@ -53,6 +53,7 @@ from azul.auth import (
 )
 import azul.chalice
 from azul.chalice import (
+    AuthenticationError,
     InvalidBearerAccessTokenError,
     InvalidBearerTokenError,
     UnusableBearerAccessTokenError,
@@ -1289,7 +1290,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 with patch.object(UserService, method, side_effect=cls()):
                     response = self._request('GET', '/repository/sources', token)
                 if response.status == 401:
-                    challenge = response.headers['WWW-Authenticate']
+                    challenge = response.headers[AuthenticationError.challenge_header]
                     self.assertTrue(challenge.startswith('Bearer error="invalid_token", '))
                     translations[cls].add(json.loads(response.data)['Code'])
         for cls, codes in translations.items():
@@ -1346,7 +1347,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(
                     'Bearer error="invalid_token", '
                     'error_description="RepositoryAuthenticationError: Not authorized"',
-                    response.headers['WWW-Authenticate']
+                    response.headers[AuthenticationError.challenge_header]
                 )
 
     def test_repository_deauthorized_apit(self):
@@ -1383,7 +1384,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 self.assertEqual(
                     'Bearer error="invalid_token", '
                     'error_description="DeauthorizedAPITokenError"',
-                    response.headers['WWW-Authenticate']
+                    response.headers[AuthenticationError.challenge_header]
                 )
 
     def test_repository_forbidden(self):
@@ -1934,7 +1935,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
     def test_refresh_unauthenticated(self):
         response = self._refresh()
         self.assertEqual(401, response.status)
-        self.assertEqual('Bearer', response.headers['WWW-Authenticate'])
+        self.assertEqual('Bearer', response.headers[AuthenticationError.challenge_header])
 
     def test_default_challenge(self):
         # A 401 raised without a challenge gets the default one
@@ -1942,7 +1943,9 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with patch.object(UserController, '_get_user', side_effect=error):
             response = self._get_user(self._mock_access_token)
         self.assertEqual(401, response.status)
-        self.assertEqual('Bearer', response.headers['WWW-Authenticate'])
+        self.assertEqual('Bearer', response.headers[AuthenticationError.challenge_header])
+        # API Gateway would rename the standard header
+        self.assertNotIn('WWW-Authenticate', response.headers)
 
     def test_unusable_authorization_header(self):
         url = str(self.base_url.set(path='/user/token', args={'type': 'api_token'}))
@@ -1995,7 +1998,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                 body = response.data.decode()
                 self.assertEqual({'Code': code, 'Message': message}, json.loads(body))
                 self.assertNotIn(header, body)
-                self.assertEqual(expected_challenge, response.headers['WWW-Authenticate'])
+                self.assertEqual(expected_challenge, response.headers[AuthenticationError.challenge_header])
 
     def test_unexpected_token_info_response(self):
         # A response from the authorization server that we aren't prepared to
@@ -2050,7 +2053,7 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                         }
                         self.assertEqual(expected_body, json.loads(response.data))
                         self.assertEqual(f'Bearer {challenge}',
-                                         response.headers['WWW-Authenticate'])
+                                         response.headers[AuthenticationError.challenge_header])
 
     def _token_responses(self, token: str):
         """
@@ -2099,8 +2102,10 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         self.assertEqual(
             'Bearer error="invalid_request", '
             'error_description="API tokens not supported by this endpoint"',
-            response.headers['WWW-Authenticate']
+            response.headers[AuthenticationError.challenge_header]
         )
+        # API Gateway would rename the standard header
+        self.assertNotIn('WWW-Authenticate', response.headers)
 
     def test_registered_access_unsupported(self):
         response = self._registered_access_summary()

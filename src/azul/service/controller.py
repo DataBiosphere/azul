@@ -131,7 +131,7 @@ class BadRequestResponseController(ErrorResponseController):
         note = 'The request must not be retried without modification.'
         return {
             'description': _cases_description(descriptions) + '\n\n' + note,
-            'headers': InvalidBearerRequestError.headers_spec
+            'headers': InvalidBearerRequestError.headers_spec()
         }
 
 
@@ -170,7 +170,7 @@ class UnauthorizedResponseController(ErrorResponseController):
         ]
         return {
             'description': _cases_description(descriptions),
-            'headers': AuthenticationError.headers_spec
+            'headers': AuthenticationError.headers_spec()
         }
 
 

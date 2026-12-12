@@ -172,8 +172,8 @@ class AuthenticationError(ChaliceUnhandledError,
     wasn't met.
 
     This exception is meant to be rendered as a status 400 or 401 response
-    carrying a `WWW-Authenticate` header with a challenge for the `Bearer`
-    scheme, as specified by RFC 6750, section 3.
+    carrying a challenge for the `Bearer` scheme, as specified by RFC 6750,
+    section 3, in the header named by :attr:`challenge_header`.
 
     In order to set a response status, subclasses must also inherit the
     ChaliceViewError subclass for that status.
@@ -208,25 +208,58 @@ class AuthenticationError(ChaliceUnhandledError,
         super().__init__(msg)
         self.cause = cause
 
-    #: The OpenAPI specification of the header, for the `headers` property of
-    #: a response that can be caused by this exception
+    #: The name of the response header that carries a challenge for the
+    #: `Bearer` scheme. We can't use the standard `WWW-Authenticate` header from
+    #: RFC 6750 because API Gateway would rename that to
+    #: `X-Amzn-Remapped-WWW-Authenticate`.
     #:
-    headers_spec: ClassVar[JSON] = {
-        'WWW-Authenticate': responses.header(str, description='''
-            A challenge as specified by [RFC 6750, section 3][1]. If the
-            request carried a bearer token, and this application or the
-            authorization server rejected it, the `error` attribute of the
-            challenge is `invalid_token`, and its `error_description`
-            attribute explains why, for example:
+    challenge_header: ClassVar[str] = 'Azul-WWW-Authenticate'
+
+    @classmethod
+    def headers_spec(cls) -> JSON:
+        """
+        The OpenAPI specification of the header, for the `headers` property of
+        a response that can be caused by this exception
+        """
+        description = fd(
+            '''
+            A challenge as specified by [RFC 6750, section 3][1].
+
+            {attributes}
+
+            RFC 6750 specifies the `WWW-Authenticate` header for the challenge, but Amazon
+            API Gateway, through which this application is served, renames that header in
+            every response (see the table of headers in [Amazon API Gateway important
+            notes][2]). This application therefore carries the challenge in this header
+            instead.
+
+            [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
+            [2]: https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-known-issues.html
+            ''',
+            attributes=cls._challenge_attributes_spec()
+        )
+        return {
+            cls.challenge_header: responses.header(str, description=description)
+        }
+
+    @classmethod
+    def _challenge_attributes_spec(cls) -> str:
+        """
+        The part of the challenge header's description in the OpenAPI
+        specification that describes the attributes of the challenge
+        """
+        return fd(
+            '''
+            If the request carried a bearer token, and this application or the authorization
+            server rejected it, the `error` attribute of the challenge is `invalid_token`,
+            and its `error_description` attribute explains why, for example:
 
             `Bearer error="invalid_token", error_description="ExpiredAPITokenError"`
 
-            If the request didn't carry a bearer token, the challenge has no
-            attributes: `Bearer`.
-
-            [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
-        ''')
-    }
+            If the request didn't carry a bearer token, the challenge has no attributes:
+            `Bearer`.
+            '''
+        ).strip()
 
     @property
     def _error_description(self) -> str:
@@ -251,7 +284,7 @@ class AuthenticationError(ChaliceUnhandledError,
 
     def to_response(self) -> Response:
         body = {'Code': type(self).__name__, 'Message': str(self)}
-        headers: HeadersType = {'WWW-Authenticate': self.challenge()}
+        headers: HeadersType = {self.challenge_header: self.challenge()}
         return Response(body, status_code=self.STATUS_CODE, headers=headers)
 
 
@@ -532,20 +565,18 @@ class InvalidBearerRequestError(BadRequestError, AuthenticationError):
     """
     error = 'invalid_request'
 
-    #: The OpenAPI specification of the header, for the `headers` property of
-    #: a 400 response that can be caused by this exception
-    #:
-    headers_spec: ClassVar[JSON] = {
-        'WWW-Authenticate': responses.header(str, description='''
-            A challenge as specified by [RFC 6750, section 3][1], when
-            applicable. Its `error` attribute is `invalid_request`, and its
-            `error_description` attribute explains why, for example:
+    @classmethod
+    def _challenge_attributes_spec(cls) -> str:
+        return fd(
+            '''
+            The `{header}` response header is present only if the `Authorization` request
+            header caused the error. The challenge's `error` attribute is `invalid_request`,
+            and its `error_description` attribute explains why, for example:
 
             `Bearer error="invalid_request", error_description="Malformed Authorization header"`
-
-            [1]: https://www.rfc-editor.org/rfc/rfc6750#section-3
-        ''')
-    }
+            ''',
+            header=cls.challenge_header
+        ).strip()
 
 
 class MalformedAuthorizationHeaderError(InvalidBearerRequestError):
@@ -712,17 +743,17 @@ class AzulChaliceApp(Chalice):
             challenge = self._default_challenge()
             if challenge is not None:
                 headers = response.headers
-                if 'WWW-Authenticate' not in headers:
+                if AuthenticationError.challenge_header not in headers:
                     # The body identifies the code that raised the error
                     log.warning('Adding default challenge %r to 401 response with body %r',
                                 challenge, response.body)
-                    headers['WWW-Authenticate'] = challenge
+                    headers[AuthenticationError.challenge_header] = challenge
         return response
 
     def _default_challenge(self) -> str | None:
         """
-        The challenge for the `WWW-Authenticate` header of a 401 response that
-        lacks one, or None to leave such a response unchanged.
+        The challenge for a 401 response that lacks one, or None to leave such
+        a response unchanged. See :attr:`AuthenticationError.challenge_header`.
         """
         return None
 
