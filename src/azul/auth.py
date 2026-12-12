@@ -145,13 +145,16 @@ class AccessTokenAuthentication(Authentication, UnverifiedAccessTokenAuthenticat
 @attr.s(auto_attribs=True, frozen=True, kw_only=True)
 class PersonalAccessTokenAuthentication(Authentication, UnverifiedPersonalAccessTokenAuthentication):
     """
-    A verified APAT, along with the identity of the user it was minted for and
-    its JWT ID.
+    A verified APAT, along with the identity of the user it was minted for, its
+    JWT ID and the time it was issued.
     """
     _identity: str
 
     #: The APAT's `jti` claim, if present
     jti: str | None
+
+    #: The APAT's `iat` claim, the Unix timestamp at which it was minted
+    iat: int
 
     def identity(self) -> str:
         return self._identity

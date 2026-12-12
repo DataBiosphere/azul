@@ -37,7 +37,8 @@ class TestAuthenticationStr(AzulUnitTestCase):
     def _apat_auth(self) -> PersonalAccessTokenAuthentication:
         return PersonalAccessTokenAuthentication(token=self.apat,
                                                  identity='123',
-                                                 jti='7')
+                                                 jti='7',
+                                                 iat=41)
 
     def test_unverified(self):
         for cls, token, redacted_token in [
@@ -66,7 +67,8 @@ class TestAuthenticationStr(AzulUnitTestCase):
             f'PersonalAccessTokenAuthentication('
             f'token={self.redacted_apat!r}, '
             f'identity={"123"!r}, '
-            f'jti={"7"!r})',
+            f'jti={"7"!r}, '
+            f'iat=41)',
             str(self._apat_auth())
         )
 

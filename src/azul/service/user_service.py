@@ -202,6 +202,9 @@ class User(JSONTypedDict):
     min_jti: int
     #: The jti to assign to the APAT requested next
     max_jti: int
+    #: The Unix timestamp at which the item representing the user was created.
+    #: Absent from items written before the introduction of this attribute.
+    creation_time: NotRequired[int]
     #: The contracts the user accepted, by name
     accepted_contracts: dict[str, AcceptedContract]
     #: The version of the item the user was loaded from, 0 if that item was
@@ -257,8 +260,8 @@ class ExpiredPersonalAccessTokenError(InvalidPersonalAccessTokenError):
 
 class OrphanedPersonalAccessTokenError(InvalidPersonalAccessTokenError):
     """
-    The user the APAT was minted for is unknown, typically because the user's
-    stored information expired along with their refresh token.
+    The item for the APAT's owner in the user table no longer exists, typically
+    because it expired.
     """
 
 
@@ -484,6 +487,10 @@ class UserService:
                 max_jti=0 if user is None else user['max_jti'],
                 accepted_contracts={} if user is None else user['accepted_contracts']
             )
+            if user is None:
+                authorized_user['creation_time'] = now
+            elif 'creation_time' in user:
+                authorized_user['creation_time'] = user['creation_time']
             access_token = StoredAccessToken(access_token=response['access_token'],
                                              expiration=now + response['expires_in'])
             self._start_session(authorized_user, session_id, access_token)
@@ -920,7 +927,8 @@ class UserService:
             assert_redactable(uapat_auth.token)
             return PersonalAccessTokenAuthentication(token=uapat_auth.token,
                                                      identity=claims['sub'],
-                                                     jti=claims.get('jti'))
+                                                     jti=claims.get('jti'),
+                                                     iat=claims['iat'])
 
     def exchange_token(self,
                        uapat_auth: UnverifiedPersonalAccessTokenAuthentication
@@ -955,7 +963,6 @@ class UserService:
         try:
             user, at_auth = self._update_user(apat_auth.identity(), callback)
         except UnknownUserException as e:
-            # The user's item expires along with their refresh token
             log.warning('Unknown user of %s', apat_auth, exc_info=e)
             raise OrphanedPersonalAccessTokenError from e
         exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apat=apat_auth)
@@ -1013,6 +1020,14 @@ class UserService:
 
         :raise InvalidPersonalAccessTokenError: See :meth:`exchange_token`
         """
+        # An APAT issued before the user's item was created was minted for an
+        # earlier item, one that expired. Without this check, it would become
+        # valid again as the user mints new APATs, since the jti range of the
+        # new item starts over at 0.
+        if apat_auth.iat < user.get('creation_time', 0):
+            log.warning('%s was minted before the user item was created at %d',
+                        apat_auth, user['creation_time'])
+            raise OrphanedPersonalAccessTokenError
         jti = apat_auth.jti
         if jti is None or not (user['min_jti'] <= int(jti) < user['max_jti']):
             log.warning('The jti of %s is out of range [%d, %d)',
@@ -1398,7 +1413,7 @@ class UserService:
             }
             for name, contract in user['accepted_contracts'].items()
         }
-        return {
+        item: dict[str, AttributeValueTypeDef] = {
             self.user_key_attribute: {'S': self._identity(user)},
             'refresh_token': {'S': user['refresh_token']},
             'email': {'S': user['email']},
@@ -1410,6 +1425,9 @@ class UserService:
             'max_jti': {'N': str(user['max_jti'])},
             'accepted_contracts': {'M': accepted_contracts}
         }
+        if 'creation_time' in user:
+            item['creation_time'] = {'N': str(user['creation_time'])}
+        return item
 
     def _user_from_item(self, item: Mapping[str, AttributeValueTypeDef]) -> User:
         iss, sub = self._decode_identity(item[self.user_key_attribute]['S'])
@@ -1418,7 +1436,7 @@ class UserService:
         # instead hold the user's most recent access token, which is dropped
         # when the item is next written
         sessions = item.get('sessions', {'S': '{}'})['S']
-        return User(
+        user = User(
             iss=iss,
             sub=sub,
             refresh_token=item['refresh_token']['S'],
@@ -1439,6 +1457,9 @@ class UserService:
                 for name, contract in accepted_contracts.items()
             }
         )
+        if 'creation_time' in item:
+            user['creation_time'] = int(item['creation_time']['N'])
+        return user
 
 
 class KMSSigningAlgorithm(jwt.algorithms.Algorithm):

@@ -405,7 +405,7 @@ class UserControllerTestCase(LocalAppTestCase,
         expiration = datetime.fromtimestamp(self._load_user()['expiration'], timezone.utc)
         return format_dcp2_datetime(expiration)
 
-    def _authorize_and_mint(self) -> UnverifiedPersonalAccessTokenAuthentication:
+    def _authorize_and_mint(self) -> PersonalAccessTokenAuthentication:
         with self._mock_token_for_code():
             self._authorize()
             with self._mock_token_info():
@@ -1021,6 +1021,33 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
         with self.assertRaises(OrphanedPersonalAccessTokenError):
             self._service.exchange_token(apat)
 
+    def test_exchange_token_recreated_user(self):
+        now = self._service._now()
+        with patch.object(UserService, '_now', return_value=now - 60):
+            old_apat = self._authorize_and_mint()
+        with self._mock_token_info():
+            response = self._revoke(self._mock_access_token)
+            self.assertEqual(204, response.status)
+        self._delete_user()
+        # The new item's range of valid jtis starts over at 0, so it includes
+        # the jti of the old APAT
+        new_apat = self._authorize_and_mint()
+        self.assertEqual(old_apat.jti, new_apat.jti)
+        with self._mock_token_for_refresh():
+            self._service.exchange_token(new_apat)
+            with self.assertRaises(OrphanedPersonalAccessTokenError):
+                self._service.exchange_token(old_apat)
+
+    def test_authorize_keeps_creation_time(self):
+        now = self._service._now()
+        for authorization_time in [now, now + 60]:
+            with (
+                patch.object(UserService, '_now', return_value=authorization_time),
+                self._mock_token_for_code()
+            ):
+                self._authorize()
+            self.assertEqual(now, self._load_user()['creation_time'])
+
     def test_token_for_refresh(self):
         for status, error, expected in [
             (400, 'invalid_grant', InvalidRefreshTokenError),
@@ -1286,7 +1313,8 @@ class TestUserController(DCP2TestCase, UserControllerTestCase):
                                             service_account=False)
         apat_auth = PersonalAccessTokenAuthentication(token=apat,
                                                       identity='123',
-                                                      jti='0')
+                                                      jti='0',
+                                                      iat=self._service._now())
         exchanged_auth = devolve(ExchangedAccessTokenAuthentication, at_auth, apat=apat_auth)
         cases = [
             (
