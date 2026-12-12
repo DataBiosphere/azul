@@ -90,7 +90,7 @@ from azul.lib.json import (
 )
 from azul.lib.strings import (
     double_quote,
-    format_and_dedent,
+    format_and_dedent as fd,
     join_words as jw,
     redact,
 )
@@ -1412,7 +1412,7 @@ class AzulChaliceApp(Chalice):
             cors=True,
             spec={
                 'summary': 'Return OpenAPI specifications for this REST API',
-                'description': format_and_dedent('''
+                'description': fd('''
                                 This endpoint returns the [OpenAPI specifications]'
                                 (https://github.com/OAI/OpenAPI-Specification) for this REST
                                 API. These are the specifications used to generate the page
@@ -1476,7 +1476,7 @@ class AzulChaliceApp(Chalice):
                 'tags': ['Auxiliary'],
                 'responses': {
                     '200': {
-                        'description': format_and_dedent('''
+                        'description': fd('''
                             Deployment endpoint is reachable. The
                             `deployment_stage` property names the deployment
                             that answered the request. The `blue_green_mode`
@@ -1519,7 +1519,7 @@ class AzulChaliceApp(Chalice):
                 'tags': ['Auxiliary'],
                 'responses': {
                     '200': {
-                        'description': format_and_dedent('''
+                        'description': fd('''
                             The robots.txt resource according to
                             [RFC9309](https://datatracker.ietf.org/doc/html/rfc9309)
                         '''),
@@ -1542,11 +1542,11 @@ class AzulChaliceApp(Chalice):
         return locals()
 
     def default_specs(self):
-        retry_after = format_and_dedent('''
+        retry_after = fd('''
             Clients should wait the number of seconds specified in the
             Retry-After response header and then retry the request.
         ''')
-        do_not_retry = format_and_dedent('''
+        do_not_retry = fd('''
             It is unlikely that a retry will be successful until the problem is
             resolved by an operator.
         ''')
