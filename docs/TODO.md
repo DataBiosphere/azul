@@ -4,6 +4,24 @@ Collected on 2026-12-03 on branch `issues/hannes-ucsc/452-reauth-sessions`
 (DataBiosphere/azul-private#452).
 
 
+## H: How this branch refers to #8500
+
+This branch implements the fix proposed in #8500, and
+`test_repository_deauthorized_apat` covers the responses that the issue
+expects, but none of the branch's commits cite the issue. Which of them should
+cite it, and whether the PR should link #8500 in addition to #452, so that it
+closes both, is undecided.
+
+
+## H: APATs revived by the victim's logins
+
+A deviation from the design in #452. An APAT is suspended while the user's most
+recent login is past the reauthorization limit. A login by the legitimate user
+therefore revives APATs an attacker minted, up to the APATs' 7-day expiration
+(`apat_expiration`, `src/azul/service/user_service.py:369`). Accepted so far,
+not revisited.
+
+
 ## M: Derive the message of a documented error from its docstring
 
 The OpenAPI spec already takes the description of each case of a 401 or 403
@@ -38,19 +56,10 @@ words to one or two sentences. Many unit tests and the integration test compare
 messages. Not filed.
 
 
-## M: How this branch refers to #8500
-
-This branch implements the fix proposed in #8500, and
-`test_repository_deauthorized_apat` covers the responses that the issue
-expects, but none of the branch's commits cite the issue. Which of them should
-cite it, and whether the PR should link #8500 in addition to #452, so that it
-closes both, is undecided.
-
-
 ## M: Document on #452 the limits of the mitigation
 
 An APAT minted with a stolen access token outlives the session of that token
-(see "APATs revived by the victim's logins" below). Together with the expiration
+(see "APATs revived by the victim's logins" above). Together with the expiration
 of APATs after 7 days, this branch mitigates that as far as is possible without
 the cooperation of the Data Browser. Closing the gap further would mean only
 minting an APAT within a short time after the login that started the token's
@@ -93,12 +102,3 @@ but 14 end in `Exception`, outside of `attic/`:
 Renaming `UnknownUserException` to `UnknownUserError`, and
 `ServiceAccountException` to `ServiceAccountError`, was tried on this branch and
 undone. Older than this branch. Not filed.
-
-
-## L: APATs revived by the victim's logins
-
-A deviation from the design in #452. An APAT is suspended while the user's most
-recent login is past the reauthorization limit. A login by the legitimate user
-therefore revives APATs an attacker minted, up to the APATs' 7-day expiration
-(`apat_expiration`, `src/azul/service/user_service.py:369`). Accepted so far,
-not revisited.
