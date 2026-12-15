@@ -1797,5 +1797,7 @@ def env() -> Mapping[str, str | None]:
         'AZUL_REGISTERED_ACCESS_LIMITED_TO': ' '.join([
             '#105096702580025601450',  # the system administrator
             '#116910437014536760459',  # the system administrator's personal account
+            '#115156793119583193407',  # fran@clevercanary.com
+            '#117272931645288568532',  # dave@clevercanary.com
         ]),
     }
