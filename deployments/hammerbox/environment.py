@@ -1750,7 +1750,9 @@ def env() -> Mapping[str, str | None]:
         'AZUL_TDR_REQUESTER_PAYS_PROJECT': 'terra-fb27b873',
         'azul_ecm_service_url': 'https://externalcreds.dsde-prod.broadinstitute.org',
 
-        # Personal deployments & `hammerbox` share an ES domain with `anvilprod`
+        # Personal deployments & `hammerbox` share an ES domain with `anvilprod`.
+        # In blue-green mode, the alias has no domain of its own, so they share
+        # that of the live instance (see `aws.opensearch_domain`).
         'AZUL_SHARE_OPENSEARCH_DOMAIN': '1',
         'AZUL_OPENSEARCH_DOMAIN': 'azul-index-anvilprod',
 
@@ -1795,5 +1797,7 @@ def env() -> Mapping[str, str | None]:
         'AZUL_REGISTERED_ACCESS_LIMITED_TO': ' '.join([
             '#105096702580025601450',  # the system administrator
             '#116910437014536760459',  # the system administrator's personal account
+            '#115156793119583193407',  # fran@clevercanary.com
+            '#117272931645288568532',  # dave@clevercanary.com
         ]),
     }

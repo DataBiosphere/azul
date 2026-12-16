@@ -459,11 +459,13 @@ A commit to `anvilprod1`, without a PR.
 
 ### 6. Another promotion to bring up `anvilprod2`
 
-A blue-green promotion to `anvilprod2`, preceded by the setup that `anvilprod1` received in the second step. It is the first switch between two instances, and the first time an instance rests.
+A blue-green promotion to `anvilprod2`, combined with the setup that `anvilprod1` received in the second step. It is the first switch between two instances, and the first time an instance rests.
 
-1. From a local checkout, apply `anvilprod2.base`, and give its GCP service accounts the access described in step 4 of *2. Promote and bring up `anvilprod1` as the standby instance*.
+1. Perform a blue-green promotion to `anvilprod2`, with `anvilprod1` as the live instance L and `anvilprod2` as the resting instance S (see *Blue-green promotions*), up to and including pushing the merge commit to GitHub. The first push of `anvilprod2` to GitLab creates the branch there and wakes the instance, and the `rest` job at the end of the promotion rests `anvilprod1`.
 
-2. Perform a blue-green promotion to `anvilprod2`, with `anvilprod1` as the live instance L and `anvilprod2` as the resting instance S (see *Blue-green promotions*). The first push of `anvilprod2` to GitLab creates the branch there and wakes the instance, and the `rest` job at the end of the promotion rests `anvilprod1`.
+2. Before pushing the merge commit to GitLab, from a local checkout of the `anvilprod2` branch, apply `anvilprod2.base`, and give its GCP service accounts the access described in step 4 of *2. Promote and bring up `anvilprod1` as the standby instance*. The setup must be complete before the first pipeline of `anvilprod2`, whose `deploy` job verifies the accounts' access to the snapshots. Doing it after the merge applies `anvilprod2.base` from the code being promoted rather than from the stale tip of `anvilprod2`, which still points at the commit `anvilprod2` was created from, and doesn't require overriding `CI_COMMIT_REF_NAME`, since `azul_shared_deployments` only allows deploying `anvilprod2.base` from the `anvilprod2` branch.
+
+3. Continue the promotion by pushing the merge commit to GitLab.
 
 
 ## PR templates
