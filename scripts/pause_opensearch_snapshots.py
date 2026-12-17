@@ -1,12 +1,13 @@
 """
 Pause the automated snapshots of the current deployment's OpenSearch domain, or
 resume them, and print the resulting snapshot options of the domain. AWS
-documents a maximum pause of three days. Omit --end to find out whether a pause
-without an end time is accepted, and if so, for how long it lasts.
+requires an end time for a pause, and limits its duration to three days.
 """
 import argparse
 from datetime import (
+    UTC,
     datetime,
+    timedelta,
 )
 import json
 import logging
@@ -43,7 +44,7 @@ def main(argv: list[str]):
                         type=datetime.fromisoformat,
                         help='The time at which the pause should end, in ISO '
                              '8601 format, including the time zone. If '
-                             'omitted, no end time is requested.')
+                             'omitted, the pause ends 72 hours from now.')
     parser.add_argument('--resume',
                         action='store_true',
                         help='Resume the automated snapshots instead of '
@@ -54,9 +55,11 @@ def main(argv: list[str]):
     args = parser.parse_args(argv)
     domain = config.opensearch_domain
     options: AutomatedSnapshotPauseRequestOptionsTypeDef
-    options = {'Enabled': not args.resume}
-    if args.end is not None:
-        options['EndTime'] = args.end
+    if args.resume:
+        options = {'Enabled': False}
+    else:
+        end = datetime.now(UTC) + timedelta(hours=72) if args.end is None else args.end
+        options = {'Enabled': True, 'EndTime': end}
     log.info('Updating the automated snapshot pause options of %r to %r',
              domain, options)
     response = aws.opensearch.update_domain_config(DomainName=domain,

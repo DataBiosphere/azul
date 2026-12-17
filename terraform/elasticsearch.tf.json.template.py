@@ -168,6 +168,27 @@ emit_tf(None if config.share_opensearch_domain or config.deployment.is_alias els
                             ]),
                         }
                     }
+                },
+                'snapshot_pause': {
+                    'depends_on': [
+                        'aws_opensearch_domain.index'
+                    ],
+                    'triggers': {
+                        'script_hash': '${filesha256("%s/scripts/pause_opensearch_snapshots.py")}' % config.project_root
+                    },
+                    'lifecycle': {
+                        'replace_triggered_by': [
+                            'aws_opensearch_domain.index'
+                        ]
+                    },
+                    'provisioner': {
+                        'local-exec': {
+                            'command': ' '.join([
+                                'python',
+                                f'{config.project_root}/scripts/pause_opensearch_snapshots.py'
+                            ]),
+                        }
+                    }
                 }
             },
             'aws_security_group': {
