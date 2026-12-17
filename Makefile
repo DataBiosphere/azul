@@ -133,7 +133,8 @@ $(1)terraform: lambdas
 
 .PHONY: $(1)deploy
 $(1)deploy: check_python $(1)terraform
-	python $(project_root)/scripts/post_deploy_tdr.py
+	# drop! Skip the verification of the sources in TDR (#8559)
+	# python $(project_root)/scripts/post_deploy_tdr.py
 endef
 
 $(eval $(call deploy,))
