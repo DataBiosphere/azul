@@ -133,7 +133,9 @@ $(1)terraform: lambdas
 
 .PHONY: $(1)deploy
 $(1)deploy: check_python $(1)terraform
-	python $(project_root)/scripts/post_deploy_tdr.py
+	# FIXME: Remove workaround for TDR outage
+	#        https://github.com/DataBiosphere/azul-private/issues/465
+	# python $(project_root)/scripts/post_deploy_tdr.py
 endef
 
 $(eval $(call deploy,))

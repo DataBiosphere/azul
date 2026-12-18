@@ -1,0 +1,212 @@
+{
+    "public": {
+        "anvil": [
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "790795c4-49b1-4ac8-a060-207b92ea08c5",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-e53e74aa:ANVIL_1000G_2019_Dev_20230609_ANV5_202306121732",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": false
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "74089fe0-c732-40b0-b828-d7e091f0f54b",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-dd576076:ANVIL_CMG_Sample_1_20230225_ANV5_202512031111",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "e40bea8e-be23-441d-9a8b-a35abb213d2c",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-5b1d8d31:ANVIL_Test_RAS_DRS_Datastorage_phs003472_NRES_20260812_ANV6_202608241622",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            }
+        ],
+        "anvil-it": [
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "790795c4-49b1-4ac8-a060-207b92ea08c5",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-e53e74aa:ANVIL_1000G_2019_Dev_20230609_ANV5_202306121732",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": false
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "74089fe0-c732-40b0-b828-d7e091f0f54b",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-dd576076:ANVIL_CMG_Sample_1_20230225_ANV5_202512031111",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "e40bea8e-be23-441d-9a8b-a35abb213d2c",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-5b1d8d31:ANVIL_Test_RAS_DRS_Datastorage_phs003472_NRES_20260812_ANV6_202608241622",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            }
+        ]
+    },
+    "all": {
+        "anvil": [
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "5f55901c-4bfc-4d33-b85d-bd9f812f57cd",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-42c70e6a:ANVIL_CCDG_Sample_1_20230228_ANV5_202302281520",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "790795c4-49b1-4ac8-a060-207b92ea08c5",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-e53e74aa:ANVIL_1000G_2019_Dev_20230609_ANV5_202306121732",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": false
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "74089fe0-c732-40b0-b828-d7e091f0f54b",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-dd576076:ANVIL_CMG_Sample_1_20230225_ANV5_202512031111",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "f89baa73-ae94-4c2d-aa5e-e5aafe5f6739",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-ee6538b6:ANVIL_Test_RAS_DRS_RP_Datastorage_phs002409_c1_20260518_ANV6_202608241616",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "adb48921-42c8-4d0d-8edb-523639f14531",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-492d963b:ANVIL_Test_RAS_DRS_Datastorage_phs002410_c2_20260812_ANV6_202608241619",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "e40bea8e-be23-441d-9a8b-a35abb213d2c",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-5b1d8d31:ANVIL_Test_RAS_DRS_Datastorage_phs003472_NRES_20260812_ANV6_202608241622",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            }
+        ],
+        "anvil-it": [
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "5f55901c-4bfc-4d33-b85d-bd9f812f57cd",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-42c70e6a:ANVIL_CCDG_Sample_1_20230228_ANV5_202302281520",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "790795c4-49b1-4ac8-a060-207b92ea08c5",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-e53e74aa:ANVIL_1000G_2019_Dev_20230609_ANV5_202306121732",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": false
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "74089fe0-c732-40b0-b828-d7e091f0f54b",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-dd576076:ANVIL_CMG_Sample_1_20230225_ANV5_202512031111",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "f89baa73-ae94-4c2d-aa5e-e5aafe5f6739",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-ee6538b6:ANVIL_Test_RAS_DRS_RP_Datastorage_phs002409_c1_20260518_ANV6_202608241616",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "adb48921-42c8-4d0d-8edb-523639f14531",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-492d963b:ANVIL_Test_RAS_DRS_Datastorage_phs002410_c2_20260812_ANV6_202608241619",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            },
+            {
+                "ref": {
+                    "type": "azul.terra.TDRSourceRef",
+                    "id": "e40bea8e-be23-441d-9a8b-a35abb213d2c",
+                    "spec": "tdr:bigquery:gcp:datarepo-dev-5b1d8d31:ANVIL_Test_RAS_DRS_Datastorage_phs003472_NRES_20260812_ANV6_202608241622",
+                    "prefix": null
+                },
+                "config": {
+                    "mirror": true
+                }
+            }
+        ]
+    }
+}

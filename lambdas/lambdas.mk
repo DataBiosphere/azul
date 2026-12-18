@@ -44,8 +44,19 @@ config: check_aws .chalice/config.json
 .PHONY: environ
 environ: check_aws vendor/resources/environ.json
 
+# FIXME: Remove workaround for TDR outage
+#        https://github.com/DataBiosphere/azul-private/issues/465
+#
+# Rendering sources.json requires TDR. While TDR is down, use a copy of the
+# file obtained elsewhere, such as from a Lambda image in ECR, instead of
+# rendering it.
+#
 .PHONY: sources
-sources: check_aws vendor/resources/sources.json
+sources: check_aws
+	@if ! test -s vendor/resources/sources.json; then \
+		echo -e "\nMissing vendor/resources/sources.json. Place a cached copy there.\n"; \
+		false; \
+	fi
 
 .PHONY: local
 local: check_python config
