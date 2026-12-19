@@ -39,7 +39,8 @@ class CSP:
             'script-src': [self, *nonce],
             'style-src': [self, *nonce],
             'frame-ancestors': [none],
-            'form-action': [self]
+            'form-action': [self],
+            'base-uri': [self]
         })
 
     @classmethod
