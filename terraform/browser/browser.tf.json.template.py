@@ -536,6 +536,7 @@ def content_security_policy() -> str:
         jw('frame-src', none),
         jw('frame-ancestors', none),
         jw('form-action', self),
+        jw('base-uri', self),
         jw('child-src', none),
         jw('img-src',
            self,
