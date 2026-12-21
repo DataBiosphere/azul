@@ -1,16 +1,16 @@
 {
-    "docker.io/library/docker:29.10.1": {
-        "digest": "sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0",
-        "mirror_digest": "sha256:1d1fac53a0ba3ca19bdb9ec7053b41dd64eccc4be14d6aa1667ba58fcfbb4233",
+    "docker.io/library/docker:29.10.2": {
+        "digest": "sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c",
+        "mirror_digest": "sha256:0b6c1c9d23a8aab4bdb0536e02d0a7370890ff0829cdab2f7e63d23e14932b61",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:d367ae4192b30dd0559d1d21cfe7a9465c5b03344960eb51cdfcb5479e765d79",
-                "id": "sha256:2ab7d648da65b97e42411fbbb2a820a224cb1876e555f02c2cdfd49a8ef17dbb",
+                "digest": "sha256:d4d8c35cb1c8c6a6ca8e6d964ae88b30e6b47046eb433f2a86397702e056850c",
+                "id": "sha256:b9a06d592b06f8dc4883405a20f661d5785b92c652f9fc077f05001b24281e13",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:d2ba16ec0f9292faa45c303cc01156f853937ca6dd1fd9bbf6579dea5aff1c41",
-                "id": "sha256:5828c0f8e3a3909413bbf036cdc1bd0aea2ad78c040529cea206959e7090ab3d",
+                "digest": "sha256:ecf921bd820a6edfee3770395c87f67160766a1c50caefd546e578e58c987da1",
+                "id": "sha256:318e3a43b515b758b691fa9c37ea4f9c42db5fc3e205cf6caf33d1983cfb56a5",
                 "platform": "linux/arm64"
             }
         }
@@ -122,18 +122,18 @@
             }
         }
     },
-    "docker.io/library/docker:29.10.1-dind": {
-        "digest": "sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0",
-        "mirror_digest": "sha256:1d1fac53a0ba3ca19bdb9ec7053b41dd64eccc4be14d6aa1667ba58fcfbb4233",
+    "docker.io/library/docker:29.10.2-dind": {
+        "digest": "sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c",
+        "mirror_digest": "sha256:0b6c1c9d23a8aab4bdb0536e02d0a7370890ff0829cdab2f7e63d23e14932b61",
         "parts": {
             "linux/amd64": {
-                "digest": "sha256:d367ae4192b30dd0559d1d21cfe7a9465c5b03344960eb51cdfcb5479e765d79",
-                "id": "sha256:2ab7d648da65b97e42411fbbb2a820a224cb1876e555f02c2cdfd49a8ef17dbb",
+                "digest": "sha256:d4d8c35cb1c8c6a6ca8e6d964ae88b30e6b47046eb433f2a86397702e056850c",
+                "id": "sha256:b9a06d592b06f8dc4883405a20f661d5785b92c652f9fc077f05001b24281e13",
                 "platform": "linux/amd64"
             },
             "linux/arm64": {
-                "digest": "sha256:d2ba16ec0f9292faa45c303cc01156f853937ca6dd1fd9bbf6579dea5aff1c41",
-                "id": "sha256:5828c0f8e3a3909413bbf036cdc1bd0aea2ad78c040529cea206959e7090ab3d",
+                "digest": "sha256:ecf921bd820a6edfee3770395c87f67160766a1c50caefd546e578e58c987da1",
+                "id": "sha256:318e3a43b515b758b691fa9c37ea4f9c42db5fc3e205cf6caf33d1983cfb56a5",
                 "platform": "linux/arm64"
             }
         }
